@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="FitHub.Api/FitHub.Api.csproj" />
+  <Project Path="FitHub.Application/FitHub.Application.csproj" />
+  <Project Path="FitHub.Domain/FitHub.Domain.csproj" />
+  <Project Path="FitHub.Infrastructure/FitHub.Infrastructure.csproj" />
+  <Project Path="FitHub.Persistence/FitHub.Persistence.csproj" />
+</Solution>

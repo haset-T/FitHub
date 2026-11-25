@@ -1,0 +1,6 @@
+@FitHub.Api_HostAddress = http://localhost:5023
+
+GET {{FitHub.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
