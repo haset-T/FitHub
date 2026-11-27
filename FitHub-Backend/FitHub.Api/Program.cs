@@ -1,5 +1,7 @@
 using FitHub.Persistence;
 using Microsoft.EntityFrameworkCore;
+using FitHub.Application.MembershipPackages;
+using FitHub.Persistence.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +16,8 @@ builder.Services.AddDbContext<FitHubDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.AddScoped<IMembershipPackageRepository, MembershipPackageRepository>();
+builder.Services.AddScoped<MembershipPackageService>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
