@@ -11,11 +11,43 @@ public class FitHubDbContext : DbContext
     }
 
     public DbSet<MembershipPackage> MembershipPackages => Set<MembershipPackage>();
+    public DbSet<DiscountOffer> DiscountOffers => Set<DiscountOffer>();
+    public DbSet<DiscountOfferPackage> DiscountOfferPackages => Set<DiscountOfferPackage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<DiscountOffer>(entity =>
+        {
+            entity.Property(o => o.Name).HasMaxLength(100);
+
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_DiscountOffers_Dates",
+                "[EndDate] >= [StartDate]"));
+        });
+
+        modelBuilder.Entity<DiscountOfferPackage>(entity =>
+        {
+            entity.Property(p => p.Percentage).HasPrecision(5, 2);
+
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_DiscountOfferPackages_Percentage",
+                "[Percentage] > 0 AND [Percentage] < 100"));
+
+            entity.HasIndex(p => new { p.DiscountOfferId, p.MembershipPackageId })
+                .IsUnique();
+
+            entity.HasOne(p => p.DiscountOffer)
+                .WithMany(o => o.Packages)
+                .HasForeignKey(p => p.DiscountOfferId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(p => p.MembershipPackage)
+                .WithMany()
+                .HasForeignKey(p => p.MembershipPackageId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<MembershipPackage>(entity =>
         {
             entity.Property(p => p.Name).HasMaxLength(100);
