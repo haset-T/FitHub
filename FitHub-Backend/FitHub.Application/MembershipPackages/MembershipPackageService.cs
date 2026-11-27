@@ -40,4 +40,38 @@ public class MembershipPackageService(IMembershipPackageRepository repository)
         return new MembershipPackageDto(
             package.Id, package.Name, package.DurationInMonths, package.Price);
     }
+
+    public async Task<UpdateMembershipPackageResult> UpdateAsync(
+        int id,
+        UpdateMembershipPackageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var package = await repository.GetByIdAsync(id, cancellationToken);
+
+        if (package is null)
+        {
+            return new(UpdatePackageStatus.NotFound);
+        }
+
+        var name = request.Name.Trim();
+
+        if (await repository.NameUsedByAnotherAsync(id, name, cancellationToken))
+        {
+            return new(UpdatePackageStatus.NameTaken);
+        }
+
+        package.Name = name;
+        package.DurationInMonths = request.DurationInMonths;
+        package.Price = request.Price;
+
+        if (!await repository.SaveAsync(cancellationToken))
+        {
+            return new(UpdatePackageStatus.NameTaken);
+        }
+
+        return new(
+            UpdatePackageStatus.Updated,
+            new MembershipPackageDto(
+                package.Id, package.Name, package.DurationInMonths, package.Price));
+    }
 }

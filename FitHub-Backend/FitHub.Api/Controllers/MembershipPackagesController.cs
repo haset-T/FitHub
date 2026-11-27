@@ -30,4 +30,28 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
 
         return StatusCode(StatusCodes.Status201Created, package);
     }
+
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<MembershipPackageDto>> Update(
+        int id,
+        UpdateMembershipPackageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.UpdateAsync(id, request, cancellationToken);
+
+        if (result.Status == UpdatePackageStatus.NotFound)
+        {
+            return NotFound(new { message = "This package was not found." });
+        }
+
+        if (result.Status == UpdatePackageStatus.NameTaken)
+        {
+            return Conflict(new
+            {
+                message = $"A package named '{request.Name.Trim()}' already exists. Please choose a different name."
+            });
+        }
+
+        return Ok(result.Package);
+    }
 }
