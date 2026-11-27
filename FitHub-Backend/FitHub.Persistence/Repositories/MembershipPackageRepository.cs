@@ -16,6 +16,15 @@ public class MembershipPackageRepository(FitHubDbContext context) : IMembershipP
             .ToListAsync(cancellationToken);
     }
 
+    public Task<List<MembershipPackage>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        return context.MembershipPackages
+            .AsNoTracking()
+            .OrderBy(p => p.DurationInMonths)
+            .ThenBy(p => p.Name)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<MembershipPackage?> GetByIdAsync(int id, CancellationToken cancellationToken)
     {
         return context.MembershipPackages

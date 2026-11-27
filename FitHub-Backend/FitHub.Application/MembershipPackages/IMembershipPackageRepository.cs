@@ -6,6 +6,8 @@ public interface IMembershipPackageRepository
 {
     Task<List<MembershipPackage>> GetActiveAsync(CancellationToken cancellationToken);
 
+    Task<List<MembershipPackage>> GetAllAsync(CancellationToken cancellationToken);
+
     Task<MembershipPackage?> GetByIdAsync(int id, CancellationToken cancellationToken);
 
     Task<bool> NameExistsAsync(string name, CancellationToken cancellationToken);

@@ -13,6 +13,13 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
         return Ok(await service.GetActiveAsync(cancellationToken));
     }
 
+    [HttpGet("all")]
+    public async Task<ActionResult<List<AdminMembershipPackageDto>>> GetAll(
+        CancellationToken cancellationToken)
+    {
+        return Ok(await service.GetAllAsync(cancellationToken));
+    }
+
     [HttpPost]
     public async Task<ActionResult<MembershipPackageDto>> Create(
         CreateMembershipPackageRequest request,
@@ -53,5 +60,32 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
         }
 
         return Ok(result.Package);
+    }
+
+    [HttpPatch("{id:int}/deactivate")]
+    public Task<ActionResult<AdminMembershipPackageDto>> Deactivate(
+        int id, CancellationToken cancellationToken)
+    {
+        return SetActive(id, false, cancellationToken);
+    }
+
+    [HttpPatch("{id:int}/reactivate")]
+    public Task<ActionResult<AdminMembershipPackageDto>> Reactivate(
+        int id, CancellationToken cancellationToken)
+    {
+        return SetActive(id, true, cancellationToken);
+    }
+
+    private async Task<ActionResult<AdminMembershipPackageDto>> SetActive(
+        int id, bool isActive, CancellationToken cancellationToken)
+    {
+        var package = await service.SetActiveAsync(id, isActive, cancellationToken);
+
+        if (package is null)
+        {
+            return NotFound(new { message = "This package was not found." });
+        }
+
+        return Ok(package);
     }
 }

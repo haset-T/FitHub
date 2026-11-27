@@ -13,6 +13,14 @@ public class MembershipPackageService(IMembershipPackageRepository repository)
             .ToList();
     }
 
+    public async Task<List<AdminMembershipPackageDto>> GetAllAsync(
+        CancellationToken cancellationToken)
+    {
+        var packages = await repository.GetAllAsync(cancellationToken);
+
+        return packages.Select(ToAdminDto).ToList();
+    }
+
     // Returns null when the package name already exists
     public async Task<MembershipPackageDto?> CreateAsync(
         CreateMembershipPackageRequest request,
@@ -74,4 +82,26 @@ public class MembershipPackageService(IMembershipPackageRepository repository)
             new MembershipPackageDto(
                 package.Id, package.Name, package.DurationInMonths, package.Price));
     }
+
+    // Returns null when the package doesn't exist
+    public async Task<AdminMembershipPackageDto?> SetActiveAsync(
+        int id,
+        bool isActive,
+        CancellationToken cancellationToken)
+    {
+        var package = await repository.GetByIdAsync(id, cancellationToken);
+
+        if (package is null)
+        {
+            return null;
+        }
+
+        package.IsActive = isActive;
+        await repository.SaveAsync(cancellationToken);
+
+        return ToAdminDto(package);
+    }
+
+    private static AdminMembershipPackageDto ToAdminDto(MembershipPackage p) =>
+        new(p.Id, p.Name, p.DurationInMonths, p.Price, p.IsActive);
 }
