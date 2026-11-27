@@ -43,6 +43,9 @@ namespace FitHub.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Name")
+                        .IsUnique();
+
                     b.ToTable("DiscountOffers", t =>
                         {
                             t.HasCheckConstraint("CK_DiscountOffers_Dates", "[EndDate] >= [StartDate]");

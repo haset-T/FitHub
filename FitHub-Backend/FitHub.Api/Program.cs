@@ -2,6 +2,7 @@ using FitHub.Persistence;
 using Microsoft.EntityFrameworkCore;
 using FitHub.Application.MembershipPackages;
 using FitHub.Persistence.Repositories;
+using FitHub.Application.DiscountOffers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +19,8 @@ builder.Services.AddDbContext<FitHubDbContext>(options =>
 
 builder.Services.AddScoped<IMembershipPackageRepository, MembershipPackageRepository>();
 builder.Services.AddScoped<MembershipPackageService>();
+builder.Services.AddScoped<IDiscountOfferRepository, DiscountOfferRepository>();
+builder.Services.AddScoped<DiscountOfferService>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

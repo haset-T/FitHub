@@ -21,6 +21,7 @@ public class FitHubDbContext : DbContext
         modelBuilder.Entity<DiscountOffer>(entity =>
         {
             entity.Property(o => o.Name).HasMaxLength(100);
+            entity.HasIndex(o => o.Name).IsUnique();
 
             entity.ToTable(t => t.HasCheckConstraint(
                 "CK_DiscountOffers_Dates",
