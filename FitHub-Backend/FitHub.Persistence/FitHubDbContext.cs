@@ -13,6 +13,7 @@ public class FitHubDbContext : DbContext
     public DbSet<MembershipPackage> MembershipPackages => Set<MembershipPackage>();
     public DbSet<DiscountOffer> DiscountOffers => Set<DiscountOffer>();
     public DbSet<DiscountOfferPackage> DiscountOfferPackages => Set<DiscountOfferPackage>();
+    public DbSet<DailyPassSetting> DailyPassSettings => Set<DailyPassSetting>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -49,11 +50,25 @@ public class FitHubDbContext : DbContext
                 .HasForeignKey(p => p.MembershipPackageId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+
         modelBuilder.Entity<MembershipPackage>(entity =>
         {
             entity.Property(p => p.Name).HasMaxLength(100);
             entity.Property(p => p.Price).HasPrecision(18, 2);
             entity.HasIndex(p => p.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<DailyPassSetting>(entity =>
+        {
+            // Only one row is allowed, with Id 1
+            entity.Property(s => s.Id).ValueGeneratedNever();
+            entity.Property(s => s.Price).HasPrecision(18, 2);
+
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_DailyPassSettings_SingleRow", "[Id] = 1");
+                t.HasCheckConstraint("CK_DailyPassSettings_Price", "[Price] > 0");
+            });
         });
     }
 }

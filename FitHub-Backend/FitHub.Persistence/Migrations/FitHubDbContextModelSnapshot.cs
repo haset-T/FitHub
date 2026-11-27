@@ -22,6 +22,25 @@ namespace FitHub.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("FitHub.Domain.Entities.DailyPassSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DailyPassSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_DailyPassSettings_Price", "[Price] > 0");
+
+                            t.HasCheckConstraint("CK_DailyPassSettings_SingleRow", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.DiscountOffer", b =>
                 {
                     b.Property<int>("Id")

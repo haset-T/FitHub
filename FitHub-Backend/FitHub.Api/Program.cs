@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using FitHub.Application.MembershipPackages;
 using FitHub.Persistence.Repositories;
 using FitHub.Application.DiscountOffers;
+using FitHub.Application.DailyPasses;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +22,10 @@ builder.Services.AddScoped<IMembershipPackageRepository, MembershipPackageReposi
 builder.Services.AddScoped<MembershipPackageService>();
 builder.Services.AddScoped<IDiscountOfferRepository, DiscountOfferRepository>();
 builder.Services.AddScoped<DiscountOfferService>();
+builder.Services.AddScoped<IDailyPassSettingRepository, DailyPassSettingRepository>();
+builder.Services.AddScoped<DailyPassSettingService>();
+
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
