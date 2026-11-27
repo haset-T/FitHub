@@ -20,6 +20,7 @@ public class FitHubDbContext : DbContext
         {
             entity.Property(p => p.Name).HasMaxLength(100);
             entity.Property(p => p.Price).HasPrecision(18, 2);
+            entity.HasIndex(p => p.Name).IsUnique();
         });
     }
 }

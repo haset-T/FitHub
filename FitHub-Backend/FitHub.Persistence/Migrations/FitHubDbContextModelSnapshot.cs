@@ -46,6 +46,9 @@ namespace FitHub.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Name")
+                        .IsUnique();
+
                     b.ToTable("MembershipPackages");
                 });
 #pragma warning restore 612, 618

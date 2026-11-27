@@ -12,4 +12,22 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
     {
         return Ok(await service.GetActiveAsync(cancellationToken));
     }
+
+    [HttpPost]
+    public async Task<ActionResult<MembershipPackageDto>> Create(
+        CreateMembershipPackageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var package = await service.CreateAsync(request, cancellationToken);
+
+        if (package is null)
+        {
+            return Conflict(new
+            {
+                message = $"A package named '{request.Name.Trim()}' already exists. Please choose a different name."
+            });
+        }
+
+        return StatusCode(StatusCodes.Status201Created, package);
+    }
 }
