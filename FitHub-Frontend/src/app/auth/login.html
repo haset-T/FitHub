@@ -1,0 +1,23 @@
+<h1>Log in</h1>
+
+<form [formGroup]="form" (ngSubmit)="logIn()">
+  <p>
+    <label>Username <input type="text" formControlName="userName" autocomplete="username" /></label>
+    @if (submitted() && form.controls.userName.invalid) {
+    <span>Please enter your username.</span>
+    }
+  </p>
+
+  <p>
+    <label>Password <input type="password" formControlName="password" autocomplete="current-password" /></label>
+    @if (submitted() && form.controls.password.invalid) {
+    <span>Please enter your password.</span>
+    }
+  </p>
+
+  <button type="submit" [disabled]="isSaving()">
+    {{ isSaving() ? 'Logging in...' : 'Log in' }}
+  </button>
+
+  <p>{{ errorMessage() }}</p>
+</form>

@@ -1,5 +1,6 @@
 <h1>Membership Packages</h1>
 
+@if (auth.isAdmin()) {
 <h2>Add a package</h2>
 
 <form [formGroup]="form" (ngSubmit)="addPackage()" novalidate>
@@ -33,6 +34,7 @@
 
   <p>{{ formError() }}</p>
 </form>
+}
 
 <h2>Packages</h2>
 

@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AuthService } from '../auth/auth.service';
 
 import { MembershipPackage } from './membership-package';
 import { MembershipPackageService } from './membership-package.service';
@@ -14,6 +15,7 @@ export class MembershipPackageList implements OnInit {
   private service = inject(MembershipPackageService);
   private fb = inject(FormBuilder);
 
+  protected readonly auth = inject(AuthService);
   protected readonly packages = signal<MembershipPackage[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal('');

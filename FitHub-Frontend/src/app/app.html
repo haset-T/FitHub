@@ -1,2 +1,15 @@
+<nav>
+  <a routerLink="/packages">Packages</a>
+
+  @if (auth.user(); as user) {
+  <span> | Logged in as {{ user.userName }} </span>
+  <button type="button" (click)="logOut()">Log out</button>
+  } @else {
+  <span> | </span>
+  <a routerLink="/login">Log in</a>
+  }
+
+  <span>{{ logoutError() }}</span>
+</nav>
 
 <router-outlet />
