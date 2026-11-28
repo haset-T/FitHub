@@ -24,14 +24,44 @@ builder.Services.AddDbContext<FitHubDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Identity: accounts, password rules and roles
+// Login is remembered with a cookie
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddIdentityCookies();
+
+// Identity: accounts, password rules, roles and sign-in
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
 {
     // Uppercase, lowercase, number and symbol are required by default
     options.Password.RequiredLength = 8;
 })
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<FitHubDbContext>();
+    .AddEntityFrameworkStores<FitHubDbContext>()
+    .AddSignInManager();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "FitHub.Auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+
+    // HTTPS only outside development
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
+});
+
+// CSRF protection
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-XSRF-TOKEN";
+    options.Cookie.Name = "FitHub.Antiforgery";
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+});
 
 builder.Services.AddScoped<IMembershipPackageRepository, MembershipPackageRepository>();
 builder.Services.AddScoped<MembershipPackageService>();
@@ -54,12 +84,18 @@ if (app.Environment.IsDevelopment())
     {
         options.SwaggerEndpoint("/openapi/v1.json", "FitHub API v1");
         options.RoutePrefix = "swagger";
+
+        // Adds the CSRF token to Swagger requests
+        options.UseRequestInterceptor(
+            "(req) => { const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/); if (m) { req.headers['X-XSRF-TOKEN'] = decodeURIComponent(m[1]); } return req; }");
     });
 }
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<CsrfMiddleware>();
 
 app.MapControllers();
 
