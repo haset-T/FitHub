@@ -5,6 +5,9 @@ using FitHub.Application.DiscountOffers;
 using FitHub.Application.DailyPasses;
 using FitHub.Persistence.Repositories;
 using FitHub.Api.ErrorHandling;
+using FitHub.Api.Identity;
+using FitHub.Persistence.Identity;
+using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +24,15 @@ builder.Services.AddDbContext<FitHubDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Identity: accounts, password rules and roles
+builder.Services.AddIdentityCore<ApplicationUser>(options =>
+{
+    // Uppercase, lowercase, number and symbol are required by default
+    options.Password.RequiredLength = 8;
+})
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<FitHubDbContext>();
+
 builder.Services.AddScoped<IMembershipPackageRepository, MembershipPackageRepository>();
 builder.Services.AddScoped<MembershipPackageService>();
 builder.Services.AddScoped<IDiscountOfferRepository, DiscountOfferRepository>();
@@ -35,6 +47,8 @@ app.UseExceptionHandler();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
+    await IdentitySeeder.SeedAsync(app.Services, app.Configuration);
+
     app.MapOpenApi();
     app.UseSwaggerUI(options =>
     {
