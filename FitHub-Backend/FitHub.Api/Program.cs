@@ -1,9 +1,10 @@
 using FitHub.Persistence;
 using Microsoft.EntityFrameworkCore;
 using FitHub.Application.MembershipPackages;
-using FitHub.Persistence.Repositories;
 using FitHub.Application.DiscountOffers;
 using FitHub.Application.DailyPasses;
+using FitHub.Persistence.Repositories;
+using FitHub.Api.ErrorHandling;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +14,8 @@ builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
 
 builder.Services.AddDbContext<FitHubDbContext>(options =>
     options.UseSqlServer(
@@ -25,8 +28,9 @@ builder.Services.AddScoped<DiscountOfferService>();
 builder.Services.AddScoped<IDailyPassSettingRepository, DailyPassSettingRepository>();
 builder.Services.AddScoped<DailyPassSettingService>();
 
-
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
