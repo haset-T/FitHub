@@ -6,8 +6,13 @@ import { MembershipPackage } from './membership-package';
 @Injectable({ providedIn: 'root' })
 export class MembershipPackageService {
   private http = inject(HttpClient);
+  private url = '/api/membership-packages';
 
   getActive() {
-    return this.http.get<MembershipPackage[]>('/api/membership-packages');
+    return this.http.get<MembershipPackage[]>(this.url);
+  }
+
+  create(request: Omit<MembershipPackage, 'id'>) {
+    return this.http.post<MembershipPackage>(this.url, request);
   }
 }

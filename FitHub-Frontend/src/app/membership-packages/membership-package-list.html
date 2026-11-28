@@ -1,5 +1,41 @@
 <h1>Membership Packages</h1>
 
+<h2>Add a package</h2>
+
+<form [formGroup]="form" (ngSubmit)="addPackage()" novalidate>
+  <p>
+    <label>Name <input type="text" formControlName="name" /></label>
+    @if (submitted() && form.controls.name.invalid) {
+    <span>Please enter a name.</span>
+    }
+    <span>{{ fieldErrors()['Name']?.[0] }}</span>
+  </p>
+
+  <p>
+    <label>Duration (months) <input type="number" formControlName="durationInMonths" /></label>
+    @if (submitted() && form.controls.durationInMonths.invalid) {
+    <span>Please enter a whole number of months.</span>
+    }
+    <span>{{ fieldErrors()['DurationInMonths']?.[0] }}</span>
+  </p>
+
+  <p>
+    <label>Price <input type="number" formControlName="price" /></label>
+    @if (submitted() && form.controls.price.invalid) {
+    <span>Please enter a price.</span>
+    }
+    <span>{{ fieldErrors()['Price']?.[0] }}</span>
+  </p>
+
+  <button type="submit" [disabled]="isSaving()">
+    {{ isSaving() ? 'Adding...' : 'Add package' }}
+  </button>
+
+  <p>{{ formError() }}</p>
+</form>
+
+<h2>Packages</h2>
+
 @if (isLoading()) {
 <p>Loading packages...</p>
 } @else if (errorMessage()) {
