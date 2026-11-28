@@ -1,0 +1,17 @@
+<h1>Membership Packages</h1>
+
+@if (isLoading()) {
+<p>Loading packages...</p>
+} @else if (errorMessage()) {
+<p>{{ errorMessage() }}</p>
+} @else {
+<ul>
+  @for (item of packages(); track item.id) {
+  <li>
+    {{ item.name }} | Duration (months): {{ item.durationInMonths }} | Price: {{ item.price }}
+  </li>
+  } @empty {
+  <li>No packages are available yet.</li>
+  }
+</ul>
+}

@@ -1,3 +1,8 @@
 import { Routes } from '@angular/router';
 
-export const routes: Routes = [];
+import { MembershipPackageList } from './membership-packages/membership-package-list';
+
+export const routes: Routes = [
+  { path: '', redirectTo: 'packages', pathMatch: 'full' },
+  { path: 'packages', component: MembershipPackageList }
+];
