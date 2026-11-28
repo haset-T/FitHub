@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
 
 namespace FitHub.Api.ErrorHandling;
 
@@ -14,11 +15,20 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger)
         logger.LogError(exception, "An unexpected error occurred.");
 
         // The user gets a safe message
+        var problem = new ProblemDetails
+        {
+            Title = "Internal Server Error",
+            Status = StatusCodes.Status500InternalServerError,
+            Detail = "Something went wrong. Please try again later."
+        };
+
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
 
         await httpContext.Response.WriteAsJsonAsync(
-            new { message = "Something went wrong. Please try again later." },
-            cancellationToken);
+            problem,
+            options: null,
+            contentType: "application/problem+json",
+            cancellationToken: cancellationToken);
 
         return true;
     }

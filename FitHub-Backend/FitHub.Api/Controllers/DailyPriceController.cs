@@ -14,7 +14,9 @@ public class DailyPriceController(DailyPassSettingService service) : ControllerB
 
         if (price is null)
         {
-            return NotFound(new { message = "The daily pass isn't available yet." });
+            return Problem(
+                detail: "The daily pass isn't available yet.",
+                statusCode: StatusCodes.Status404NotFound);
         }
 
         return Ok(price);
@@ -29,7 +31,9 @@ public class DailyPriceController(DailyPassSettingService service) : ControllerB
 
         if (price is null)
         {
-            return BadRequest(new { message = "The price can have at most 2 decimal places." });
+            return Problem(
+                detail: "The price can have at most 2 decimal places.",
+                statusCode: StatusCodes.Status400BadRequest);
         }
 
         return Ok(price);

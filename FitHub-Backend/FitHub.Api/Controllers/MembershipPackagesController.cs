@@ -29,10 +29,7 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
 
         if (package is null)
         {
-            return Conflict(new
-            {
-                message = $"A package named '{request.Name.Trim()}' already exists. Please choose a different name."
-            });
+            return NameTaken(request.Name);
         }
 
         return StatusCode(StatusCodes.Status201Created, package);
@@ -48,15 +45,12 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
 
         if (result.Status == UpdatePackageStatus.NotFound)
         {
-            return NotFound(new { message = "This package was not found." });
+            return PackageNotFound();
         }
 
         if (result.Status == UpdatePackageStatus.NameTaken)
         {
-            return Conflict(new
-            {
-                message = $"A package named '{request.Name.Trim()}' already exists. Please choose a different name."
-            });
+            return NameTaken(request.Name);
         }
 
         return Ok(result.Package);
@@ -83,9 +77,23 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
 
         if (package is null)
         {
-            return NotFound(new { message = "This package was not found." });
+            return PackageNotFound();
         }
 
         return Ok(package);
+    }
+
+    private ObjectResult PackageNotFound()
+    {
+        return Problem(
+            detail: "This package was not found.",
+            statusCode: StatusCodes.Status404NotFound);
+    }
+
+    private ObjectResult NameTaken(string name)
+    {
+        return Problem(
+            detail: $"A package named '{name.Trim()}' already exists. Please choose a different name.",
+            statusCode: StatusCodes.Status409Conflict);
     }
 }

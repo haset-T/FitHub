@@ -16,11 +16,11 @@ public class DiscountOffersController(DiscountOfferService service) : Controller
 
         if (result.Offer is null)
         {
-            var error = new { message = result.Error };
+            var statusCode = result.IsConflict
+                ? StatusCodes.Status409Conflict
+                : StatusCodes.Status400BadRequest;
 
-            return result.IsConflict
-                ? Conflict(error)
-                : BadRequest(error);
+            return Problem(detail: result.Error, statusCode: statusCode);
         }
 
         return StatusCode(StatusCodes.Status201Created, result.Offer);
