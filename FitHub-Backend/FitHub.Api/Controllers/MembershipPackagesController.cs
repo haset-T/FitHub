@@ -1,5 +1,7 @@
 using FitHub.Application.MembershipPackages;
 using Microsoft.AspNetCore.Mvc;
+using FitHub.Api.Identity;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FitHub.Api.Controllers;
 
@@ -13,6 +15,7 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
         return Ok(await service.GetActiveAsync(cancellationToken));
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpGet("all")]
     public async Task<ActionResult<List<AdminMembershipPackageDto>>> GetAll(
         CancellationToken cancellationToken)
@@ -20,6 +23,7 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
         return Ok(await service.GetAllAsync(cancellationToken));
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost]
     public async Task<ActionResult<MembershipPackageDto>> Create(
         CreateMembershipPackageRequest request,
@@ -35,6 +39,8 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
         return StatusCode(StatusCodes.Status201Created, package);
     }
 
+
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("{id:int}")]
     public async Task<ActionResult<MembershipPackageDto>> Update(
         int id,
@@ -56,6 +62,8 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
         return Ok(result.Package);
     }
 
+    
+    [Authorize(Roles = Roles.Admin)]
     [HttpPatch("{id:int}/deactivate")]
     public Task<ActionResult<AdminMembershipPackageDto>> Deactivate(
         int id, CancellationToken cancellationToken)
@@ -63,6 +71,8 @@ public class MembershipPackagesController(MembershipPackageService service) : Co
         return SetActive(id, false, cancellationToken);
     }
 
+
+    [Authorize(Roles = Roles.Admin)]
     [HttpPatch("{id:int}/reactivate")]
     public Task<ActionResult<AdminMembershipPackageDto>> Reactivate(
         int id, CancellationToken cancellationToken)

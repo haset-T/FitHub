@@ -1,5 +1,7 @@
 using FitHub.Application.DailyPasses;
 using Microsoft.AspNetCore.Mvc;
+using FitHub.Api.Identity;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FitHub.Api.Controllers;
 
@@ -22,6 +24,8 @@ public class DailyPriceController(DailyPassSettingService service) : ControllerB
         return Ok(price);
     }
 
+
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut]
     public async Task<ActionResult<DailyPriceDto>> Set(
         SetDailyPriceRequest request,

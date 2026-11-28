@@ -1,9 +1,12 @@
 using FitHub.Application.DiscountOffers;
 using Microsoft.AspNetCore.Mvc;
+using FitHub.Api.Identity;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FitHub.Api.Controllers;
 
 [ApiController]
+[Authorize(Roles = Roles.Admin)]
 [Route("api/discount-offers")]
 public class DiscountOffersController(DiscountOfferService service) : ControllerBase
 {
