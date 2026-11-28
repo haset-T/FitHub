@@ -1,9 +1,11 @@
 using FitHub.Domain.Entities;
+using FitHub.Persistence.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace FitHub.Persistence;
 
-public class FitHubDbContext : DbContext
+public class FitHubDbContext : IdentityDbContext<ApplicationUser>
 {
     public FitHubDbContext(DbContextOptions<FitHubDbContext> options)
         : base(options)
@@ -17,6 +19,7 @@ public class FitHubDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Sets up the Identity tables. Keep this line first.
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.Entity<DiscountOffer>(entity =>
