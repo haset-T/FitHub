@@ -1,15 +1,30 @@
-<nav>
-  <a routerLink="/packages">Packages</a>
+<header class="topbar">
+  <a class="brand" routerLink="/packages">FitHub</a>
 
-  @if (auth.user(); as user) {
-  <span> | Logged in as {{ user.userName }} </span>
-  <button type="button" (click)="logOut()">Log out</button>
-  } @else {
-  <span> | </span>
-  <a routerLink="/login">Log in</a>
-  }
+  <nav class="tabs">
+    <a class="tab" routerLink="/packages" routerLinkActive="active" ariaCurrentWhenActive="page">Packages</a>
 
-  <span>{{ logoutError() }}</span>
-</nav>
+    @if (!auth.user()) {
+    <a class="tab" routerLink="/login" routerLinkActive="active" ariaCurrentWhenActive="page">Log in</a>
+    }
+  </nav>
 
-<router-outlet />
+  <div class="actions">
+    @if (auth.user(); as user) {
+    <span class="username">Logged in as {{ user.userName }}</span>
+    <button type="button" (click)="logOut()">Log out</button>
+    }
+
+    <button type="button" (click)="themes.toggle()">
+      Switch to {{ themes.theme() === 'dark' ? 'light' : 'dark' }}
+    </button>
+  </div>
+</header>
+
+@if (logoutError()) {
+<p class="error" role="alert">{{ logoutError() }}</p>
+}
+
+<main class="page">
+  <router-outlet />
+</main>

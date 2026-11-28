@@ -1,16 +1,18 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from './auth/auth.service';
+import { ThemeService } from './theme/theme.service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
 export class App implements OnInit {
   protected readonly auth = inject(AuthService);
+  protected readonly themes = inject(ThemeService);
   protected readonly logoutError = signal('');
 
   ngOnInit() {

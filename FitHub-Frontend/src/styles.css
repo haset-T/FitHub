@@ -1,1 +1,53 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  color-scheme: dark;
+  --background: #101422;
+  --surface: rgba(39, 43, 59, 0.65);
+  --border: rgba(168, 220, 231, 0.22);
+  --text: #ffffff;
+  --accent: #a8dce7;
+  --glow: rgba(168, 220, 231, 0.55);
+  --danger: #ffaaaa;
+}
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+    --background: #f3f7fb;
+    --surface: rgba(255, 255, 255, 0.72);
+    --border: rgba(22, 105, 145, 0.22);
+    --text: #101830;
+    --accent: #166991;
+    --glow: rgba(56, 174, 220, 0.5);
+    --danger: #a51d1d;
+  }
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: radial-gradient(circle at 10% 15%, color-mix(in srgb, var(--glow) 35%, transparent), transparent 35%), radial-gradient(circle at 90% 75%, color-mix(in srgb, var(--glow) 25%, transparent), transparent 35%), var(--background);
+  background-attachment: fixed;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 14px;
+}
+
+button {
+  cursor: pointer;
+}
+
+  button:hover {
+    box-shadow: 0 0 14px var(--glow);
+  }/* You can add global styles to this file, and also import other style files */
