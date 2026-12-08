@@ -2,14 +2,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../auth/auth.service';
+import { DecimalPipe } from '@angular/common';
 
 import { MembershipPackage } from './membership-package';
 import { MembershipPackageService } from './membership-package.service';
 
 @Component({
   selector: 'app-membership-package-list',
-  imports: [ReactiveFormsModule],
-  templateUrl: './membership-package-list.html'
+  imports: [ReactiveFormsModule, DecimalPipe],
+  templateUrl: './membership-package-list.html',
+  styleUrl: './membership-package-list.css'
 })
 export class MembershipPackageList implements OnInit {
   private service = inject(MembershipPackageService);

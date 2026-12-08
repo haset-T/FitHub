@@ -1,55 +1,65 @@
-<h1>Membership Packages</h1>
+<section class="panel">
+  <h1>Pick your pass.</h1>
+  <p>Find the membership that fits you.</p>
+
+  @if (isLoading()) {
+  <p>Loading packages...</p>
+  } @else if (errorMessage()) {
+  <p class="error-text" role="alert">{{ errorMessage() }}</p>
+  } @else {
+  <ul class="passes">
+    @for (item of packages(); track item.id) {
+    <li class="pass">
+      <div class="stub">
+        <strong>{{ item.durationInMonths }}</strong>
+        <span>{{ item.durationInMonths === 1 ? 'month' : 'months' }}</span>
+      </div>
+      <div class="details">
+        <span>{{ item.name }}</span>
+        <span class="price">{{ item.price | number:'1.0-2' }}</span>
+      </div>
+    </li>
+    } @empty {
+    <li>No packages are available yet.</li>
+    }
+  </ul>
+  }
+</section>
 
 @if (auth.isAdmin()) {
-<h2>Add a package</h2>
+<section class="panel">
+  <h2>Add a package</h2>
 
-<form [formGroup]="form" (ngSubmit)="addPackage()" novalidate>
-  <p>
-    <label>Name <input type="text" formControlName="name" /></label>
-    @if (submitted() && form.controls.name.invalid) {
-    <span>Please enter a name.</span>
-    }
-    <span>{{ fieldErrors()['Name']?.[0] }}</span>
-  </p>
+  <form [formGroup]="form" (ngSubmit)="addPackage()" novalidate>
+    <p>
+      <label>Name <input type="text" formControlName="name" /></label>
+      @if (submitted() && form.controls.name.invalid) {
+      <span class="error-text">Please enter a name.</span>
+      }
+      <span class="error-text">{{ fieldErrors()['Name']?.[0] }}</span>
+    </p>
 
-  <p>
-    <label>Duration (months) <input type="number" formControlName="durationInMonths" /></label>
-    @if (submitted() && form.controls.durationInMonths.invalid) {
-    <span>Please enter a whole number of months.</span>
-    }
-    <span>{{ fieldErrors()['DurationInMonths']?.[0] }}</span>
-  </p>
+    <p>
+      <label>Duration (months) <input type="number" formControlName="durationInMonths" /></label>
+      @if (submitted() && form.controls.durationInMonths.invalid) {
+      <span class="error-text">Please enter a whole number of months.</span>
+      }
+      <span class="error-text">{{ fieldErrors()['DurationInMonths']?.[0] }}</span>
+    </p>
 
-  <p>
-    <label>Price <input type="number" formControlName="price" /></label>
-    @if (submitted() && form.controls.price.invalid) {
-    <span>Please enter a price.</span>
-    }
-    <span>{{ fieldErrors()['Price']?.[0] }}</span>
-  </p>
+    <p>
+      <label>Price <input type="number" formControlName="price" /></label>
+      @if (submitted() && form.controls.price.invalid) {
+      <span class="error-text">Please enter a price.</span>
+      }
+      <span class="error-text">{{ fieldErrors()['Price']?.[0] }}</span>
+    </p>
 
-  <button type="submit" [disabled]="isSaving()">
-    {{ isSaving() ? 'Adding...' : 'Add package' }}
-  </button>
+    <button type="submit" [disabled]="isSaving()">
+      {{ isSaving() ? 'Adding...' : 'Add package' }}
+    </button>
 
-  <p>{{ formError() }}</p>
-</form>
-}
-
-<h2>Packages</h2>
-
-@if (isLoading()) {
-<p>Loading packages...</p>
-} @else if (errorMessage()) {
-<p>{{ errorMessage() }}</p>
-} @else {
-<ul>
-  @for (item of packages(); track item.id) {
-  <li>
-    {{ item.name }} | Duration (months): {{ item.durationInMonths }} | Price: {{ item.price }}
-  </li>
-  } @empty {
-  <li>No packages are available yet.</li>
-  }
-</ul>
+    <p class="error-text" role="alert">{{ formError() }}</p>
+  </form>
+</section>
 }
