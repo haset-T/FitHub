@@ -1,5 +1,6 @@
 using FitHub.Persistence;
 using Microsoft.EntityFrameworkCore;
+using FitHub.Application.CustomerRecords;
 using FitHub.Application.MembershipPackages;
 using FitHub.Application.DiscountOffers;
 using FitHub.Application.DailyPasses;
@@ -65,6 +66,8 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddScoped<IMembershipPackageRepository, MembershipPackageRepository>();
 builder.Services.AddScoped<MembershipPackageService>();
+builder.Services.AddScoped<ICustomerRecordRepository, CustomerRecordRepository>();
+builder.Services.AddScoped<CustomerRecordService>();
 builder.Services.AddScoped<IDiscountOfferRepository, DiscountOfferRepository>();
 builder.Services.AddScoped<DiscountOfferService>();
 builder.Services.AddScoped<IDailyPassSettingRepository, DailyPassSettingRepository>();

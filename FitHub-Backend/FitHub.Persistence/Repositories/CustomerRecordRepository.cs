@@ -1,0 +1,31 @@
+using FitHub.Application.CustomerRecords;
+using FitHub.Domain.Entities;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace FitHub.Persistence.Repositories;
+
+public class CustomerRecordRepository(FitHubDbContext context) : ICustomerRecordRepository
+{
+    public Task<bool> PhoneExistsAsync(string phone, CancellationToken cancellationToken)
+    {
+        return context.CustomerRecords
+            .AnyAsync(c => c.Phone == phone, cancellationToken);
+    }
+
+    public async Task<bool> AddAsync(CustomerRecord customer, CancellationToken cancellationToken)
+    {
+        context.CustomerRecords.Add(customer);
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return false;
+        }
+    }
+}
