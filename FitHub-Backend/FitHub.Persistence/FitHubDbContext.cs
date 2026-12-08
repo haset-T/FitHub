@@ -16,6 +16,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<DiscountOffer> DiscountOffers => Set<DiscountOffer>();
     public DbSet<DiscountOfferPackage> DiscountOfferPackages => Set<DiscountOfferPackage>();
     public DbSet<DailyPassSetting> DailyPassSettings => Set<DailyPassSetting>();
+    public DbSet<CustomerRecord> CustomerRecords => Set<CustomerRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -72,6 +73,21 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
                 t.HasCheckConstraint("CK_DailyPassSettings_SingleRow", "[Id] = 1");
                 t.HasCheckConstraint("CK_DailyPassSettings_Price", "[Price] > 0");
             });
+        });
+
+        modelBuilder.Entity<CustomerRecord>(entity =>
+        {
+            entity.Property(c => c.FullName).HasMaxLength(100);
+            entity.Property(c => c.Phone).HasMaxLength(30);
+            entity.Property(c => c.Email).HasMaxLength(256);
+
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(c => c.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(c => c.Phone).IsUnique();
+            entity.HasIndex(c => c.UserId).IsUnique();
         });
     }
 }
