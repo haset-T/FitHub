@@ -48,7 +48,7 @@ public class CustomerRecordService(ICustomerRecordRepository repository)
             new CustomerRecordDto(customer.Id, customer.FullName, customer.Phone, customer.Email));
     }
 
-    private static string? NormalizeEthiopianPhone(string input)
+    public static string? NormalizeEthiopianPhone(string input)
     {
         if (string.IsNullOrWhiteSpace(input))
         {
