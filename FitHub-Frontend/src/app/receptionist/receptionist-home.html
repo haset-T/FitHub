@@ -1,2 +1,55 @@
-<h1>Reception desk</h1>
-<p>Welcome to the FitHub reception desk.</p>
+<section class="panel">
+  <h1>Reception desk</h1>
+  <p>Welcome to the FitHub reception desk.</p>
+</section>
+
+<section class="panel">
+  <h2>Recent memberships</h2>
+  <button type="button" (click)="refresh()" [disabled]="isLoading()">Refresh</button>
+
+  @if (isLoading()) {
+  <p>Loading recent memberships...</p>
+  } @else if (errorMessage()) {
+  <p class="error-text" role="alert">{{ errorMessage() }}</p>
+  } @else if (memberships().length === 0) {
+  <p>No memberships yet.</p>
+  } @else {
+  <table>
+    <thead>
+      <tr>
+        <th>Customer name</th>
+        <th>Phone</th>
+        <th>Package</th>
+        <th>Start date</th>
+        <th>End date</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of memberships(); track item.id) {
+      <tr>
+        <td>{{ item.customerFullName }}</td>
+        <td>{{ item.customerPhone }}</td>
+        <td>{{ item.packageName }}</td>
+        <td>{{ item.startDate }}</td>
+        <td>{{ item.endDate }}</td>
+        <td>{{ statusLabel(item.status) }}</td>
+      </tr>
+      }
+    </tbody>
+  </table>
+  }
+
+  <div>
+    <button type="button" (click)="previousPage()" [disabled]="page() === 1 || isLoading()">
+      Previous
+    </button>
+    <button
+      type="button"
+      (click)="nextPage()"
+      [disabled]="memberships().length < pageSize || isLoading()"
+    >
+      Next
+    </button>
+  </div>
+</section>
