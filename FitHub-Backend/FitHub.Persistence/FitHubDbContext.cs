@@ -18,6 +18,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<DailyPassSetting> DailyPassSettings => Set<DailyPassSetting>();
     public DbSet<CustomerRecord> CustomerRecords => Set<CustomerRecord>();
     public DbSet<CustomerMembership> CustomerMemberships => Set<CustomerMembership>();
+    public DbSet<Payment> Payments => Set<Payment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -108,6 +109,23 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(m => m.CustomerRecordId);
+        });
+
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.Property(p => p.AmountPaid).HasPrecision(18, 2);
+
+            entity.HasOne(p => p.CustomerMembership)
+                .WithMany()
+                .HasForeignKey(p => p.CustomerMembershipId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(p => p.ReceivedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(p => p.CustomerMembershipId);
         });
     }
 }

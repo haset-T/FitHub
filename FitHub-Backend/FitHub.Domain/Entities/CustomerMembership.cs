@@ -4,7 +4,8 @@ public enum CustomerMembershipStatus
 {
     Active = 0,
     Expired = 1,
-    Cancelled = 2
+    Cancelled = 2,
+    Scheduled = 3
 }
 
 public class CustomerMembership

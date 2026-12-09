@@ -8,6 +8,7 @@ using FitHub.Application.DailyPasses;
 using FitHub.Persistence.Repositories;
 using FitHub.Api.ErrorHandling;
 using FitHub.Api.Identity;
+using FitHub.Api.Services;
 using FitHub.Persistence.Identity;
 using Microsoft.AspNetCore.Identity;
 
@@ -75,6 +76,7 @@ builder.Services.AddScoped<IDiscountOfferRepository, DiscountOfferRepository>();
 builder.Services.AddScoped<DiscountOfferService>();
 builder.Services.AddScoped<IDailyPassSettingRepository, DailyPassSettingRepository>();
 builder.Services.AddScoped<DailyPassSettingService>();
+builder.Services.AddHostedService<MembershipStatusSyncService>();
 
 var app = builder.Build();
 

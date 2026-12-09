@@ -205,6 +205,40 @@ namespace FitHub.Persistence.Migrations
                     b.ToTable("MembershipPackages");
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.Payment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("AmountPaid")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("CustomerMembershipId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("PaidAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PaymentMethod")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReceivedByUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerMembershipId");
+
+                    b.HasIndex("ReceivedByUserId");
+
+                    b.ToTable("Payments");
+                });
+
             modelBuilder.Entity("FitHub.Persistence.Identity.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -447,6 +481,23 @@ namespace FitHub.Persistence.Migrations
                     b.Navigation("DiscountOffer");
 
                     b.Navigation("MembershipPackage");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.Payment", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.CustomerMembership", "CustomerMembership")
+                        .WithMany()
+                        .HasForeignKey("CustomerMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FitHub.Persistence.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReceivedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CustomerMembership");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

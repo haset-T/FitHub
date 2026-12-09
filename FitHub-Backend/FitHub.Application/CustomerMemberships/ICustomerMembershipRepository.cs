@@ -14,5 +14,5 @@ public interface ICustomerMembershipRepository
         DateOnly endDate,
         CancellationToken cancellationToken);
 
-    Task AddAsync(CustomerMembership membership, CancellationToken cancellationToken);
+    Task AddAsync(CustomerMembership membership, Payment payment, CancellationToken cancellationToken);
 }

@@ -28,15 +28,17 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
         return context.CustomerMemberships
             .AnyAsync(m =>
                 m.CustomerRecordId == customerRecordId &&
-                m.Status == CustomerMembershipStatus.Active &&
+                (m.Status == CustomerMembershipStatus.Active || m.Status == CustomerMembershipStatus.Scheduled) &&
                 m.StartDate <= endDate &&
                 m.EndDate >= startDate,
                 cancellationToken);
     }
 
-    public async Task AddAsync(CustomerMembership membership, CancellationToken cancellationToken)
+    public async Task AddAsync(CustomerMembership membership, Payment payment, CancellationToken cancellationToken)
     {
         context.CustomerMemberships.Add(membership);
+        payment.CustomerMembership = membership;
+        context.Payments.Add(payment);
         await context.SaveChangesAsync(cancellationToken);
     }
 }

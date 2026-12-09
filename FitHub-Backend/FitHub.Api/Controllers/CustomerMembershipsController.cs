@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using FitHub.Api.Identity;
 using FitHub.Application.CustomerMemberships;
 using Microsoft.AspNetCore.Authorization;
@@ -15,7 +16,13 @@ public class CustomerMembershipsController(CustomerMembershipService service) : 
         AssignMembershipRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await service.AssignAsync(request, cancellationToken);
+        var receivedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(receivedByUserId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await service.AssignAsync(request, receivedByUserId, cancellationToken);
 
         return result.Status switch
         {

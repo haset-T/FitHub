@@ -20,6 +20,7 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
 {
     public async Task<AssignMembershipResult> AssignAsync(
         AssignMembershipRequest request,
+        string receivedByUserId,
         CancellationToken cancellationToken)
     {
         if (!await repository.CustomerExistsAsync(request.CustomerRecordId, cancellationToken))
@@ -59,16 +60,28 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
             return new(AssignMembershipStatus.OverlappingMembership);
         }
 
+        var status = startDate > today
+            ? CustomerMembershipStatus.Scheduled
+            : CustomerMembershipStatus.Active;
+
         var membership = new CustomerMembership
         {
             CustomerRecordId = request.CustomerRecordId,
             MembershipPackageId = request.MembershipPackageId,
             StartDate = startDate,
             EndDate = endDate,
-            Status = CustomerMembershipStatus.Active
+            Status = status
         };
 
-        await repository.AddAsync(membership, cancellationToken);
+        var payment = new Payment
+        {
+            AmountPaid = package.Price,
+            PaymentMethod = request.PaymentMethod,
+            PaidAtUtc = DateTime.UtcNow,
+            ReceivedByUserId = receivedByUserId
+        };
+
+        await repository.AddAsync(membership, payment, cancellationToken);
 
         return new(
             AssignMembershipStatus.Created,
