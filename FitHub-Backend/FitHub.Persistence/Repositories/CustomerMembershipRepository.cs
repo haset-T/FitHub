@@ -54,4 +54,19 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
             .ThenByDescending(m => m.Id)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<CustomerMembership>> GetRecentAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        return await context.CustomerMemberships
+            .AsNoTracking()
+            .Include(m => m.CustomerRecord)
+            .Include(m => m.MembershipPackage)
+            .OrderByDescending(m => m.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+    }
 }

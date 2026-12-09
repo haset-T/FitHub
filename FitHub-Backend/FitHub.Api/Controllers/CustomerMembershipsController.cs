@@ -44,4 +44,24 @@ public class CustomerMembershipsController(CustomerMembershipService service) : 
             _ => StatusCode(StatusCodes.Status201Created, result.Membership)
         };
     }
+
+    [Authorize(Roles = Roles.Receptionist)]
+    [HttpGet("recent")]
+    public async Task<ActionResult<IReadOnlyList<RecentMembershipDto>>> GetRecent(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1 || pageSize < 1 || page > 10000)
+        {
+            return Problem(
+                detail: "Page and pageSize must be at least 1.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        pageSize = Math.Min(pageSize, 50);
+
+        var memberships = await service.GetRecentAsync(page, pageSize, cancellationToken);
+        return Ok(memberships);
+    }
 }

@@ -123,4 +123,22 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
                 daysUntilStart);
         }).ToList();
     }
+
+    public async Task<IReadOnlyList<RecentMembershipDto>> GetRecentAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var memberships = await repository.GetRecentAsync(page, pageSize, cancellationToken);
+
+        return memberships.Select(m => new RecentMembershipDto(
+            m.Id,
+            m.CustomerRecordId,
+            m.CustomerRecord.FullName,
+            m.CustomerRecord.Phone,
+            m.MembershipPackage.Name,
+            m.StartDate,
+            m.EndDate,
+            m.Status)).ToList();
+    }
 }
