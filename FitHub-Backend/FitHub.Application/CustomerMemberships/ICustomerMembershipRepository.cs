@@ -15,4 +15,6 @@ public interface ICustomerMembershipRepository
         CancellationToken cancellationToken);
 
     Task AddAsync(CustomerMembership membership, Payment payment, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CustomerMembership>> GetByUserIdAsync(string userId, CancellationToken cancellationToken);
 }

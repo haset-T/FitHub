@@ -41,4 +41,17 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
         context.Payments.Add(payment);
         await context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<CustomerMembership>> GetByUserIdAsync(
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        return await context.CustomerMemberships
+            .AsNoTracking()
+            .Include(m => m.MembershipPackage)
+            .Where(m => m.CustomerRecord.UserId == userId)
+            .OrderByDescending(m => m.StartDate)
+            .ThenByDescending(m => m.Id)
+            .ToListAsync(cancellationToken);
+    }
 }

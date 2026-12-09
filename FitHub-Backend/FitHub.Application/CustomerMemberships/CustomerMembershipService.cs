@@ -93,4 +93,34 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
                 membership.EndDate,
                 membership.Status));
     }
+
+    public async Task<IReadOnlyList<MyMembershipDto>> GetMyMembershipsAsync(
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        var memberships = await repository.GetByUserIdAsync(userId, cancellationToken);
+
+        // Ethiopia is UTC+3
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+
+        return memberships.Select(m =>
+        {
+            int? daysLeft = m.Status == CustomerMembershipStatus.Active
+                ? Math.Max(0, m.EndDate.DayNumber - today.DayNumber + 1)
+                : null;
+
+            int? daysUntilStart = m.Status == CustomerMembershipStatus.Scheduled
+                ? Math.Max(0, m.StartDate.DayNumber - today.DayNumber)
+                : null;
+
+            return new MyMembershipDto(
+                m.Id,
+                m.MembershipPackage.Name,
+                m.StartDate,
+                m.EndDate,
+                m.Status,
+                daysLeft,
+                daysUntilStart);
+        }).ToList();
+    }
 }
