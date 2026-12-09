@@ -22,6 +22,41 @@ namespace FitHub.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("FitHub.Domain.Entities.CustomerMembership", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CustomerRecordId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MembershipPackageId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerRecordId");
+
+                    b.HasIndex("MembershipPackageId");
+
+                    b.ToTable("CustomerMemberships", t =>
+                        {
+                            t.HasCheckConstraint("CK_CustomerMemberships_Dates", "[EndDate] >= [StartDate]");
+                        });
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.CustomerRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -366,6 +401,25 @@ namespace FitHub.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.CustomerMembership", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.CustomerRecord", "CustomerRecord")
+                        .WithMany()
+                        .HasForeignKey("CustomerRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FitHub.Domain.Entities.MembershipPackage", "MembershipPackage")
+                        .WithMany()
+                        .HasForeignKey("MembershipPackageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CustomerRecord");
+
+                    b.Navigation("MembershipPackage");
                 });
 
             modelBuilder.Entity("FitHub.Domain.Entities.CustomerRecord", b =>

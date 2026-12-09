@@ -1,0 +1,40 @@
+using FitHub.Api.Identity;
+using FitHub.Application.CustomerMemberships;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace FitHub.Api.Controllers;
+
+[ApiController]
+[Route("api/customer-memberships")]
+public class CustomerMembershipsController(CustomerMembershipService service) : ControllerBase
+{
+    [Authorize(Roles = Roles.Receptionist)]
+    [HttpPost]
+    public async Task<ActionResult<CustomerMembershipDto>> Assign(
+        AssignMembershipRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.AssignAsync(request, cancellationToken);
+
+        return result.Status switch
+        {
+            AssignMembershipStatus.CustomerNotFound => Problem(
+                detail: "Customer record not found.",
+                statusCode: StatusCodes.Status404NotFound),
+            AssignMembershipStatus.PackageNotFound => Problem(
+                detail: "Membership package not found.",
+                statusCode: StatusCodes.Status404NotFound),
+            AssignMembershipStatus.PackageInactive => Problem(
+                detail: "Membership package is not active.",
+                statusCode: StatusCodes.Status400BadRequest),
+            AssignMembershipStatus.OverlappingMembership => Problem(
+                detail: "Customer already has an active or overlapping membership.",
+                statusCode: StatusCodes.Status409Conflict),
+            AssignMembershipStatus.StartDateInPast => Problem(
+                detail: "Start date cannot be in the past.",
+                statusCode: StatusCodes.Status400BadRequest),
+            _ => StatusCode(StatusCodes.Status201Created, result.Membership)
+        };
+    }
+}

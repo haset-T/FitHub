@@ -17,6 +17,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<DiscountOfferPackage> DiscountOfferPackages => Set<DiscountOfferPackage>();
     public DbSet<DailyPassSetting> DailyPassSettings => Set<DailyPassSetting>();
     public DbSet<CustomerRecord> CustomerRecords => Set<CustomerRecord>();
+    public DbSet<CustomerMembership> CustomerMemberships => Set<CustomerMembership>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -88,6 +89,25 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
 
             entity.HasIndex(c => c.Phone).IsUnique();
             entity.HasIndex(c => c.UserId).IsUnique();
+        });
+
+        modelBuilder.Entity<CustomerMembership>(entity =>
+        {
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_CustomerMemberships_Dates",
+                "[EndDate] >= [StartDate]"));
+
+            entity.HasOne(m => m.CustomerRecord)
+                .WithMany()
+                .HasForeignKey(m => m.CustomerRecordId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(m => m.MembershipPackage)
+                .WithMany()
+                .HasForeignKey(m => m.MembershipPackageId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(m => m.CustomerRecordId);
         });
     }
 }

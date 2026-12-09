@@ -1,0 +1,21 @@
+namespace FitHub.Domain.Entities;
+
+public enum CustomerMembershipStatus
+{
+    Active = 0,
+    Expired = 1,
+    Cancelled = 2
+}
+
+public class CustomerMembership
+{
+    public int Id { get; set; }
+    public int CustomerRecordId { get; set; }
+    public int MembershipPackageId { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    public CustomerMembershipStatus Status { get; set; } = CustomerMembershipStatus.Active;
+
+    public CustomerRecord CustomerRecord { get; set; } = null!;
+    public MembershipPackage MembershipPackage { get; set; } = null!;
+}

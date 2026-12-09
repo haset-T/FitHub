@@ -1,0 +1,83 @@
+using FitHub.Domain.Entities;
+
+namespace FitHub.Application.CustomerMemberships;
+
+public enum AssignMembershipStatus
+{
+    Created,
+    CustomerNotFound,
+    PackageNotFound,
+    PackageInactive,
+    OverlappingMembership,
+    StartDateInPast
+}
+
+public record AssignMembershipResult(
+    AssignMembershipStatus Status,
+    CustomerMembershipDto? Membership = null);
+
+public class CustomerMembershipService(ICustomerMembershipRepository repository)
+{
+    public async Task<AssignMembershipResult> AssignAsync(
+        AssignMembershipRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!await repository.CustomerExistsAsync(request.CustomerRecordId, cancellationToken))
+        {
+            return new(AssignMembershipStatus.CustomerNotFound);
+        }
+
+        var package = await repository.GetPackageByIdAsync(request.MembershipPackageId, cancellationToken);
+        if (package is null)
+        {
+            return new(AssignMembershipStatus.PackageNotFound);
+        }
+
+        if (!package.IsActive)
+        {
+            return new(AssignMembershipStatus.PackageInactive);
+        }
+
+        // Ethiopia is UTC+3
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        var startDate = request.StartDate ?? today;
+
+        if (startDate < today)
+        {
+            return new(AssignMembershipStatus.StartDateInPast);
+        }
+
+        // The end date is the last day the member can use
+        var endDate = startDate.AddMonths(package.DurationInMonths).AddDays(-1);
+
+        if (await repository.HasActiveOrOverlappingMembershipAsync(
+            request.CustomerRecordId,
+            startDate,
+            endDate,
+            cancellationToken))
+        {
+            return new(AssignMembershipStatus.OverlappingMembership);
+        }
+
+        var membership = new CustomerMembership
+        {
+            CustomerRecordId = request.CustomerRecordId,
+            MembershipPackageId = request.MembershipPackageId,
+            StartDate = startDate,
+            EndDate = endDate,
+            Status = CustomerMembershipStatus.Active
+        };
+
+        await repository.AddAsync(membership, cancellationToken);
+
+        return new(
+            AssignMembershipStatus.Created,
+            new CustomerMembershipDto(
+                membership.Id,
+                membership.CustomerRecordId,
+                membership.MembershipPackageId,
+                membership.StartDate,
+                membership.EndDate,
+                membership.Status));
+    }
+}
