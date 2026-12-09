@@ -8,4 +8,6 @@ public interface ICustomerRecordRepository
 
     // Returns false if the database refuses a duplicate phone
     Task<bool> AddAsync(CustomerRecord customer, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CustomerRecord>> SearchByPhoneAsync(string phoneDigits, CancellationToken cancellationToken);
 }

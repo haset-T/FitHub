@@ -86,4 +86,61 @@ public class CustomerRecordService(ICustomerRecordRepository repository)
 
         return $"+251{localNineDigits}";
     }
+
+    public async Task<IReadOnlyList<CustomerSearchResultDto>?> SearchByPhoneAsync(
+        string? phone,
+        CancellationToken cancellationToken)
+    {
+        var digits = NormalizePhoneSearchDigits(phone);
+        if (digits is null)
+        {
+            return null;
+        }
+
+        var customers = await repository.SearchByPhoneAsync(digits, cancellationToken);
+
+        return customers.Select(c => new CustomerSearchResultDto(
+            c.Id,
+            c.FullName,
+            c.Phone,
+            c.Email,
+            c.UserId is not null)).ToList();
+    }
+
+    private static string? NormalizePhoneSearchDigits(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            return null;
+        }
+
+        var cleaned = new string(input
+            .Where(c => c is not (' ' or '-' or '(' or ')'))
+            .ToArray());
+
+        string digits;
+        if (cleaned.StartsWith("+251", StringComparison.Ordinal))
+        {
+            digits = cleaned[4..];
+        }
+        else if (cleaned.StartsWith("251", StringComparison.Ordinal))
+        {
+            digits = cleaned[3..];
+        }
+        else if (cleaned.StartsWith('0'))
+        {
+            digits = cleaned[1..];
+        }
+        else
+        {
+            digits = cleaned;
+        }
+
+        if (digits.Length < 4 || !digits.All(char.IsAsciiDigit))
+        {
+            return null;
+        }
+
+        return digits;
+    }
 }

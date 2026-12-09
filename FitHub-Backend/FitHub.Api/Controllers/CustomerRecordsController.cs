@@ -33,4 +33,21 @@ public class CustomerRecordsController(CustomerRecordService service) : Controll
 
         return StatusCode(StatusCodes.Status201Created, result.Customer);
     }
+
+    [Authorize(Roles = Roles.Receptionist)]
+    [HttpGet("search")]
+    public async Task<ActionResult<IReadOnlyList<CustomerSearchResultDto>>> Search(
+        [FromQuery] string? phone,
+        CancellationToken cancellationToken)
+    {
+        var results = await service.SearchByPhoneAsync(phone, cancellationToken);
+        if (results is null)
+        {
+            return Problem(
+                detail: "Please enter at least 4 phone digits to search.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        return Ok(results);
+    }
 }

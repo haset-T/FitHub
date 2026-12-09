@@ -28,4 +28,16 @@ public class CustomerRecordRepository(FitHubDbContext context) : ICustomerRecord
             return false;
         }
     }
+
+    public async Task<IReadOnlyList<CustomerRecord>> SearchByPhoneAsync(
+        string phoneDigits,
+        CancellationToken cancellationToken)
+    {
+        return await context.CustomerRecords
+            .AsNoTracking()
+            .Where(c => c.Phone.Contains(phoneDigits))
+            .OrderBy(c => c.FullName)
+            .Take(10)
+            .ToListAsync(cancellationToken);
+    }
 }
