@@ -36,7 +36,8 @@ export class Login {
     const { userName, password } = this.form.getRawValue();
 
     this.auth.login(userName, password).subscribe({
-      next: () => this.router.navigateByUrl('/packages'),
+      next: user =>
+        this.router.navigateByUrl(user.roles.includes('Receptionist') ? '/reception' : '/packages'),
       error: (response: HttpErrorResponse) => {
         this.errorMessage.set(
           response.error?.detail ?? "We couldn't log you in. Please try again."

@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from './auth/auth.service';
 import { ThemeService } from './theme/theme.service';
@@ -13,6 +13,7 @@ import { ThemeService } from './theme/theme.service';
 export class App implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly themes = inject(ThemeService);
+  private readonly router = inject(Router);
   protected readonly logoutError = signal('');
 
   ngOnInit() {
@@ -23,6 +24,7 @@ export class App implements OnInit {
     this.logoutError.set('');
 
     this.auth.logout().subscribe({
+      next: () => this.router.navigateByUrl('/login'),
       error: () => this.logoutError.set("We couldn't log you out. Please refresh and try again.")
     });
   }
