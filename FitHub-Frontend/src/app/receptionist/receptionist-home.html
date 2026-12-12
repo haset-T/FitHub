@@ -4,6 +4,53 @@
 </section>
 
 <section class="panel">
+  <h2>Register walk-in customer</h2>
+
+  <form [formGroup]="form" (ngSubmit)="registerWalkIn()" novalidate>
+    <p>
+      <label>Full name <input type="text" formControlName="fullName" /></label>
+      @if (submitted() && form.controls.fullName.hasError('required')) {
+      <span class="error-text">Please enter the customer's full name.</span>
+      } @else if (submitted() && form.controls.fullName.hasError('maxlength')) {
+      <span class="error-text">Full name can be at most 100 characters.</span>
+      }
+      <span class="error-text">{{ fieldErrors()['FullName']?.[0] }}</span>
+    </p>
+
+    <p>
+      <label>Phone <input type="text" formControlName="phone" /></label>
+      @if (submitted() && form.controls.phone.hasError('required')) {
+      <span class="error-text">Please enter a phone number.</span>
+      } @else if (submitted() && form.controls.phone.hasError('maxlength')) {
+      <span class="error-text">Phone number can be at most 30 characters.</span>
+      }
+      <span class="error-text">{{ fieldErrors()['Phone']?.[0] }}</span>
+    </p>
+
+    <p>
+      <label>Email (optional) <input type="email" formControlName="email" /></label>
+      @if (submitted() && form.controls.email.hasError('email')) {
+      <span class="error-text">Please enter a valid email address.</span>
+      } @else if (submitted() && form.controls.email.hasError('maxlength')) {
+      <span class="error-text">Email can be at most 256 characters.</span>
+      }
+      <span class="error-text">{{ fieldErrors()['Email']?.[0] }}</span>
+    </p>
+
+    <button type="submit" [disabled]="isSaving()">
+      {{ isSaving() ? 'Registering...' : 'Register walk-in' }}
+    </button>
+
+    @if (formSuccess()) {
+    <p role="status">{{ formSuccess() }}</p>
+    }
+    @if (formError()) {
+    <p class="error-text" role="alert">{{ formError() }}</p>
+    }
+  </form>
+</section>
+
+<section class="panel">
   <h2>Recent memberships</h2>
   <button type="button" (click)="refresh()" [disabled]="isLoading()">Refresh</button>
 
