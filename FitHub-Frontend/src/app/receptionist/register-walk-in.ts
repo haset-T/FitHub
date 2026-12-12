@@ -1,9 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { CustomerSearchResult, ReceptionistService } from './receptionist.service';
+
+const FULL_PHONE_PATTERN = /^(\+?251|0)?[79]\d{8}$/;
 
 @Component({
   selector: 'app-register-walk-in',
@@ -14,10 +17,15 @@ import { CustomerSearchResult, ReceptionistService } from './receptionist.servic
 export class RegisterWalkIn implements OnDestroy {
   private service = inject(ReceptionistService);
   private fb = inject(FormBuilder);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   private searchSub?: Subscription;
   private searchInputSub: Subscription;
+  private queryParamSub: Subscription;
   private searchToken = 0;
+
+  protected readonly activeTab = signal<'find' | 'register'>('find');
 
   protected readonly searchControl = this.fb.nonNullable.control('');
   protected readonly searchForm = this.fb.group({
@@ -50,6 +58,10 @@ export class RegisterWalkIn implements OnDestroy {
   });
 
   constructor() {
+    this.queryParamSub = this.route.queryParamMap.subscribe(params => {
+      this.activeTab.set(params.get('tab') === 'register' ? 'register' : 'find');
+    });
+
     this.searchInputSub = this.searchControl.valueChanges.subscribe(() => {
       this.searchToken++;
       this.searchSub?.unsubscribe();
@@ -63,6 +75,24 @@ export class RegisterWalkIn implements OnDestroy {
   ngOnDestroy() {
     this.searchSub?.unsubscribe();
     this.searchInputSub.unsubscribe();
+    this.queryParamSub.unsubscribe();
+  }
+
+  protected selectTab(tab: 'find' | 'register') {
+    this.activeTab.set(tab);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: tab === 'register' ? { tab: 'register' } : {}
+    });
+  }
+
+  protected registerFromSearch() {
+    const raw = this.searchControl.getRawValue().trim();
+    const cleaned = raw.replace(/[\s\-()]/g, '');
+    if (FULL_PHONE_PATTERN.test(cleaned)) {
+      this.form.controls.phone.setValue(raw);
+    }
+    this.selectTab('register');
   }
 
   protected searchCustomer() {

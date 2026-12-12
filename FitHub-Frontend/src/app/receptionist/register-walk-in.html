@@ -1,97 +1,128 @@
-<section class="panel form-card search-card">
-  <h1>Find customer</h1>
+<div class="customers-page">
+  <header class="page-header">
+    <h1>Customers</h1>
+    <p>Look up existing customers by phone or register a walk-in.</p>
+  </header>
 
-  <form class="search-form" [formGroup]="searchForm" (ngSubmit)="searchCustomer()" novalidate>
-    <div class="field">
-      <label for="search-phone">Phone number</label>
-      <div class="search-row">
-        <input
-          id="search-phone"
-          type="text"
-          formControlName="phone"
-          placeholder="09..., 9..., or +251..."
-        />
-        <button type="submit" [disabled]="isSearching()">
-          {{ isSearching() ? 'Searching...' : 'Search' }}
+  <div class="page-tabs" role="tablist" aria-label="Customer actions">
+    <button
+      type="button"
+      role="tab"
+      class="page-tab"
+      [class.active]="activeTab() === 'find'"
+      [attr.aria-selected]="activeTab() === 'find'"
+      (click)="selectTab('find')"
+    >
+      Find customer
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="page-tab"
+      [class.active]="activeTab() === 'register'"
+      [attr.aria-selected]="activeTab() === 'register'"
+      (click)="selectTab('register')"
+    >
+      Register walk-in
+    </button>
+  </div>
+
+  @if (activeTab() === 'find') {
+  <section class="panel form-card" role="tabpanel">
+    <form class="search-form" [formGroup]="searchForm" (ngSubmit)="searchCustomer()" novalidate>
+      <div class="field">
+        <label for="search-phone">Phone number</label>
+        <div class="search-row">
+          <input
+            id="search-phone"
+            type="text"
+            formControlName="phone"
+            placeholder="09..., 9..., or +251..."
+          />
+          <button type="submit" class="primary-btn" [disabled]="isSearching()">
+            {{ isSearching() ? 'Searching...' : 'Search' }}
+          </button>
+        </div>
+      </div>
+    </form>
+
+    @if (isSearching()) {
+    <p class="status-text">Searching...</p>
+    } @else if (searchError()) {
+    <p class="error-text" role="alert">{{ searchError() }}</p>
+    } @else if (searchNotFound()) {
+    <div class="not-found">
+      <p class="status-text">No customer found with that phone number.</p>
+      <button type="button" (click)="registerFromSearch()">Register this customer</button>
+    </div>
+    } @else if (searchResults().length > 0) {
+    <div class="results-list">
+      @for (customer of searchResults(); track customer.id) {
+      <article class="result-card">
+        <strong>{{ customer.fullName }}</strong>
+        <span>Phone: {{ customer.phone }}</span>
+        <span>Email: {{ customer.email || '—' }}</span>
+        <span>Account: {{ customer.hasAccount ? 'Yes' : 'No' }}</span>
+      </article>
+      }
+    </div>
+    }
+  </section>
+  } @else {
+  <section class="panel form-card" role="tabpanel">
+    <form class="walkin-form" [formGroup]="form" (ngSubmit)="registerWalkIn()" novalidate>
+      <div class="field">
+        <label for="walkin-fullname">Full name</label>
+        <input id="walkin-fullname" type="text" formControlName="fullName" />
+        @if (submitted() && form.controls.fullName.hasError('required')) {
+        <span class="error-text">Please enter the customer's full name.</span>
+        } @else if (submitted() && form.controls.fullName.hasError('maxlength')) {
+        <span class="error-text">Full name can be at most 100 characters.</span>
+        }
+        @if (fieldErrors()['FullName']?.[0]; as err) {
+        <span class="error-text">{{ err }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="walkin-phone">Phone</label>
+        <input id="walkin-phone" type="text" formControlName="phone" />
+        @if (submitted() && form.controls.phone.hasError('required')) {
+        <span class="error-text">Please enter a phone number.</span>
+        } @else if (submitted() && form.controls.phone.hasError('maxlength')) {
+        <span class="error-text">Phone number can be at most 30 characters.</span>
+        }
+        @if (fieldErrors()['Phone']?.[0]; as err) {
+        <span class="error-text">{{ err }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="walkin-email">Email (optional)</label>
+        <input id="walkin-email" type="email" formControlName="email" />
+        @if (submitted() && form.controls.email.hasError('email')) {
+        <span class="error-text">Please enter a valid email address.</span>
+        } @else if (submitted() && form.controls.email.hasError('maxlength')) {
+        <span class="error-text">Email can be at most 256 characters.</span>
+        }
+        @if (fieldErrors()['Email']?.[0]; as err) {
+        <span class="error-text">{{ err }}</span>
+        }
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="primary-btn" [disabled]="isSaving()">
+          {{ isSaving() ? 'Registering...' : 'Register walk-in' }}
         </button>
       </div>
-    </div>
-  </form>
 
-  @if (isSearching()) {
-  <p class="status-text">Searching...</p>
-  } @else if (searchError()) {
-  <p class="error-text" role="alert">{{ searchError() }}</p>
-  } @else if (searchNotFound()) {
-  <p class="status-text">No customer found with that phone number. You can register them below.</p>
-  } @else if (searchResults().length > 0) {
-  <div class="results-list">
-    @for (customer of searchResults(); track customer.id) {
-    <article class="result-card">
-      <strong>{{ customer.fullName }}</strong>
-      <span>Phone: {{ customer.phone }}</span>
-      <span>Email: {{ customer.email || '—' }}</span>
-      <span>Account: {{ customer.hasAccount ? 'Yes' : 'No' }}</span>
-    </article>
-    }
-  </div>
+      @if (formSuccess()) {
+      <p role="status">{{ formSuccess() }}</p>
+      }
+      @if (formError()) {
+      <p class="error-text" role="alert">{{ formError() }}</p>
+      }
+    </form>
+  </section>
   }
-</section>
-
-<section class="panel form-card">
-  <h2>Register walk-in customer</h2>
-
-  <form class="walkin-form" [formGroup]="form" (ngSubmit)="registerWalkIn()" novalidate>
-    <div class="field">
-      <label for="walkin-fullname">Full name</label>
-      <input id="walkin-fullname" type="text" formControlName="fullName" />
-      @if (submitted() && form.controls.fullName.hasError('required')) {
-      <span class="error-text">Please enter the customer's full name.</span>
-      } @else if (submitted() && form.controls.fullName.hasError('maxlength')) {
-      <span class="error-text">Full name can be at most 100 characters.</span>
-      }
-      @if (fieldErrors()['FullName']?.[0]; as err) {
-      <span class="error-text">{{ err }}</span>
-      }
-    </div>
-
-    <div class="field">
-      <label for="walkin-phone">Phone</label>
-      <input id="walkin-phone" type="text" formControlName="phone" />
-      @if (submitted() && form.controls.phone.hasError('required')) {
-      <span class="error-text">Please enter a phone number.</span>
-      } @else if (submitted() && form.controls.phone.hasError('maxlength')) {
-      <span class="error-text">Phone number can be at most 30 characters.</span>
-      }
-      @if (fieldErrors()['Phone']?.[0]; as err) {
-      <span class="error-text">{{ err }}</span>
-      }
-    </div>
-
-    <div class="field">
-      <label for="walkin-email">Email (optional)</label>
-      <input id="walkin-email" type="email" formControlName="email" />
-      @if (submitted() && form.controls.email.hasError('email')) {
-      <span class="error-text">Please enter a valid email address.</span>
-      } @else if (submitted() && form.controls.email.hasError('maxlength')) {
-      <span class="error-text">Email can be at most 256 characters.</span>
-      }
-      @if (fieldErrors()['Email']?.[0]; as err) {
-      <span class="error-text">{{ err }}</span>
-      }
-    </div>
-
-    <div class="form-actions">
-      <button type="submit" [disabled]="isSaving()">
-        {{ isSaving() ? 'Registering...' : 'Register walk-in' }}
-      </button>
-    </div>
-
-    @if (formSuccess()) {
-    <p role="status">{{ formSuccess() }}</p>
-    }
-    @if (formError()) {
-    <p class="error-text" role="alert">{{ formError() }}</p>
-    }
-  </form>
-</section>
+</div>

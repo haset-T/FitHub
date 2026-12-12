@@ -32,7 +32,11 @@
 </section>
 
 <section class="quick-actions" aria-label="Quick actions">
-  <a class="panel action-card" routerLink="/reception/register">
+  <a
+    class="panel action-card"
+    routerLink="/reception/register"
+    [queryParams]="{ tab: 'register' }"
+  >
     <h2>Register walk-in customer</h2>
     <p>Add a new walk-in customer record.</p>
   </a>
