@@ -24,6 +24,14 @@ export interface ReceptionDashboard {
   expiringIn7Days: number;
 }
 
+export interface CustomerSearchResult {
+  id: number;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  hasAccount: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReceptionistService {
   private http = inject(HttpClient);
@@ -31,6 +39,11 @@ export class ReceptionistService {
 
   getDashboard() {
     return this.http.get<ReceptionDashboard>('/api/reception/dashboard');
+  }
+
+  searchCustomersByPhone(phone: string) {
+    const params = new HttpParams().set('phone', phone);
+    return this.http.get<CustomerSearchResult[]>('/api/customer-records/search', { params });
   }
 
   getRecent(page: number, pageSize: number) {

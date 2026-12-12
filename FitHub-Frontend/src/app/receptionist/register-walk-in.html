@@ -1,5 +1,45 @@
+<section class="panel form-card search-card">
+  <h1>Find customer</h1>
+
+  <form class="search-form" [formGroup]="searchForm" (ngSubmit)="searchCustomer()" novalidate>
+    <div class="field">
+      <label for="search-phone">Phone number</label>
+      <div class="search-row">
+        <input
+          id="search-phone"
+          type="text"
+          formControlName="phone"
+          placeholder="09..., 9..., or +251..."
+        />
+        <button type="submit" [disabled]="isSearching()">
+          {{ isSearching() ? 'Searching...' : 'Search' }}
+        </button>
+      </div>
+    </div>
+  </form>
+
+  @if (isSearching()) {
+  <p class="status-text">Searching...</p>
+  } @else if (searchError()) {
+  <p class="error-text" role="alert">{{ searchError() }}</p>
+  } @else if (searchNotFound()) {
+  <p class="status-text">No customer found with that phone number. You can register them below.</p>
+  } @else if (searchResults().length > 0) {
+  <div class="results-list">
+    @for (customer of searchResults(); track customer.id) {
+    <article class="result-card">
+      <strong>{{ customer.fullName }}</strong>
+      <span>Phone: {{ customer.phone }}</span>
+      <span>Email: {{ customer.email || '—' }}</span>
+      <span>Account: {{ customer.hasAccount ? 'Yes' : 'No' }}</span>
+    </article>
+    }
+  </div>
+  }
+</section>
+
 <section class="panel form-card">
-  <h1>Register walk-in customer</h1>
+  <h2>Register walk-in customer</h2>
 
   <form class="walkin-form" [formGroup]="form" (ngSubmit)="registerWalkIn()" novalidate>
     <div class="field">
