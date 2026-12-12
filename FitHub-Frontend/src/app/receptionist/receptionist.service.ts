@@ -18,10 +18,20 @@ export interface CustomerRecord {
   createdAtUtc: string;
 }
 
+export interface ReceptionDashboard {
+  newMembershipsToday: number;
+  moneyReceivedToday: number;
+  expiringIn7Days: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReceptionistService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
+
+  getDashboard() {
+    return this.http.get<ReceptionDashboard>('/api/reception/dashboard');
+  }
 
   getRecent(page: number, pageSize: number) {
     const params = new HttpParams().set('page', page).set('pageSize', pageSize);

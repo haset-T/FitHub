@@ -1,0 +1,44 @@
+.table-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.table-header h1 {
+  margin: 0;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.memberships-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 600px;
+}
+
+.memberships-table th,
+.memberships-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.memberships-table th {
+  font-weight: 600;
+}
+
+.pagination {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.error-text {
+  color: var(--danger);
+}

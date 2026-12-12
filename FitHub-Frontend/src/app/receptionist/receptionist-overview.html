@@ -1,0 +1,44 @@
+<section class="panel">
+  <h1>Dashboard</h1>
+  <p>Welcome to the FitHub reception desk.</p>
+</section>
+
+<section class="summary-section" aria-label="Today's summary">
+  @if (isLoading()) {
+  <p class="panel">Loading dashboard summary...</p>
+  } @else if (errorMessage()) {
+  <div class="panel error-panel" role="alert">
+    <p class="error-text">{{ errorMessage() }}</p>
+    <button type="button" (click)="loadDashboard()">Retry</button>
+  </div>
+  } @else if (dashboard(); as stats) {
+  <div class="summary-grid">
+    <article class="panel summary-card">
+      <span class="summary-label">New memberships today</span>
+      <strong class="summary-value">{{ stats.newMembershipsToday }}</strong>
+    </article>
+
+    <article class="panel summary-card">
+      <span class="summary-label">Money received today</span>
+      <strong class="summary-value">{{ stats.moneyReceivedToday | number:'1.2-2' }} ETB</strong>
+    </article>
+
+    <article class="panel summary-card">
+      <span class="summary-label">Expiring in 7 days</span>
+      <strong class="summary-value">{{ stats.expiringIn7Days }}</strong>
+    </article>
+  </div>
+  }
+</section>
+
+<section class="quick-actions" aria-label="Quick actions">
+  <a class="panel action-card" routerLink="/reception/register">
+    <h2>Register walk-in customer</h2>
+    <p>Add a new walk-in customer record.</p>
+  </a>
+
+  <a class="panel action-card" routerLink="/reception/memberships">
+    <h2>Recent memberships</h2>
+    <p>View recently assigned memberships.</p>
+  </a>
+</section>

@@ -70,7 +70,8 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
             MembershipPackageId = request.MembershipPackageId,
             StartDate = startDate,
             EndDate = endDate,
-            Status = status
+            Status = status,
+            CreatedAtUtc = DateTime.UtcNow
         };
 
         var payment = new Payment

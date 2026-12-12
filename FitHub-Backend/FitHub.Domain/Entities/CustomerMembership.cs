@@ -16,6 +16,7 @@ public class CustomerMembership
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
     public CustomerMembershipStatus Status { get; set; } = CustomerMembershipStatus.Active;
+    public DateTime? CreatedAtUtc { get; set; }
 
     public CustomerRecord CustomerRecord { get; set; } = null!;
     public MembershipPackage MembershipPackage { get; set; } = null!;

@@ -1,0 +1,33 @@
+.form-card {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.walkin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+}
+
+.form-actions {
+  margin-top: 4px;
+}
+
+.error-text {
+  color: var(--danger);
+  font-size: 0.9rem;
+}

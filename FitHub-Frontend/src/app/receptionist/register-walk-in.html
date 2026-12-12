@@ -1,0 +1,57 @@
+<section class="panel form-card">
+  <h1>Register walk-in customer</h1>
+
+  <form class="walkin-form" [formGroup]="form" (ngSubmit)="registerWalkIn()" novalidate>
+    <div class="field">
+      <label for="walkin-fullname">Full name</label>
+      <input id="walkin-fullname" type="text" formControlName="fullName" />
+      @if (submitted() && form.controls.fullName.hasError('required')) {
+      <span class="error-text">Please enter the customer's full name.</span>
+      } @else if (submitted() && form.controls.fullName.hasError('maxlength')) {
+      <span class="error-text">Full name can be at most 100 characters.</span>
+      }
+      @if (fieldErrors()['FullName']?.[0]; as err) {
+      <span class="error-text">{{ err }}</span>
+      }
+    </div>
+
+    <div class="field">
+      <label for="walkin-phone">Phone</label>
+      <input id="walkin-phone" type="text" formControlName="phone" />
+      @if (submitted() && form.controls.phone.hasError('required')) {
+      <span class="error-text">Please enter a phone number.</span>
+      } @else if (submitted() && form.controls.phone.hasError('maxlength')) {
+      <span class="error-text">Phone number can be at most 30 characters.</span>
+      }
+      @if (fieldErrors()['Phone']?.[0]; as err) {
+      <span class="error-text">{{ err }}</span>
+      }
+    </div>
+
+    <div class="field">
+      <label for="walkin-email">Email (optional)</label>
+      <input id="walkin-email" type="email" formControlName="email" />
+      @if (submitted() && form.controls.email.hasError('email')) {
+      <span class="error-text">Please enter a valid email address.</span>
+      } @else if (submitted() && form.controls.email.hasError('maxlength')) {
+      <span class="error-text">Email can be at most 256 characters.</span>
+      }
+      @if (fieldErrors()['Email']?.[0]; as err) {
+      <span class="error-text">{{ err }}</span>
+      }
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" [disabled]="isSaving()">
+        {{ isSaving() ? 'Registering...' : 'Register walk-in' }}
+      </button>
+    </div>
+
+    @if (formSuccess()) {
+    <p role="status">{{ formSuccess() }}</p>
+    }
+    @if (formError()) {
+    <p class="error-text" role="alert">{{ formError() }}</p>
+    }
+  </form>
+</section>

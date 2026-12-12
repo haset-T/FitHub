@@ -1,0 +1,122 @@
+.staff-shell {
+  display: block;
+}
+
+.backdrop {
+  display: none;
+}
+
+.sidebar {
+  position: fixed;
+  top: 72px;
+  left: 0;
+  bottom: 0;
+  width: 220px;
+  padding: 12px;
+  border-right: 1px solid var(--border);
+  background: var(--background);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 20;
+}
+
+.staff-shell.is-collapsed .sidebar {
+  display: none;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px 18px 18px 6px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sidebar-link svg {
+  flex-shrink: 0;
+}
+
+.sidebar-link.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.soon-tag {
+  margin-left: auto;
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  opacity: 0.9;
+}
+
+.sidebar-link.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 18px var(--glow);
+}
+
+.sidebar-link.active::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 20%;
+  width: 3px;
+  height: 60%;
+  border-radius: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 12px 3px var(--glow);
+}
+
+.staff-content {
+  margin-left: 220px;
+  padding-left: 16px;
+  min-width: 0;
+}
+
+.staff-shell.is-collapsed .staff-content {
+  margin-left: 0;
+  padding-left: 0;
+}
+
+@media (max-width: 720px) {
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 25;
+  }
+
+  .sidebar,
+  .staff-shell.is-collapsed .sidebar {
+    display: none;
+    top: 0;
+    width: 240px;
+    z-index: 40;
+  }
+
+  .sidebar.mobile-open,
+  .staff-shell.is-collapsed .sidebar.mobile-open {
+    display: flex;
+  }
+
+  .staff-content,
+  .staff-shell.is-collapsed .staff-content {
+    margin-left: 0;
+    padding-left: 0;
+  }
+}

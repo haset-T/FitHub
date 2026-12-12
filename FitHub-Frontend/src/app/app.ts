@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from './auth/auth.service';
+import { StaffSidebarService } from './staff/staff-sidebar.service';
 import { ThemeService } from './theme/theme.service';
 
 @Component({
@@ -13,7 +14,8 @@ import { ThemeService } from './theme/theme.service';
 export class App implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly themes = inject(ThemeService);
-  private readonly router = inject(Router);
+  protected readonly sidebar = inject(StaffSidebarService);
+  protected readonly router = inject(Router);
   protected readonly logoutError = signal('');
 
   ngOnInit() {

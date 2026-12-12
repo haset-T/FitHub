@@ -1,0 +1,102 @@
+<div class="staff-shell" [class.is-collapsed]="sidebar.collapsed()">
+  @if (sidebar.mobileOpen()) {
+  <div class="backdrop" (click)="sidebar.closeMobile()" aria-hidden="true"></div>
+  }
+
+  <aside
+    class="sidebar"
+    [class.mobile-open]="sidebar.mobileOpen()"
+    aria-label="Staff navigation"
+  >
+    <nav class="sidebar-nav">
+      @if (auth.isReceptionist()) {
+      <a
+        class="sidebar-link"
+        routerLink="/reception"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        (click)="sidebar.closeMobile()"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+        </svg>
+        <span class="nav-label">Dashboard</span>
+      </a>
+
+      <a
+        class="sidebar-link"
+        routerLink="/reception/register"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="sidebar.closeMobile()"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="8.5" cy="7" r="4" />
+          <line x1="20" y1="8" x2="20" y2="14" />
+          <line x1="17" y1="11" x2="23" y2="11" />
+        </svg>
+        <span class="nav-label">Customers</span>
+      </a>
+
+      <a
+        class="sidebar-link"
+        routerLink="/reception/memberships"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="sidebar.closeMobile()"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <circle cx="8" cy="12" r="2" />
+          <line x1="13" y1="10" x2="19" y2="10" />
+          <line x1="13" y1="14" x2="17" y2="14" />
+        </svg>
+        <span class="nav-label">Memberships</span>
+      </a>
+
+      <span class="sidebar-link is-disabled" aria-disabled="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V9z" />
+        </svg>
+        <span class="nav-label">Daily pass</span>
+        <span class="soon-tag">Soon</span>
+      </span>
+
+      <span class="sidebar-link is-disabled" aria-disabled="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+        <span class="nav-label">Trainers</span>
+        <span class="soon-tag">Soon</span>
+      </span>
+
+      <span class="sidebar-link is-disabled" aria-disabled="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M9 11l3 3L22 4" />
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+        </svg>
+        <span class="nav-label">Check-in</span>
+        <span class="soon-tag">Soon</span>
+      </span>
+
+      <span class="sidebar-link is-disabled" aria-disabled="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span class="nav-label">Follow-ups</span>
+        <span class="soon-tag">Soon</span>
+      </span>
+      }
+    </nav>
+  </aside>
+
+  <div class="staff-content">
+    <router-outlet />
+  </div>
+</div>

@@ -55,10 +55,35 @@
   margin-left: auto;
 }
 
+.topbar.topbar-staff {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-width: none;
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+}
+
+.icon-btn,
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
+}
+
 .page {
   max-width: 1000px;
   margin: 0 auto;
   padding: 16px;
+}
+
+.page.page-staff {
+  max-width: none;
+  margin: 0;
+  padding: 76px 16px 16px;
 }
 
 .error {

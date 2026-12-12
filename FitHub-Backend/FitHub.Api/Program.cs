@@ -76,6 +76,8 @@ builder.Services.AddScoped<IDiscountOfferRepository, DiscountOfferRepository>();
 builder.Services.AddScoped<DiscountOfferService>();
 builder.Services.AddScoped<IDailyPassSettingRepository, DailyPassSettingRepository>();
 builder.Services.AddScoped<DailyPassSettingService>();
+builder.Services.AddScoped<FitHub.Application.Reception.IReceptionDashboardRepository, ReceptionDashboardRepository>();
+builder.Services.AddScoped<FitHub.Application.Reception.ReceptionDashboardService>();
 builder.Services.AddHostedService<MembershipStatusSyncService>();
 
 var app = builder.Build();
