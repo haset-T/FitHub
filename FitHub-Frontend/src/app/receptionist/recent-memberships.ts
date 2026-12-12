@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 
 import { RecentMembership } from './recent-membership';
 import { ReceptionistService } from './receptionist.service';
+import { SellMembership } from './sell-membership';
 
 const STATUS_LABELS: Record<number, string> = {
   0: 'Active',
@@ -12,6 +13,7 @@ const STATUS_LABELS: Record<number, string> = {
 
 @Component({
   selector: 'app-recent-memberships',
+  imports: [SellMembership],
   templateUrl: './recent-memberships.html',
   styleUrl: './recent-memberships.css'
 })
@@ -23,6 +25,7 @@ export class RecentMemberships implements OnInit {
   protected readonly memberships = signal<RecentMembership[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal('');
+  protected readonly showSellModal = signal(false);
 
   ngOnInit() {
     this.loadPage(1);

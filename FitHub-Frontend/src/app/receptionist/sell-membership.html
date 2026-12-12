@@ -1,0 +1,184 @@
+<div class="modal-backdrop" (click)="close()">
+  <div
+    class="modal-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="sell-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+    <header class="modal-header">
+      <h2 id="sell-modal-title">Sell membership</h2>
+      <button type="button" class="close-btn" aria-label="Close" (click)="close()">×</button>
+    </header>
+
+    <div class="modal-body">
+      @if (saleResult(); as result) {
+        <div class="success-panel">
+          <h3>Membership assigned</h3>
+          <dl class="summary-list">
+            <div>
+              <dt>Customer</dt>
+              <dd>{{ selectedCustomer()?.fullName }}</dd>
+            </div>
+            <div>
+              <dt>Start date</dt>
+              <dd>{{ result.startDate }}</dd>
+            </div>
+            <div>
+              <dt>End date</dt>
+              <dd>{{ result.endDate }}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{{ result.status }}</dd>
+            </div>
+            <div>
+              <dt>Amount paid</dt>
+              <dd>ETB {{ result.amountPaid | number: '1.2-2' }}</dd>
+            </div>
+            <div>
+              <dt>Payment method</dt>
+              <dd>{{ formatPaymentMethod(result.paymentMethod) }}</dd>
+            </div>
+          </dl>
+
+          <div class="modal-footer">
+            <button type="button" class="btn-secondary" (click)="close()">Close</button>
+            <button type="button" class="btn-primary" (click)="startAnother()">Sell another</button>
+          </div>
+        </div>
+      } @else {
+        <section class="section">
+          <span class="section-label">CUSTOMER</span>
+          @if (selectedCustomer(); as customer) {
+            <div class="selected-customer">
+              <div>
+                <strong>{{ customer.fullName }}</strong>
+                <span class="muted"> · {{ customer.phone }}</span>
+              </div>
+              <button type="button" class="btn-link" (click)="clearCustomer()">Change</button>
+            </div>
+          } @else {
+            <div class="search-row">
+              <input
+                type="text"
+                [formControl]="searchControl"
+                placeholder="Search by phone number..."
+                (keyup.enter)="searchCustomer()"
+              />
+              <button type="button" class="btn-secondary" (click)="searchCustomer()" [disabled]="isSearching()">
+                {{ isSearching() ? 'Searching...' : 'Search' }}
+              </button>
+            </div>
+
+            @if (searchError()) {
+              <p class="error-text">{{ searchError() }}</p>
+            }
+
+            @if (searchResults().length > 0) {
+              <ul class="result-list">
+                @for (c of searchResults(); track c.id) {
+                  <li>
+                    <button type="button" class="result-item" (click)="selectCustomer(c)">
+                      <span>{{ c.fullName }}</span>
+                      <span class="muted">{{ c.phone }}</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          }
+        </section>
+
+        <form [formGroup]="form" (ngSubmit)="submit()">
+          <section class="section">
+            <span class="section-label">SELECT PACKAGE</span>
+            @if (isLoadingPackages()) {
+              <p class="muted">Loading packages...</p>
+            } @else if (packagesError()) {
+              <p class="error-text">{{ packagesError() }}</p>
+            } @else {
+              <div class="package-grid">
+                @for (pkg of packages(); track pkg.id) {
+                  <button
+                    type="button"
+                    class="package-card"
+                    [class.selected]="selectedPackageId() === pkg.id"
+                    (click)="selectPackage(pkg)"
+                  >
+                    <span class="package-name">{{ pkg.name }}</span>
+                    <span class="package-duration">{{ pkg.durationInMonths }} {{ pkg.durationInMonths === 1 ? 'Month' : 'Months' }}</span>
+                    <strong class="package-price">ETB {{ pkg.price | number: '1.0-2' }}</strong>
+                  </button>
+                }
+              </div>
+            }
+          </section>
+
+          <section class="section">
+            <span class="section-label">MEMBERSHIP DETAILS</span>
+            <div class="field-row">
+              <div class="field">
+                <label for="startDate">Start Date</label>
+                <input id="startDate" type="date" formControlName="startDate" [min]="today" />
+              </div>
+              <div class="field">
+                <label>End Date (Auto-calculated)</label>
+                <input type="text" [value]="previewEndDate() || '—'" readonly />
+              </div>
+            </div>
+          </section>
+
+          <section class="section">
+            <span class="section-label">PAYMENT</span>
+            <div class="payment-options">
+              <button
+                type="button"
+                class="payment-btn"
+                [class.selected]="form.controls.paymentMethod.value === 0"
+                (click)="setPaymentMethod(0)"
+              >
+                Cash
+              </button>
+              <button
+                type="button"
+                class="payment-btn"
+                [class.selected]="form.controls.paymentMethod.value === 1"
+                (click)="setPaymentMethod(1)"
+              >
+                Bank Transfer
+              </button>
+            </div>
+
+            @if (selectedPackage(); as pkg) {
+              <div class="total-row">
+                <span class="muted">Total Amount</span>
+                <strong class="total-amount">ETB {{ pkg.price | number: '1.2-2' }}</strong>
+              </div>
+            }
+          </section>
+
+          @if (uncertainError()) {
+            <div class="warning-box">
+              We couldn't confirm whether the sale completed due to a network error or timeout.
+              Please check <a routerLink="/reception/memberships" (click)="close()">Recent memberships</a> before trying again.
+            </div>
+          } @else if (submitError()) {
+            <p class="error-text">{{ submitError() }}</p>
+          }
+
+          <div class="modal-footer">
+            <button type="button" class="btn-secondary" (click)="close()">Cancel</button>
+            <button
+              type="submit"
+              class="btn-primary"
+              [disabled]="!selectedCustomer() || form.invalid || isSubmitting()"
+            >
+              {{ isSubmitting() ? 'Processing...' : 'Confirm & Sell Membership' }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  </div>
+</div>

@@ -32,6 +32,26 @@ export interface CustomerSearchResult {
   hasAccount: boolean;
 }
 
+export type PaymentMethod = 0 | 1;
+
+export interface AssignMembershipRequest {
+  customerRecordId: number;
+  membershipPackageId: number;
+  startDate: string | null;
+  paymentMethod: PaymentMethod;
+}
+
+export interface CustomerMembershipResponse {
+  id: number;
+  customerRecordId: number;
+  membershipPackageId: number;
+  startDate: string;
+  endDate: string;
+  status: string;
+  amountPaid: number;
+  paymentMethod: PaymentMethod;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReceptionistService {
   private http = inject(HttpClient);
@@ -54,6 +74,12 @@ export class ReceptionistService {
   registerWalkIn(request: CreateCustomerRecordRequest) {
     return this.auth.withCsrf(
       this.http.post<CustomerRecord>('/api/customer-records', request)
+    );
+  }
+
+  assignMembership(request: AssignMembershipRequest) {
+    return this.auth.withCsrf(
+      this.http.post<CustomerMembershipResponse>('/api/customer-memberships', request)
     );
   }
 }

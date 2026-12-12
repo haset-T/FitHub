@@ -1,0 +1,251 @@
+import { DecimalPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+
+import { MembershipPackage } from '../membership-packages/membership-package';
+import { MembershipPackageService } from '../membership-packages/membership-package.service';
+import {
+  CustomerMembershipResponse,
+  CustomerSearchResult,
+  PaymentMethod,
+  ReceptionistService
+} from './receptionist.service';
+
+function todayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Matches .NET `startDate.AddMonths(months).AddDays(-1)` without local timezone shifts.
+ */
+function calculateEndDate(startIso: string, durationInMonths: number): string {
+  const parts = startIso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return '';
+  }
+
+  const [year, month, day] = parts;
+  const totalMonths = month - 1 + durationInMonths;
+  const targetYear = year + Math.floor(totalMonths / 12);
+  const targetMonthIndex = ((totalMonths % 12) + 12) % 12; // 0-11
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonthIndex + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, daysInTargetMonth);
+
+  const endUtc = new Date(Date.UTC(targetYear, targetMonthIndex, clampedDay - 1));
+  const ey = endUtc.getUTCFullYear();
+  const em = String(endUtc.getUTCMonth() + 1).padStart(2, '0');
+  const ed = String(endUtc.getUTCDate()).padStart(2, '0');
+  return `${ey}-${em}-${ed}`;
+}
+
+@Component({
+  selector: 'app-sell-membership',
+  imports: [ReactiveFormsModule, RouterLink, DecimalPipe],
+  templateUrl: './sell-membership.html',
+  styleUrl: './sell-membership.css',
+  host: {
+    '(document:keydown.escape)': 'close()'
+  }
+})
+export class SellMembership implements OnInit {
+  private fb = inject(FormBuilder);
+  private receptionistService = inject(ReceptionistService);
+  private packageService = inject(MembershipPackageService);
+
+  readonly closed = output<void>();
+  readonly sold = output<void>();
+
+  protected readonly today = todayIsoDate();
+
+  protected readonly searchControl = this.fb.nonNullable.control('');
+  protected readonly searchResults = signal<CustomerSearchResult[]>([]);
+  protected readonly isSearching = signal(false);
+  protected readonly searchError = signal('');
+  protected readonly selectedCustomer = signal<CustomerSearchResult | null>(null);
+
+  protected readonly packages = signal<MembershipPackage[]>([]);
+  protected readonly isLoadingPackages = signal(true);
+  protected readonly packagesError = signal('');
+
+  protected readonly isSubmitting = signal(false);
+  protected readonly submitError = signal('');
+  protected readonly uncertainError = signal(false);
+  protected readonly saleResult = signal<CustomerMembershipResponse | null>(null);
+
+  protected readonly form = this.fb.group({
+    membershipPackageId: this.fb.control<number | null>(null, [Validators.required]),
+    startDate: this.fb.nonNullable.control(this.today, [Validators.required]),
+    paymentMethod: this.fb.nonNullable.control<PaymentMethod>(0, [Validators.required])
+  });
+
+  protected readonly selectedPackageId = signal<number | null>(null);
+  protected readonly startDateValue = signal<string>(this.today);
+
+  protected readonly selectedPackage = computed(() => {
+    const id = this.selectedPackageId();
+    return this.packages().find(p => p.id === id) ?? null;
+  });
+
+  protected readonly previewEndDate = computed(() => {
+    const pkg = this.selectedPackage();
+    const start = this.startDateValue();
+    if (!pkg || !start) {
+      return '';
+    }
+    return calculateEndDate(start, pkg.durationInMonths);
+  });
+
+  ngOnInit() {
+    this.packageService.getActive().subscribe({
+      next: list => {
+        this.packages.set(list);
+        this.isLoadingPackages.set(false);
+      },
+      error: () => {
+        this.packagesError.set('Could not load membership packages.');
+        this.isLoadingPackages.set(false);
+      }
+    });
+
+    this.form.controls.startDate.valueChanges.subscribe(val => {
+      this.startDateValue.set(val);
+    });
+  }
+
+  close() {
+    this.closed.emit();
+  }
+
+  selectPackage(pkg: MembershipPackage) {
+    this.form.controls.membershipPackageId.setValue(pkg.id);
+    this.selectedPackageId.set(pkg.id);
+  }
+
+  setPaymentMethod(method: PaymentMethod) {
+    this.form.controls.paymentMethod.setValue(method);
+  }
+
+  searchCustomer() {
+    const phone = this.searchControl.value.trim();
+    if (!phone) {
+      return;
+    }
+
+    this.isSearching.set(true);
+    this.searchError.set('');
+    this.searchResults.set([]);
+
+    this.receptionistService.searchCustomersByPhone(phone).subscribe({
+      next: results => {
+        this.searchResults.set(results);
+        this.isSearching.set(false);
+      },
+      error: () => {
+        this.searchError.set('Could not search customers.');
+        this.isSearching.set(false);
+      }
+    });
+  }
+
+  selectCustomer(customer: CustomerSearchResult) {
+    this.selectedCustomer.set(customer);
+    this.searchResults.set([]);
+    this.submitError.set('');
+    this.uncertainError.set(false);
+  }
+
+  clearCustomer() {
+    this.selectedCustomer.set(null);
+    this.saleResult.set(null);
+    this.submitError.set('');
+    this.uncertainError.set(false);
+  }
+
+  submit() {
+    const customer = this.selectedCustomer();
+    if (!customer || this.form.invalid || this.isSubmitting()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    const raw = this.form.getRawValue();
+    const packageId = Number(raw.membershipPackageId);
+
+    this.isSubmitting.set(true);
+    this.submitError.set('');
+    this.uncertainError.set(false);
+
+    this.receptionistService
+      .assignMembership({
+        customerRecordId: customer.id,
+        membershipPackageId: packageId,
+        startDate: raw.startDate || null,
+        paymentMethod: raw.paymentMethod
+      })
+      .subscribe({
+        next: response => {
+          this.saleResult.set(response);
+          this.isSubmitting.set(false);
+          this.sold.emit();
+        },
+        error: (err: unknown) => {
+          this.isSubmitting.set(false);
+          if (this.isNetworkOrTimeoutError(err)) {
+            this.uncertainError.set(true);
+            return;
+          }
+
+          if (err instanceof HttpErrorResponse) {
+            const detail = err.error?.detail;
+            if (typeof detail === 'string' && detail.trim()) {
+              this.submitError.set(detail);
+              return;
+            }
+
+            const errors = err.error?.errors;
+            if (errors && typeof errors === 'object') {
+              const messages = Object.values(errors)
+                .flat()
+                .filter((msg): msg is string => typeof msg === 'string' && msg.trim().length > 0);
+              if (messages.length > 0) {
+                this.submitError.set(messages.join(' '));
+                return;
+              }
+            }
+          }
+
+          this.submitError.set('Could not complete membership sale.');
+        }
+      });
+  }
+
+  startAnother() {
+    this.saleResult.set(null);
+    this.selectedCustomer.set(null);
+    this.selectedPackageId.set(null);
+    this.submitError.set('');
+    this.uncertainError.set(false);
+    this.form.reset({
+      membershipPackageId: null,
+      startDate: this.today,
+      paymentMethod: 0
+    });
+  }
+
+  formatPaymentMethod(method: PaymentMethod): string {
+    return method === 1 ? 'Bank transfer' : 'Cash';
+  }
+
+  private isNetworkOrTimeoutError(err: unknown): boolean {
+    if (err instanceof HttpErrorResponse) {
+      return err.status === 0;
+    }
+    return err instanceof Error && err.name === 'TimeoutError';
+  }
+}

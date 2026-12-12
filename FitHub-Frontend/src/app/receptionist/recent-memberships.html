@@ -3,8 +3,15 @@
     <h1>Recent memberships</h1>
     <p>View recently assigned customer memberships.</p>
   </div>
-  <button type="button" (click)="refresh()" [disabled]="isLoading()">Refresh</button>
+  <div class="header-actions">
+    <button type="button" (click)="showSellModal.set(true)">Sell membership</button>
+    <button type="button" (click)="refresh()" [disabled]="isLoading()">Refresh</button>
+  </div>
 </header>
+
+@if (showSellModal()) {
+  <app-sell-membership (closed)="showSellModal.set(false)" (sold)="refresh()" />
+}
 
 <section class="panel">
 

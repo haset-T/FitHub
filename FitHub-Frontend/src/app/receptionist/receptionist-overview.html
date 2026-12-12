@@ -6,6 +6,10 @@
   <div class="date-box" aria-label="Today's date in Ethiopia">{{ todayEthiopia }}</div>
 </header>
 
+@if (showSellModal()) {
+  <app-sell-membership (closed)="showSellModal.set(false)" (sold)="onMembershipSold()" />
+}
+
 <section class="summary-section" aria-label="Today's summary">
   @if (isLoading()) {
   <p class="panel">Loading dashboard summary...</p>
@@ -85,13 +89,12 @@
     <span class="badge">Soon</span>
   </button>
 
-  <button type="button" class="primary-btn" disabled aria-disabled="true">
+  <button type="button" class="primary-btn" (click)="showSellModal.set(true)">
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
       <rect x="2" y="6" width="20" height="12" rx="2" />
       <circle cx="12" cy="12" r="2" />
     </svg>
-    <span>Sell package</span>
-    <span class="badge">Soon</span>
+    <span>Sell membership</span>
   </button>
 
   <a class="primary-btn" routerLink="/reception/register" [queryParams]="{ tab: 'register' }">

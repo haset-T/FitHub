@@ -8,4 +8,6 @@ public record CustomerMembershipDto(
     int MembershipPackageId,
     DateOnly StartDate,
     DateOnly EndDate,
-    CustomerMembershipStatus Status);
+    CustomerMembershipStatus Status,
+    decimal AmountPaid,
+    PaymentMethod PaymentMethod);

@@ -92,7 +92,9 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
                 membership.MembershipPackageId,
                 membership.StartDate,
                 membership.EndDate,
-                membership.Status));
+                membership.Status,
+                payment.AmountPaid,
+                payment.PaymentMethod));
     }
 
     public async Task<IReadOnlyList<MyMembershipDto>> GetMyMembershipsAsync(

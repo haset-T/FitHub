@@ -5,10 +5,11 @@ import { RouterLink } from '@angular/router';
 import { MOCK_CHECKINS_TODAY, MOCK_EXPIRING_SOON } from './mock-dashboard';
 import { RecentMembership } from './recent-membership';
 import { ReceptionDashboard, ReceptionistService } from './receptionist.service';
+import { SellMembership } from './sell-membership';
 
 @Component({
   selector: 'app-receptionist-overview',
-  imports: [RouterLink, DecimalPipe, DatePipe],
+  imports: [RouterLink, DecimalPipe, DatePipe, SellMembership],
   templateUrl: './receptionist-overview.html',
   styleUrl: './receptionist-overview.css'
 })
@@ -33,6 +34,12 @@ export class ReceptionistOverview implements OnInit {
 
   protected readonly checkInsToday = MOCK_CHECKINS_TODAY;
   protected readonly expiringSoon = MOCK_EXPIRING_SOON;
+  protected readonly showSellModal = signal(false);
+
+  protected onMembershipSold() {
+    this.loadDashboard();
+    this.loadRecentActivity();
+  }
 
   ngOnInit() {
     this.loadDashboard();
