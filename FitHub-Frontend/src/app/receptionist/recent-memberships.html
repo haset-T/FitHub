@@ -1,8 +1,12 @@
-<section class="panel">
-  <div class="table-header">
+<header class="page-header">
+  <div>
     <h1>Recent memberships</h1>
-    <button type="button" (click)="refresh()" [disabled]="isLoading()">Refresh</button>
+    <p>View recently assigned customer memberships.</p>
   </div>
+  <button type="button" (click)="refresh()" [disabled]="isLoading()">Refresh</button>
+</header>
+
+<section class="panel">
 
   @if (isLoading()) {
   <p>Loading recent memberships...</p>
@@ -12,7 +16,7 @@
   <p>No memberships yet.</p>
   } @else {
   <div class="table-wrap">
-    <table class="memberships-table">
+    <table class="data-table">
       <thead>
         <tr>
           <th>Customer name</th>

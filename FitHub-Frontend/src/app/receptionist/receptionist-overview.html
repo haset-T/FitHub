@@ -1,7 +1,10 @@
-<section class="panel">
-  <h1>Dashboard</h1>
-  <p>Welcome to the FitHub reception desk.</p>
-</section>
+<header class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Welcome to the FitHub reception desk.</p>
+  </div>
+  <div class="date-box" aria-label="Today's date in Ethiopia">{{ todayEthiopia }}</div>
+</header>
 
 <section class="summary-section" aria-label="Today's summary">
   @if (isLoading()) {
@@ -13,36 +16,155 @@
   </div>
   } @else if (dashboard(); as stats) {
   <div class="summary-grid">
-    <article class="panel summary-card">
-      <span class="summary-label">New memberships today</span>
+    <article class="panel stat-card">
+      <div class="stat-top">
+        <span class="stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="8.5" cy="7" r="4" />
+            <line x1="20" y1="8" x2="20" y2="14" />
+            <line x1="17" y1="11" x2="23" y2="11" />
+          </svg>
+        </span>
+        <span class="summary-label">New memberships today</span>
+      </div>
       <strong class="summary-value">{{ stats.newMembershipsToday }}</strong>
     </article>
 
-    <article class="panel summary-card">
-      <span class="summary-label">Money received today</span>
+    <article class="panel stat-card">
+      <div class="stat-top">
+        <span class="stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="6" width="20" height="12" rx="2" />
+            <circle cx="12" cy="12" r="2" />
+            <path d="M6 12h.01M18 12h.01" />
+          </svg>
+        </span>
+        <span class="summary-label">Money received today</span>
+      </div>
       <strong class="summary-value">{{ stats.moneyReceivedToday | number:'1.2-2' }} ETB</strong>
     </article>
 
-    <article class="panel summary-card">
-      <span class="summary-label">Expiring in 7 days</span>
+    <article class="panel stat-card">
+      <div class="stat-top">
+        <span class="stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+        </span>
+        <span class="summary-label">Expiring in 7 days</span>
+      </div>
       <strong class="summary-value">{{ stats.expiringIn7Days }}</strong>
+    </article>
+
+    <article class="panel stat-card">
+      <div class="stat-top">
+        <span class="stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
+        </span>
+        <span class="summary-label">Check-ins today</span>
+        <span class="sample-tag">Sample</span>
+      </div>
+      <strong class="summary-value">{{ checkInsToday }}</strong>
     </article>
   </div>
   }
 </section>
 
-<section class="quick-actions" aria-label="Quick actions">
-  <a
-    class="panel action-card"
-    routerLink="/reception/register"
-    [queryParams]="{ tab: 'register' }"
-  >
-    <h2>Register walk-in customer</h2>
-    <p>Add a new walk-in customer record.</p>
+<section class="quick-actions-bar" aria-label="Quick actions">
+  <button type="button" class="primary-btn" disabled aria-disabled="true">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M9 11l3 3L22 4" />
+      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+    </svg>
+    <span>New check-in</span>
+    <span class="badge">Soon</span>
+  </button>
+
+  <button type="button" class="primary-btn" disabled aria-disabled="true">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2" />
+    </svg>
+    <span>Sell package</span>
+    <span class="badge">Soon</span>
+  </button>
+
+  <a class="primary-btn" routerLink="/reception/register" [queryParams]="{ tab: 'register' }">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="8.5" cy="7" r="4" />
+      <line x1="20" y1="8" x2="20" y2="14" />
+      <line x1="17" y1="11" x2="23" y2="11" />
+    </svg>
+    <span>Register walk-in</span>
   </a>
 
-  <a class="panel action-card" routerLink="/reception/memberships">
-    <h2>Recent memberships</h2>
-    <p>View recently assigned memberships.</p>
+  <a class="primary-btn" routerLink="/reception/memberships">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <circle cx="8" cy="12" r="2" />
+      <line x1="13" y1="10" x2="19" y2="10" />
+      <line x1="13" y1="14" x2="17" y2="14" />
+    </svg>
+    <span>View memberships</span>
   </a>
+</section>
+
+<section class="panels-grid" aria-label="Activity and expiring memberships">
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Recent memberships</h2>
+      <a class="panel-link" routerLink="/reception/memberships">View all</a>
+    </div>
+
+    @if (isRecentLoading()) {
+    <p class="muted">Loading recent memberships...</p>
+    } @else if (recentError()) {
+    <div class="error-panel" role="alert">
+      <p class="error-text">{{ recentError() }}</p>
+      <button type="button" (click)="loadRecentActivity()">Retry</button>
+    </div>
+    } @else if (recentMemberships().length === 0) {
+    <p class="muted">No recent memberships yet.</p>
+    } @else {
+    <ul class="activity-list">
+      @for (item of recentMemberships(); track item.id) {
+      <li class="activity-item">
+        <div>
+          <strong>{{ item.customerFullName }}</strong>
+          <div class="muted">{{ item.packageName }} · {{ item.customerPhone }}</div>
+        </div>
+        <span class="badge">Starts {{ item.startDate | date:'MMM d, y' }}</span>
+      </li>
+      }
+    </ul>
+    }
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div class="panel-title-group">
+        <h2>Expiring soon (sample data)</h2>
+        <span class="sample-tag">Sample</span>
+      </div>
+    </div>
+    <p class="muted sample-note">The Expiring in 7 days count above is real data.</p>
+
+    <ul class="activity-list">
+      @for (item of expiringSoon; track item.id) {
+      <li class="activity-item">
+        <div>
+          <strong>{{ item.customerName }}</strong>
+          <div class="muted">{{ item.packageName }} · {{ item.phone }}</div>
+        </div>
+        <span class="badge">{{ item.daysLeft }}d left</span>
+      </li>
+      }
+    </ul>
+  </article>
 </section>

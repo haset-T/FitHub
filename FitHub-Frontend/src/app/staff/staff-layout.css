@@ -35,14 +35,15 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  border: 1px solid var(--border);
+  gap: 10px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
   border-radius: 6px 18px 18px 6px;
-  background: var(--surface);
+  background: transparent;
   color: var(--text);
   text-decoration: none;
   white-space: nowrap;
+  font-size: 0.95rem;
 }
 
 .sidebar-link svg {
@@ -66,6 +67,7 @@
 
 .sidebar-link.active {
   border-color: var(--accent);
+  background: var(--surface);
   box-shadow: 0 0 18px var(--glow);
 }
 

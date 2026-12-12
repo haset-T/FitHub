@@ -15,24 +15,59 @@
   </button>
   }
 
-  <a class="brand" routerLink="/packages">FitHub</a>
+  <a class="brand" routerLink="/packages">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+    </svg>
+    <span>FitHub</span>
+  </a>
 
   <nav class="tabs">
-    <a class="tab" routerLink="/packages" routerLinkActive="active" ariaCurrentWhenActive="page">Packages</a>
+    <a class="tab" routerLink="/packages" routerLinkActive="active" ariaCurrentWhenActive="page">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+      </svg>
+      <span>Packages</span>
+    </a>
 
     @if (auth.isReceptionist()) {
-    <a class="tab" routerLink="/reception" routerLinkActive="active" ariaCurrentWhenActive="page">Reception</a>
+    <a class="tab" routerLink="/reception" routerLinkActive="active" ariaCurrentWhenActive="page">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" />
+        <rect x="14" y="3" width="7" height="7" />
+        <rect x="3" y="14" width="7" height="7" />
+        <rect x="14" y="14" width="7" height="7" />
+      </svg>
+      <span>Reception</span>
+    </a>
     }
 
     @if (!auth.user()) {
-    <a class="tab" routerLink="/login" routerLinkActive="active" ariaCurrentWhenActive="page">Log in</a>
+    <a class="tab" routerLink="/login" routerLinkActive="active" ariaCurrentWhenActive="page">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+        <polyline points="10 17 15 12 10 7" />
+        <line x1="15" y1="12" x2="3" y2="12" />
+      </svg>
+      <span>Log in</span>
+    </a>
     }
   </nav>
 
   <div class="actions">
     @if (auth.user(); as user) {
-    <span class="username">Logged in as {{ user.userName }}</span>
-    <button type="button" (click)="logOut()">Log out</button>
+    <span class="user-chip">
+      <span class="avatar" aria-hidden="true">{{ user.userName.charAt(0).toUpperCase() }}</span>
+      <span class="username">{{ user.userName }}</span>
+    </span>
+    <button type="button" class="logout-btn" (click)="logOut()">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <polyline points="16 17 21 12 16 7" />
+        <line x1="21" y1="12" x2="9" y2="12" />
+      </svg>
+      <span>Log out</span>
+    </button>
     }
 
     <button

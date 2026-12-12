@@ -1,24 +1,42 @@
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { MOCK_CHECKINS_TODAY, MOCK_EXPIRING_SOON } from './mock-dashboard';
+import { RecentMembership } from './recent-membership';
 import { ReceptionDashboard, ReceptionistService } from './receptionist.service';
 
 @Component({
   selector: 'app-receptionist-overview',
-  imports: [RouterLink, DecimalPipe],
+  imports: [RouterLink, DecimalPipe, DatePipe],
   templateUrl: './receptionist-overview.html',
   styleUrl: './receptionist-overview.css'
 })
 export class ReceptionistOverview implements OnInit {
   private service = inject(ReceptionistService);
 
+  protected readonly todayEthiopia = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Addis_Ababa',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  }).format(new Date());
+
   protected readonly dashboard = signal<ReceptionDashboard | null>(null);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal('');
 
+  protected readonly recentMemberships = signal<RecentMembership[]>([]);
+  protected readonly isRecentLoading = signal(true);
+  protected readonly recentError = signal('');
+
+  protected readonly checkInsToday = MOCK_CHECKINS_TODAY;
+  protected readonly expiringSoon = MOCK_EXPIRING_SOON;
+
   ngOnInit() {
     this.loadDashboard();
+    this.loadRecentActivity();
   }
 
   protected loadDashboard() {
@@ -33,6 +51,22 @@ export class ReceptionistOverview implements OnInit {
       error: () => {
         this.errorMessage.set("We couldn't load dashboard summary. Please try again.");
         this.isLoading.set(false);
+      }
+    });
+  }
+
+  protected loadRecentActivity() {
+    this.isRecentLoading.set(true);
+    this.recentError.set('');
+
+    this.service.getRecent(1, 5).subscribe({
+      next: items => {
+        this.recentMemberships.set(items);
+        this.isRecentLoading.set(false);
+      },
+      error: () => {
+        this.recentError.set("We couldn't load recent activity. Please try again.");
+        this.isRecentLoading.set(false);
       }
     });
   }
