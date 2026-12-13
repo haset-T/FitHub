@@ -1,3 +1,4 @@
+@if (router.url !== '/' && !router.url.startsWith('/#')) {
 <header class="topbar" [class.topbar-staff]="router.url.startsWith('/reception')">
   @if (router.url.startsWith('/reception')) {
   <button
@@ -97,6 +98,7 @@
     </button>
   </div>
 </header>
+}
 
 @if (logoutError()) {
 <p class="error" role="alert">{{ logoutError() }}</p>

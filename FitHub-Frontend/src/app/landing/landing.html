@@ -1,0 +1,265 @@
+<div class="landing-page" id="home">
+  <!-- 1. HEADER -->
+  <header class="landing-header">
+    <div class="container header-inner">
+      <a class="brand-logo" href="#home" (click)="scrollTo('home', $event)">
+        <span>FIT</span><span class="brand-accent">HUB</span>
+      </a>
+
+      <nav class="nav-pill" aria-label="Main navigation">
+        <a href="#home" (click)="scrollTo('home', $event)">Home</a>
+        <a href="#about" (click)="scrollTo('about', $event)">About</a>
+        <a href="#packages" (click)="scrollTo('packages', $event)">Packages</a>
+        <a href="#faq" (click)="scrollTo('faq', $event)">FAQ</a>
+        <a href="#contact" (click)="scrollTo('contact', $event)">Contact</a>
+      </nav>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          class="theme-toggle"
+          (click)="themes.toggle()"
+          [attr.aria-label]="themes.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+          [attr.title]="themes.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+        >
+          @if (themes.theme() === 'dark') {
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          } @else {
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+          }
+        </button>
+
+        @if (!auth.user()) {
+          <a class="nav-link-btn" routerLink="/login">Log in</a>
+          <a class="pill-btn accent-btn" routerLink="/register">Join now</a>
+        } @else {
+          @if (isStaff()) {
+            <a class="nav-link-btn" routerLink="/reception">My account</a>
+          }
+          <button type="button" class="pill-btn outline-btn" (click)="logOut()">Log out</button>
+        }
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. HERO -->
+  <section class="hero-section">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <h1>STRONGER STARTS <span class="text-accent">HERE.</span></h1>
+        <p class="hero-subtitle">
+          Choose your package, pick your start day and walk in knowing exactly what you pay.
+        </p>
+        <div class="hero-actions">
+          <a class="pill-btn accent-btn glow-btn" routerLink="/register">Join now</a>
+          <a class="pill-btn outline-btn" href="#how-it-works" (click)="scrollTo('how-it-works', $event)">How it works</a>
+        </div>
+      </div>
+
+      <div class="hero-media">
+        <div class="hero-outline" aria-hidden="true"></div>
+        <div class="hero-shape" role="img" aria-label="FitHub gym"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. STRIP -->
+  <section class="highlight-strip" aria-label="Key highlights">
+    <div class="container strip-items">
+      <span>CLEAR PRICES</span>
+      <span class="strip-dot" aria-hidden="true">•</span>
+      <span>YOUR START DAY</span>
+      <span class="strip-dot" aria-hidden="true">•</span>
+      <span>FLEXIBLE PACKAGES</span>
+      <span class="strip-dot" aria-hidden="true">•</span>
+      <span>PAY AT THE DESK</span>
+    </div>
+  </section>
+
+  <!-- 4. ABOUT -->
+  <section class="about-section" id="about">
+    <div class="container about-grid">
+      <div class="about-media">
+        <div class="about-shape" role="img" aria-label="Inside FitHub"></div>
+      </div>
+      <div class="about-copy">
+        <h2>A GYM THAT TELLS YOU EVERYTHING UP FRONT</h2>
+        <p>
+          No need to feel shy about asking the price. Every package is here, with its length and cost, before you visit.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. HOW IT WORKS -->
+  <section class="how-section" id="how-it-works">
+    <div class="container">
+      <h2 class="section-title">HOW IT WORKS</h2>
+      <div class="steps-grid">
+        <article class="step-card">
+          <span class="step-num">01</span>
+          <h3>Create your account</h3>
+          <p>Sign up with your name and phone number.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">02</span>
+          <h3>Choose a package</h3>
+          <p>Compare lengths and prices, then pick a start day.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">03</span>
+          <h3>Come and train</h3>
+          <p>Visit the gym and start your membership.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. MEMBERSHIP PACKAGES -->
+  <section class="packages-section" id="packages">
+    <div class="container">
+      <div class="packages-header">
+        <h2 class="section-title">MEMBERSHIP PACKAGES</h2>
+        @if (dailyPrice() !== null) {
+          <div class="daily-pass-pill">
+            <span>Daily pass: <strong>{{ dailyPrice() }}</strong></span>
+            <span class="daily-note">Pay at the desk</span>
+          </div>
+        }
+      </div>
+
+      @if (packagesLoading()) {
+        <div class="state-box">Loading packages...</div>
+      } @else if (packagesError()) {
+        <div class="state-box state-error">
+          <p>We couldn't load membership packages right now.</p>
+          <button type="button" class="pill-btn outline-btn" (click)="loadPackages()">Try again</button>
+        </div>
+      } @else if (packages().length === 0) {
+        <div class="state-box">No membership packages are available right now.</div>
+      } @else {
+        <div class="packages-grid">
+          @for (pkg of packages(); track pkg.id; let i = $index) {
+            <article
+              class="package-card"
+              [class.package-highlighted]="isHighlightedPackage(i, packages().length)"
+            >
+              <div class="package-top">
+                <h3>{{ pkg.name }}</h3>
+                <div class="package-price">{{ pkg.price }}</div>
+                <div class="package-duration">{{ pkg.durationInMonths }} {{ pkg.durationInMonths === 1 ? 'month' : 'months' }}</div>
+              </div>
+              <a class="pill-btn accent-btn package-cta" routerLink="/register">Choose</a>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- 7. QUESTIONS PEOPLE ASK -->
+  <section class="faq-section" id="faq">
+    <div class="container faq-grid">
+      <div class="faq-left">
+        <h2>QUESTIONS PEOPLE ASK</h2>
+      </div>
+      <div class="faq-list">
+        @for (item of faqs; track item.question; let i = $index) {
+          <div class="faq-item" [class.faq-open]="openFaqIndex() === i">
+            <button
+              type="button"
+              class="faq-trigger"
+              (click)="toggleFaq(i)"
+              [attr.aria-expanded]="openFaqIndex() === i"
+            >
+              <span>{{ item.question }}</span>
+              <span class="faq-icon" aria-hidden="true">{{ openFaqIndex() === i ? '−' : '+' }}</span>
+            </button>
+            @if (openFaqIndex() === i) {
+              <div class="faq-answer">{{ item.answer }}</div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. CONTACT -->
+  <section class="contact-section" id="contact">
+    <div class="container">
+      <div class="contact-banner">
+        <div class="contact-copy">
+          <h2>READY TO BEGIN?</h2>
+          @if (gymInfo.phone.trim()) {
+            <p class="contact-phone">{{ gymInfo.phone }}</p>
+          }
+        </div>
+        <a class="pill-btn dark-btn" routerLink="/register">Join now</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. FOOTER -->
+  <footer class="landing-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand-logo" href="#home" (click)="scrollTo('home', $event)">
+          <span>FIT</span><span class="brand-accent">HUB</span>
+        </a>
+        <p>Smart gym management.</p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <a href="#home" (click)="scrollTo('home', $event)">Home</a>
+        <a href="#about" (click)="scrollTo('about', $event)">About</a>
+        <a href="#packages" (click)="scrollTo('packages', $event)">Packages</a>
+        <a href="#faq" (click)="scrollTo('faq', $event)">FAQ</a>
+      </div>
+
+      <div class="footer-col">
+        <h4>Account</h4>
+        @if (!auth.user()) {
+          <a routerLink="/login">Log in</a>
+          <a routerLink="/register">Join now</a>
+        } @else {
+          @if (isStaff()) {
+            <a routerLink="/reception">My account</a>
+          }
+          <button type="button" class="footer-link-btn" (click)="logOut()">Log out</button>
+        }
+      </div>
+
+      @if (hasContactInfo) {
+        <div class="footer-col">
+          <h4>Contact</h4>
+          @if (gymInfo.phone.trim()) {
+            <span>{{ gymInfo.phone }}</span>
+          }
+          @if (gymInfo.address.trim()) {
+            <span>{{ gymInfo.address }}</span>
+          }
+          @if (gymInfo.openingHours.trim()) {
+            <span>{{ gymInfo.openingHours }}</span>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="container footer-bottom">
+      <span>© 2026 FitHub</span>
+    </div>
+  </footer>
+</div>
