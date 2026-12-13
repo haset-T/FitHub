@@ -15,8 +15,8 @@
 }
 
 .container {
-  width: min(1160px, calc(100% - 32px));
-  margin: 0 auto;
+  width: 100%;
+  padding-inline: 5%;
 }
 
 .text-accent,
@@ -138,14 +138,18 @@
 
 /* 2. HERO */
 .hero-section {
-  padding: 40px 0 64px;
+  padding: 32px 0;
+  min-height: calc(100vh - 70px);
+  display: flex;
+  align-items: center;
 }
 
 .hero-grid {
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
+  grid-template-columns: 1fr 1fr;
   gap: 40px;
   align-items: center;
+  width: 100%;
 }
 
 .hero-copy h1 {
@@ -189,8 +193,8 @@
 .hero-shape {
   position: relative;
   width: 100%;
-  max-width: 420px;
-  height: 460px;
+  min-height: 440px;
+  height: 100%;
   border-radius: 260px 260px 32px 160px;
   border: 1px solid var(--border);
   background:
@@ -555,6 +559,10 @@
 
 /* Responsive */
 @media (max-width: 900px) {
+  .hero-section {
+    min-height: auto;
+  }
+
   .hero-grid,
   .about-grid,
   .faq-grid {
@@ -570,7 +578,8 @@
   }
 
   .hero-shape {
-    height: 360px;
+    min-height: 320px;
+    height: 320px;
   }
 }
 

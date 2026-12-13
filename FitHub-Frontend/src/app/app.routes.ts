@@ -5,13 +5,28 @@ import { Register } from './auth/register';
 import { receptionistGuard } from './auth/receptionist.guard';
 import { Landing } from './landing/landing';
 import { MembershipPackageList } from './membership-packages/membership-package-list';
+import { AboutPage } from './public/about-page';
+import { ContactPage } from './public/contact-page';
+import { FaqPage } from './public/faq-page';
+import { PricingPage } from './public/pricing-page';
+import { PublicLayout } from './public/public-layout';
 import { RecentMemberships } from './receptionist/recent-memberships';
 import { ReceptionistOverview } from './receptionist/receptionist-overview';
 import { RegisterWalkIn } from './receptionist/register-walk-in';
 import { StaffLayout } from './staff/staff-layout';
 
 export const routes: Routes = [
-  { path: '', component: Landing, pathMatch: 'full' },
+  {
+    path: '',
+    component: PublicLayout,
+    children: [
+      { path: '', component: Landing, pathMatch: 'full' },
+      { path: 'about', component: AboutPage },
+      { path: 'pricing', component: PricingPage },
+      { path: 'faq', component: FaqPage },
+      { path: 'contact', component: ContactPage }
+    ]
+  },
   { path: 'packages', component: MembershipPackageList },
   { path: 'login', component: Login },
   { path: 'register', component: Register },

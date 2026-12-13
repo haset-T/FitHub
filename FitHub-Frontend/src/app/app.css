@@ -97,6 +97,13 @@
   border-bottom: 1px solid var(--border);
 }
 
+.page.page-public {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
 .icon-btn,
 .theme-btn {
   display: inline-flex;

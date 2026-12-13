@@ -18,6 +18,11 @@ export class App implements OnInit {
   protected readonly router = inject(Router);
   protected readonly logoutError = signal('');
 
+  protected isPublicRoute(): boolean {
+    const path = this.router.url.split('#')[0].split('?')[0];
+    return path === '/' || path === '/about' || path === '/pricing' || path === '/faq' || path === '/contact';
+  }
+
   ngOnInit() {
     this.auth.loadCurrentUser().subscribe();
   }
