@@ -1,11 +1,11 @@
 <div class="public-shell">
   <header class="public-header">
     <div class="header-inner">
-      <a class="brand-logo" routerLink="/">
+      <a class="brand-logo" routerLink="/" (click)="closeMenu()">
         <span>FIT</span><span class="brand-accent">HUB</span>
       </a>
 
-      <nav class="nav-pill" aria-label="Main navigation">
+      <nav class="nav-links" aria-label="Main navigation">
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
         <a routerLink="/about" routerLinkActive="active">About</a>
         <a routerLink="/pricing" routerLinkActive="active">Packages</a>
@@ -40,17 +40,53 @@
           }
         </button>
 
-        @if (!auth.user()) {
-          <a class="nav-link-btn" routerLink="/login">Log in</a>
-          <a class="pill-btn accent-btn" routerLink="/register">Join now</a>
-        } @else {
-          @if (isStaff()) {
-            <a class="nav-link-btn" routerLink="/reception">My account</a>
+        <div class="desktop-auth">
+          @if (!auth.user()) {
+            <a class="nav-link-btn" routerLink="/login">Log in</a>
+            <a class="pill-btn accent-btn" routerLink="/register">Join now</a>
+          } @else {
+            @if (isStaff()) {
+              <a class="nav-link-btn" routerLink="/reception">My account</a>
+            }
+            <button type="button" class="pill-btn outline-btn" (click)="logOut()">Log out</button>
           }
-          <button type="button" class="pill-btn outline-btn" (click)="logOut()">Log out</button>
-        }
+        </div>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          (click)="toggleMenu()"
+          aria-label="Toggle navigation menu"
+          [attr.aria-expanded]="menuOpen()"
+        >
+          ☰
+        </button>
       </div>
     </div>
+
+    @if (menuOpen()) {
+      <div class="mobile-panel">
+        <nav class="mobile-nav" aria-label="Mobile navigation">
+          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">Home</a>
+          <a routerLink="/about" routerLinkActive="active" (click)="closeMenu()">About</a>
+          <a routerLink="/pricing" routerLinkActive="active" (click)="closeMenu()">Packages</a>
+          <a routerLink="/faq" routerLinkActive="active" (click)="closeMenu()">FAQ</a>
+          <a routerLink="/contact" routerLinkActive="active" (click)="closeMenu()">Contact</a>
+        </nav>
+
+        <div class="mobile-auth">
+          @if (!auth.user()) {
+            <a class="pill-btn outline-btn" routerLink="/login" (click)="closeMenu()">Log in</a>
+            <a class="pill-btn accent-btn" routerLink="/register" (click)="closeMenu()">Join now</a>
+          } @else {
+            @if (isStaff()) {
+              <a class="pill-btn outline-btn" routerLink="/reception" (click)="closeMenu()">My account</a>
+            }
+            <button type="button" class="pill-btn outline-btn" (click)="logOut()">Log out</button>
+          }
+        </div>
+      </div>
+    }
   </header>
 
   <main class="public-main">

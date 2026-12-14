@@ -1,7 +1,6 @@
 .landing-page {
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
   color: var(--text);
-  overflow-x: hidden;
 }
 
 .landing-page h1,
@@ -138,18 +137,22 @@
 
 /* 2. HERO */
 .hero-section {
-  padding: 32px 0;
-  min-height: calc(100vh - 70px);
+  position: relative;
+  width: 100%;
+  height: calc(100vh - 72px);
+  min-height: 520px;
   display: flex;
   align-items: center;
+  background-image:
+    linear-gradient(90deg, rgba(16, 20, 34, 0.88) 0%, rgba(16, 20, 34, 0.58) 55%, rgba(16, 20, 34, 0.28) 100%),
+    url('/hero.jpg');
+  background-size: cover;
+  background-position: center;
+  color: #ffffff;
 }
 
-.hero-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
-  align-items: center;
-  width: 100%;
+.hero-copy {
+  max-width: 600px;
 }
 
 .hero-copy h1 {
@@ -157,6 +160,7 @@
   line-height: 0.95;
   margin: 0 0 20px;
   text-transform: uppercase;
+  color: #ffffff;
 }
 
 .hero-subtitle {
@@ -164,7 +168,7 @@
   line-height: 1.6;
   max-width: 480px;
   margin: 0 0 28px;
-  opacity: 0.88;
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .hero-actions {
@@ -174,32 +178,10 @@
   flex-wrap: wrap;
 }
 
-.hero-media {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  padding: 12px 0 18px 18px;
-}
-
-.hero-outline {
-  position: absolute;
-  inset: 28px 18px 0 0;
-  border: 2px solid var(--accent);
-  border-radius: 260px 260px 32px 160px;
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-.hero-shape {
-  position: relative;
-  width: 100%;
-  min-height: 440px;
-  height: 100%;
-  border-radius: 260px 260px 32px 160px;
-  border: 1px solid var(--border);
-  background:
-    radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 55%),
-    linear-gradient(155deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--background));
+.hero-outline-btn {
+  background: transparent;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.45);
 }
 
 /* 3. STRIP */
@@ -584,19 +566,17 @@
 }
 
 @media (max-width: 600px) {
-  .header-inner {
-    justify-content: space-between;
+  .hero-copy h1 {
+    font-size: 48px;
   }
 
-  .nav-pill {
-    order: 3;
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-actions .pill-btn {
     width: 100%;
-    padding: 6px;
-  }
-
-  .nav-pill a {
-    padding: 5px 9px;
-    font-size: 0.84rem;
   }
 
   .footer-grid {
