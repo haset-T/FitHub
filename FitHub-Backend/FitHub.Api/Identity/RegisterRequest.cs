@@ -5,6 +5,7 @@ namespace FitHub.Api.Identity;
 public record RegisterRequest(
     [Required(ErrorMessage = "Please enter a username.")]
     [StringLength(50, ErrorMessage = "Username can be at most 50 characters.")]
+    [RegularExpression(@"^[^@]+$", ErrorMessage = "Username cannot contain '@'.")]
     string UserName,
 
     [Required(ErrorMessage = "Please enter a password.")]
@@ -18,6 +19,7 @@ public record RegisterRequest(
     [StringLength(30, ErrorMessage = "Phone number can be at most 30 characters.")]
     string Phone,
 
+    [Required(ErrorMessage = "Please enter your email address.")]
     [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
     [StringLength(256, ErrorMessage = "Email can be at most 256 characters.")]
-    string? Email);
+    string Email);

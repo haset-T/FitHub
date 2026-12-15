@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
 
+import { ForgotPassword } from './auth/forgot-password';
 import { Login } from './auth/login';
 import { Register } from './auth/register';
+import { ResetPassword } from './auth/reset-password';
 import { receptionistGuard } from './auth/receptionist.guard';
 import { Landing } from './landing/landing';
 import { MembershipPackageList } from './membership-packages/membership-package-list';
@@ -24,12 +26,14 @@ export const routes: Routes = [
       { path: 'about', component: AboutPage },
       { path: 'pricing', component: PricingPage },
       { path: 'faq', component: FaqPage },
-      { path: 'contact', component: ContactPage }
+      { path: 'contact', component: ContactPage },
+      { path: 'register', component: Register },
+      { path: 'forgot-password', component: ForgotPassword },
+      { path: 'reset-password', component: ResetPassword }
     ]
   },
   { path: 'packages', component: MembershipPackageList },
   { path: 'login', component: Login },
-  { path: 'register', component: Register },
   {
     path: 'reception',
     component: StaffLayout,

@@ -7,6 +7,20 @@ export interface CurrentUser {
   roles: string[];
 }
 
+export interface RegisterPayload {
+  userName: string;
+  password: string;
+  fullName: string;
+  phone: string;
+  email: string;
+}
+
+export interface ResetPasswordPayload {
+  email: string;
+  token: string;
+  newPassword: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
@@ -31,6 +45,24 @@ export class AuthService {
     const request = this.http.post<CurrentUser>('/api/auth/login', { userName, password });
 
     return this.withCsrf(request).pipe(tap(user => this.currentUser.set(user)));
+  }
+
+  register(payload: RegisterPayload) {
+    const request = this.http.post<CurrentUser>('/api/auth/register', payload);
+
+    return this.withCsrf(request);
+  }
+
+  forgotPassword(email: string) {
+    const request = this.http.post<{ message: string }>('/api/auth/forgot-password', { email });
+
+    return this.withCsrf(request);
+  }
+
+  resetPassword(payload: ResetPasswordPayload) {
+    const request = this.http.post<{ message: string }>('/api/auth/reset-password', payload);
+
+    return this.withCsrf(request);
   }
 
   logout() {

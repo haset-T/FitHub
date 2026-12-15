@@ -10,7 +10,11 @@ using FitHub.Api.ErrorHandling;
 using FitHub.Api.Identity;
 using FitHub.Api.Services;
 using FitHub.Persistence.Identity;
+using FitHub.Application.Email;
+using FitHub.Infrastructure.Email;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,10 +40,39 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 {
     // Uppercase, lowercase, number and symbol are required by default
     options.Password.RequiredLength = 8;
+    options.User.RequireUniqueEmail = true;
 })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<FitHubDbContext>()
-    .AddSignInManager();
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
+{
+    options.TokenLifespan = TimeSpan.FromHours(1);
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        await Results.Problem(
+                detail: "Too many requests. Please try again later.",
+                statusCode: StatusCodes.Status429TooManyRequests)
+            .ExecuteAsync(context.HttpContext);
+    };
+
+    options.AddPolicy("password-reset", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -78,6 +111,7 @@ builder.Services.AddScoped<IDailyPassSettingRepository, DailyPassSettingReposito
 builder.Services.AddScoped<DailyPassSettingService>();
 builder.Services.AddScoped<FitHub.Application.Reception.IReceptionDashboardRepository, ReceptionDashboardRepository>();
 builder.Services.AddScoped<FitHub.Application.Reception.ReceptionDashboardService>();
+builder.Services.AddScoped<IEmailSender, MailKitEmailSender>();
 builder.Services.AddHostedService<MembershipStatusSyncService>();
 
 var app = builder.Build();
@@ -106,6 +140,7 @@ app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.UseMiddleware<CsrfMiddleware>();
 
 app.MapControllers();

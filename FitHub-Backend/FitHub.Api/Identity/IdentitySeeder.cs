@@ -21,15 +21,16 @@ public static class IdentitySeeder
         }
 
         await CreateUserAsync(
-            userManager, "admin", configuration["SeedAccounts:AdminPassword"], Roles.Admin);
+            userManager, "admin", "admin@fithub.local", configuration["SeedAccounts:AdminPassword"], Roles.Admin);
 
         await CreateUserAsync(
-            userManager, "reception", configuration["SeedAccounts:ReceptionistPassword"], Roles.Receptionist);
+            userManager, "reception", "reception@fithub.local", configuration["SeedAccounts:ReceptionistPassword"], Roles.Receptionist);
     }
 
     private static async Task CreateUserAsync(
         UserManager<ApplicationUser> userManager,
         string userName,
+        string email,
         string? password,
         string role)
     {
@@ -43,10 +44,19 @@ public static class IdentitySeeder
                     $"The starting password for '{userName}' is missing from user secrets.");
             }
 
-            user = new ApplicationUser { UserName = userName };
+            user = new ApplicationUser
+            {
+                UserName = userName,
+                Email = email
+            };
 
             // Identity hashes the password before saving it
             EnsureSucceeded(await userManager.CreateAsync(user, password));
+        }
+        else if (string.IsNullOrWhiteSpace(user.Email))
+        {
+            user.Email = email;
+            EnsureSucceeded(await userManager.UpdateAsync(user));
         }
 
         if (!await userManager.IsInRoleAsync(user, role))

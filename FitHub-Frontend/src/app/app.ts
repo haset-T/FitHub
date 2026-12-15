@@ -20,7 +20,16 @@ export class App implements OnInit {
 
   protected isPublicRoute(): boolean {
     const path = this.router.url.split('#')[0].split('?')[0];
-    return path === '/' || path === '/about' || path === '/pricing' || path === '/faq' || path === '/contact';
+    return (
+      path === '/' ||
+      path === '/about' ||
+      path === '/pricing' ||
+      path === '/faq' ||
+      path === '/contact' ||
+      path === '/register' ||
+      path === '/forgot-password' ||
+      path === '/reset-password'
+    );
   }
 
   ngOnInit() {
