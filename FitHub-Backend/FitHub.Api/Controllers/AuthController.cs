@@ -172,10 +172,17 @@ public class AuthController(
     {
         var identifier = request.UserName.Trim();
         var emailUser = await userManager.FindByEmailAsync(identifier);
-        var loginUserName = emailUser?.UserName ?? identifier;
+        var loginUser = emailUser ?? await userManager.FindByNameAsync(identifier);
+
+        if (loginUser is null || !loginUser.IsActive)
+        {
+            return Problem(
+                detail: "We couldn't log you in. Check your details, or try again in a few minutes.",
+                statusCode: StatusCodes.Status401Unauthorized);
+        }
 
         var result = await signInManager.PasswordSignInAsync(
-            loginUserName,
+            loginUser.UserName!,
             request.Password,
             isPersistent: false,
             lockoutOnFailure: true);
@@ -188,9 +195,7 @@ public class AuthController(
                 statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        var user = emailUser ?? await userManager.FindByNameAsync(loginUserName);
-
-        return Ok(await ToDtoAsync(user!));
+        return Ok(await ToDtoAsync(loginUser));
     }
 
     [HttpPost("forgot-password")]
@@ -261,6 +266,34 @@ public class AuthController(
     }
 
     [Authorize]
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request)
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            return Problem(
+                detail: string.Join(" ", result.Errors.Select(e => e.Description)),
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (user.MustChangePassword)
+        {
+            user.MustChangePassword = false;
+            await userManager.UpdateAsync(user);
+        }
+
+        await signInManager.RefreshSignInAsync(user);
+        return NoContent();
+    }
+
+    [Authorize]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
@@ -285,6 +318,6 @@ public class AuthController(
 
     private async Task<CurrentUserDto> ToDtoAsync(ApplicationUser user)
     {
-        return new CurrentUserDto(user.UserName!, await userManager.GetRolesAsync(user));
+        return new CurrentUserDto(user.UserName!, await userManager.GetRolesAsync(user), user.MustChangePassword);
     }
 }

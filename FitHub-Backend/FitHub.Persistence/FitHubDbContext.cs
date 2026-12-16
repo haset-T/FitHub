@@ -21,11 +21,31 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentItem> PaymentItems => Set<PaymentItem>();
     public DbSet<DailyPass> DailyPasses => Set<DailyPass>();
+    public DbSet<StaffAuditLog> StaffAuditLogs => Set<StaffAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Sets up the Identity tables. Keep this line first.
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<ApplicationUser>(entity =>
+        {
+            entity.Property(u => u.FullName).HasMaxLength(100);
+            entity.Property(u => u.IsActive).HasDefaultValue(true);
+            entity.HasIndex(u => u.PhoneNumber)
+                .IsUnique()
+                .HasFilter("[PhoneNumber] IS NOT NULL");
+        });
+
+        modelBuilder.Entity<StaffAuditLog>(entity =>
+        {
+            entity.Property(l => l.AdminUserId).HasMaxLength(450);
+            entity.Property(l => l.TargetUserId).HasMaxLength(450);
+            entity.Property(l => l.TargetUserName).HasMaxLength(256);
+            entity.Property(l => l.TargetRole).HasMaxLength(50);
+            entity.Property(l => l.Action).HasMaxLength(50);
+            entity.HasIndex(l => l.CreatedAtUtc);
+        });
 
         modelBuilder.Entity<DiscountOffer>(entity =>
         {

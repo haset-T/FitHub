@@ -21,5 +21,11 @@ public record ResetPasswordRequest(
     [Required(ErrorMessage = "Please enter a new password.")]
     string NewPassword);
 
+public record ChangePasswordRequest(
+    [Required(ErrorMessage = "Please enter your current password.")]
+    string CurrentPassword,
+    [Required(ErrorMessage = "Please enter a new password.")]
+    string NewPassword);
+
 // What we send back. It never includes the password or its hash.
-public record CurrentUserDto(string UserName, IList<string> Roles);
+public record CurrentUserDto(string UserName, IList<string> Roles, bool MustChangePassword = false);
