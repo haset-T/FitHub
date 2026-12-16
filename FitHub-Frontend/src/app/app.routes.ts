@@ -5,8 +5,10 @@ import { Login } from './auth/login';
 import { Register } from './auth/register';
 import { ResetPassword } from './auth/reset-password';
 import { receptionistGuard } from './auth/receptionist.guard';
+import { customerGuard } from './auth/customer.guard';
 import { Landing } from './landing/landing';
 import { MembershipPackageList } from './membership-packages/membership-package-list';
+import { PaymentResult } from './payments/payment-result';
 import { AboutPage } from './public/about-page';
 import { ContactPage } from './public/contact-page';
 import { FaqPage } from './public/faq-page';
@@ -25,6 +27,7 @@ export const routes: Routes = [
       { path: '', component: Landing, pathMatch: 'full' },
       { path: 'about', component: AboutPage },
       { path: 'pricing', component: PricingPage },
+      { path: 'payment-result', component: PaymentResult, canActivate: [customerGuard] },
       { path: 'faq', component: FaqPage },
       { path: 'contact', component: ContactPage },
       { path: 'register', component: Register },

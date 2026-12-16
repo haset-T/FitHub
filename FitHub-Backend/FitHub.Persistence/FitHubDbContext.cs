@@ -19,6 +19,8 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CustomerRecord> CustomerRecords => Set<CustomerRecord>();
     public DbSet<CustomerMembership> CustomerMemberships => Set<CustomerMembership>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentItem> PaymentItems => Set<PaymentItem>();
+    public DbSet<DailyPass> DailyPasses => Set<DailyPass>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -114,6 +116,13 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<Payment>(entity =>
         {
             entity.Property(p => p.AmountPaid).HasPrecision(18, 2);
+            entity.Property(p => p.Currency).HasMaxLength(10);
+            entity.Property(p => p.TxRef).HasMaxLength(50);
+
+            entity.HasOne(p => p.CustomerRecord)
+                .WithMany()
+                .HasForeignKey(p => p.CustomerRecordId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(p => p.CustomerMembership)
                 .WithMany()
@@ -125,7 +134,41 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
                 .HasForeignKey(p => p.ReceivedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasIndex(p => p.CustomerMembershipId);
+            entity.HasIndex(p => p.CustomerMembershipId)
+                .IsUnique()
+                .HasFilter("[CustomerMembershipId] IS NOT NULL");
+
+            entity.HasIndex(p => p.TxRef)
+                .IsUnique()
+                .HasFilter("[TxRef] IS NOT NULL");
+        });
+
+        modelBuilder.Entity<PaymentItem>(entity =>
+        {
+            entity.Property(i => i.UnitPrice).HasPrecision(18, 2);
+            entity.Property(i => i.LineTotal).HasPrecision(18, 2);
+            entity.Property(i => i.DailyPassDatesCsv).HasMaxLength(200);
+
+            entity.HasOne(i => i.Payment)
+                .WithMany(p => p.Items)
+                .HasForeignKey(i => i.PaymentId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DailyPass>(entity =>
+        {
+            entity.HasOne(d => d.CustomerRecord)
+                .WithMany()
+                .HasForeignKey(d => d.CustomerRecordId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(d => d.Payment)
+                .WithMany()
+                .HasForeignKey(d => d.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(d => new { d.CustomerRecordId, d.PassDate })
+                .IsUnique();
         });
     }
 }

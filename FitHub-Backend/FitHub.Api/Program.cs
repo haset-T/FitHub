@@ -1,5 +1,6 @@
 using FitHub.Persistence;
 using Microsoft.EntityFrameworkCore;
+using FitHub.Application.Payments;
 using FitHub.Application.CustomerMemberships;
 using FitHub.Application.CustomerRecords;
 using FitHub.Application.MembershipPackages;
@@ -105,6 +106,9 @@ builder.Services.AddScoped<ICustomerRecordRepository, CustomerRecordRepository>(
 builder.Services.AddScoped<CustomerRecordService>();
 builder.Services.AddScoped<ICustomerMembershipRepository, CustomerMembershipRepository>();
 builder.Services.AddScoped<CustomerMembershipService>();
+builder.Services.AddScoped<IOnlinePaymentRepository, OnlinePaymentRepository>();
+builder.Services.AddScoped<OnlinePaymentService>();
+builder.Services.AddHttpClient<IChapaClient, ChapaClient>();
 builder.Services.AddScoped<IDiscountOfferRepository, DiscountOfferRepository>();
 builder.Services.AddScoped<DiscountOfferService>();
 builder.Services.AddScoped<IDailyPassSettingRepository, DailyPassSettingRepository>();

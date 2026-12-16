@@ -97,6 +97,36 @@ namespace FitHub.Persistence.Migrations
                     b.ToTable("CustomerRecords");
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.DailyPass", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CustomerRecordId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("PassDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("PaymentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("CustomerRecordId", "PassDate")
+                        .IsUnique();
+
+                    b.ToTable("DailyPasses");
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.DailyPassSetting", b =>
                 {
                     b.Property<int>("Id")
@@ -220,26 +250,93 @@ namespace FitHub.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int>("CustomerMembershipId")
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int?>("CustomerMembershipId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("PaidAtUtc")
+                    b.Property<int>("CustomerRecordId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PaidAtUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("PaymentMethod")
                         .HasColumnType("int");
 
                     b.Property<string>("ReceivedByUserId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TxRef")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerMembershipId");
+                    b.HasIndex("CustomerMembershipId")
+                        .IsUnique()
+                        .HasFilter("[CustomerMembershipId] IS NOT NULL");
+
+                    b.HasIndex("CustomerRecordId");
 
                     b.HasIndex("ReceivedByUserId");
 
+                    b.HasIndex("TxRef")
+                        .IsUnique()
+                        .HasFilter("[TxRef] IS NOT NULL");
+
                     b.ToTable("Payments");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.PaymentItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DailyPassDatesCsv")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("ItemType")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("MembershipPackageId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaymentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentId");
+
+                    b.ToTable("PaymentItems");
                 });
 
             modelBuilder.Entity("FitHub.Persistence.Identity.ApplicationUser", b =>
@@ -467,6 +564,25 @@ namespace FitHub.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.DailyPass", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.CustomerRecord", "CustomerRecord")
+                        .WithMany()
+                        .HasForeignKey("CustomerRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FitHub.Domain.Entities.Payment", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CustomerRecord");
+
+                    b.Navigation("Payment");
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.DiscountOfferPackage", b =>
                 {
                     b.HasOne("FitHub.Domain.Entities.DiscountOffer", "DiscountOffer")
@@ -491,16 +607,33 @@ namespace FitHub.Persistence.Migrations
                     b.HasOne("FitHub.Domain.Entities.CustomerMembership", "CustomerMembership")
                         .WithMany()
                         .HasForeignKey("CustomerMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FitHub.Domain.Entities.CustomerRecord", "CustomerRecord")
+                        .WithMany()
+                        .HasForeignKey("CustomerRecordId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("FitHub.Persistence.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("ReceivedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("CustomerMembership");
+
+                    b.Navigation("CustomerRecord");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.PaymentItem", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.Payment", "Payment")
+                        .WithMany("Items")
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Payment");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -557,6 +690,11 @@ namespace FitHub.Persistence.Migrations
             modelBuilder.Entity("FitHub.Domain.Entities.DiscountOffer", b =>
                 {
                     b.Navigation("Packages");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.Payment", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

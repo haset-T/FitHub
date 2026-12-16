@@ -76,8 +76,12 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
 
         var payment = new Payment
         {
+            CustomerRecordId = request.CustomerRecordId,
             AmountPaid = package.Price,
+            Currency = "ETB",
             PaymentMethod = request.PaymentMethod,
+            Status = PaymentStatus.Paid,
+            CreatedAtUtc = DateTime.UtcNow,
             PaidAtUtc = DateTime.UtcNow,
             ReceivedByUserId = receivedByUserId
         };
