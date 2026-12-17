@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -10,7 +10,7 @@ import { AuthService } from './auth.service';
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './login.html'
 })
-export class Login {
+export class Login implements OnInit {
   private auth = inject(AuthService);
   private router = inject(Router);
   private fb = inject(FormBuilder);
@@ -30,6 +30,14 @@ export class Login {
     password: ['', Validators.required]
   });
 
+  ngOnInit() {
+    this.auth.loadCurrentUser().subscribe(user => {
+      if (user?.roles.includes('Admin')) {
+        this.router.navigateByUrl('/admin');
+      }
+    });
+  }
+
   logIn() {
     this.submitted.set(true);
     this.errorMessage.set('');
@@ -42,8 +50,15 @@ export class Login {
     const { userName, password } = this.form.getRawValue();
 
     this.auth.login(userName, password).subscribe({
-      next: user =>
-        this.router.navigateByUrl(user.roles.includes('Receptionist') ? '/reception' : '/packages'),
+      next: user => {
+        if (user.roles.includes('Admin')) {
+          this.router.navigateByUrl('/admin');
+        } else if (user.roles.includes('Receptionist')) {
+          this.router.navigateByUrl('/reception');
+        } else {
+          this.router.navigateByUrl('/packages');
+        }
+      },
       error: (response: HttpErrorResponse) => {
         this.errorMessage.set(
           response.error?.detail ?? "We couldn't log you in. Please try again."

@@ -1,0 +1,145 @@
+.staff-shell {
+  --topbar-height: 72px;
+  display: block;
+}
+
+.backdrop {
+  display: none;
+}
+
+.sidebar {
+  position: fixed;
+  top: var(--topbar-height);
+  left: 0;
+  bottom: 0;
+  width: 235px;
+  padding: 12px;
+  border-right: 1px solid var(--border);
+  background: var(--background);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  z-index: 20;
+}
+
+.staff-shell.is-collapsed .sidebar {
+  display: none;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  opacity: 0.65;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.group-toggle:hover {
+  opacity: 1;
+}
+
+.chevron {
+  transition: transform 0.15s ease;
+}
+
+.chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.sidebar-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px 18px 18px 6px;
+  background: transparent;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+
+.sidebar-link svg {
+  flex-shrink: 0;
+}
+
+.sidebar-link.active {
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 18px var(--glow);
+}
+
+.sidebar-link.active::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 20%;
+  width: 3px;
+  height: 60%;
+  border-radius: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 12px 3px var(--glow);
+}
+
+.staff-content {
+  margin-left: 235px;
+  padding: var(--topbar-height) 0 0 16px;
+  min-width: 0;
+}
+
+.staff-shell.is-collapsed .staff-content {
+  margin-left: 0;
+  padding: var(--topbar-height) 0 0 0;
+}
+
+@media (max-width: 720px) {
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 25;
+  }
+
+  .sidebar,
+  .staff-shell.is-collapsed .sidebar {
+    display: none;
+    top: 0;
+    width: 245px;
+    z-index: 40;
+  }
+
+  .sidebar.mobile-open,
+  .staff-shell.is-collapsed .sidebar.mobile-open {
+    display: flex;
+  }
+
+  .staff-content,
+  .staff-shell.is-collapsed .staff-content {
+    margin-left: 0;
+    padding: var(--topbar-height) 0 0 0;
+  }
+}

@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, OnInit, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
+import { AuthService } from '../auth/auth.service';
 import { GYM_INFO } from './gym-info.config';
 
 @Component({
@@ -9,8 +10,18 @@ import { GYM_INFO } from './gym-info.config';
   templateUrl: './landing.html',
   styleUrl: './landing.css'
 })
-export class Landing {
+export class Landing implements OnInit {
+  private auth = inject(AuthService);
+  private router = inject(Router);
   protected readonly gymInfo = GYM_INFO;
+
+  ngOnInit() {
+    this.auth.loadCurrentUser().subscribe(user => {
+      if (user?.roles.includes('Admin')) {
+        this.router.navigateByUrl('/admin');
+      }
+    });
+  }
 
   protected scrollToHowItWorks(event: Event) {
     event.preventDefault();

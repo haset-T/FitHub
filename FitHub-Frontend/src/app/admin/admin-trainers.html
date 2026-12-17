@@ -1,0 +1,562 @@
+<div class="admin-trainers-page">
+  <header class="page-header">
+    <div>
+      <h1>Trainers</h1>
+      <p class="subtitle">Manage trainer accounts, profiles, weekly shifts, and monthly fee.</p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="openCreateModal()">
+      + Add Trainer
+    </button>
+  </header>
+
+  <!-- Monthly Trainer Fee Card -->
+  <section class="card fee-card" aria-label="Monthly trainer fee">
+    <div class="fee-header">
+      <div>
+        <h2>Monthly Trainer Fee</h2>
+        @if (feeLoading()) {
+          <p class="muted">Loading current fee...</p>
+        } @else if (feeNotSet()) {
+          <p class="fee-not-set">Not set yet</p>
+        } @else if (currentFee() !== null) {
+          <p class="fee-current">Current fee: <strong>{{ currentFee() | number:'1.2-2' }} ETB</strong></p>
+        }
+      </div>
+
+      <form class="fee-form" (ngSubmit)="saveFee()">
+        <label class="sr-only" for="monthlyFeeInput">Monthly trainer fee</label>
+        <input
+          id="monthlyFeeInput"
+          type="number"
+          step="0.01"
+          min="0.01"
+          placeholder="e.g. 1500.00"
+          [ngModel]="feeInput()"
+          (ngModelChange)="feeInput.set($event)"
+          name="monthlyFee"
+          [disabled]="feeSaving()"
+        />
+        <button type="submit" class="btn btn-secondary" [disabled]="feeSaving()">
+          {{ feeSaving() ? 'Saving...' : 'Save Fee' }}
+        </button>
+      </form>
+    </div>
+
+    @if (feeError()) {
+      <p class="alert alert-error" role="alert">{{ feeError() }}</p>
+    }
+    @if (feeSuccess()) {
+      <p class="alert alert-success" role="status">{{ feeSuccess() }}</p>
+    }
+  </section>
+
+  <!-- Trainers List -->
+  <section class="card" aria-label="Trainers list">
+    @if (loading()) {
+      <div class="state-box">Loading trainers...</div>
+    } @else if (listError()) {
+      <div class="state-box">
+        <p class="alert alert-error" role="alert">{{ listError() }}</p>
+        <button type="button" class="btn btn-secondary" (click)="loadTrainers()">Retry</button>
+      </div>
+    } @else if (trainers().length === 0) {
+      <div class="state-box">
+        <p class="muted">No trainers have been added yet.</p>
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table class="trainers-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Gender</th>
+              <th>Experience</th>
+              <th>Status</th>
+              <th>Shifts</th>
+              <th class="actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (trainer of trainers(); track trainer.id) {
+              <tr>
+                <td>
+                  <div class="trainer-name">{{ trainer.fullName }}</div>
+                  <div class="trainer-cert">{{ trainer.certification }}</div>
+                </td>
+                <td>{{ trainer.gender }}</td>
+                <td>{{ trainer.yearsOfExperience }} {{ trainer.yearsOfExperience === 1 ? 'year' : 'years' }}</td>
+                <td>
+                  @if (isTrainerFullyActive(trainer)) {
+                    <span class="badge badge-active">Active</span>
+                  } @else {
+                    <span class="badge badge-inactive">Inactive</span>
+                  }
+                </td>
+                <td>{{ trainer.shifts.length }}</td>
+                <td class="actions-col">
+                  <div class="action-buttons">
+                    <button type="button" class="btn btn-sm" (click)="openEditModal(trainer)">
+                      Edit
+                    </button>
+                    <button type="button" class="btn btn-sm" (click)="openShiftsModal(trainer)">
+                      Shifts
+                    </button>
+                    @if (isTrainerFullyActive(trainer)) {
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-danger"
+                        (click)="openConfirmModal(trainer, 'deactivate')"
+                      >
+                        Deactivate
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-success"
+                        (click)="openConfirmModal(trainer, 'reactivate')"
+                      >
+                        Reactivate
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+<!-- Create Trainer Modal (2-Step) -->
+@if (createModalOpen()) {
+  <div class="modal-backdrop" (click)="closeCreateModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="createTrainerTitle" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2 id="createTrainerTitle">
+          @if (createStep() === 'staff') {
+            Add Trainer — Step 1: Staff Account
+          } @else {
+            Add Trainer — Step 2: Trainer Profile
+          }
+        </h2>
+        <button type="button" class="close-btn" (click)="closeCreateModal()" aria-label="Close">&times;</button>
+      </div>
+
+      @if (createStep() === 'staff') {
+        <form class="modal-body" (ngSubmit)="submitStaffStep()">
+          <div class="form-group">
+            <label for="staffFullName">Full Name</label>
+            <input
+              id="staffFullName"
+              type="text"
+              required
+              [ngModel]="staffFullName()"
+              (ngModelChange)="staffFullName.set($event)"
+              name="staffFullName"
+              [disabled]="staffSaving()"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="staffUserName">Username</label>
+            <input
+              id="staffUserName"
+              type="text"
+              required
+              [ngModel]="staffUserName()"
+              (ngModelChange)="staffUserName.set($event)"
+              name="staffUserName"
+              [disabled]="staffSaving()"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="staffPhone">Phone Number</label>
+            <input
+              id="staffPhone"
+              type="tel"
+              required
+              placeholder="09XXXXXXXX or +2519XXXXXXXX"
+              [ngModel]="staffPhone()"
+              (ngModelChange)="staffPhone.set($event)"
+              name="staffPhone"
+              [disabled]="staffSaving()"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="staffTempPassword">Temporary Password</label>
+            <input
+              id="staffTempPassword"
+              type="password"
+              required
+              [ngModel]="staffTempPassword()"
+              (ngModelChange)="staffTempPassword.set($event)"
+              name="staffTempPassword"
+              [disabled]="staffSaving()"
+            />
+          </div>
+
+          @if (staffError()) {
+            <p class="alert alert-error" role="alert">{{ staffError() }}</p>
+          }
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="closeCreateModal()" [disabled]="staffSaving()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="staffSaving()">
+              {{ staffSaving() ? 'Creating Account...' : 'Next: Profile' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <form class="modal-body" (ngSubmit)="submitCreateProfileStep()">
+          @if (tempPasswordShownOnce()) {
+            <div class="password-once-box" role="status">
+              <p class="password-once-title">
+                Staff account created for <strong>{{ createdStaffName() }}</strong>.
+              </p>
+              <p class="password-once-warning">
+                Copy this temporary password now. It will not be shown again.
+              </p>
+              <div class="password-once-row">
+                <code>{{ tempPasswordShownOnce() }}</code>
+                <button type="button" class="btn btn-sm btn-secondary" (click)="copyTempPassword()">
+                  {{ passwordCopied() ? 'Copied' : 'Copy' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="createGender">Gender</label>
+              <select
+                id="createGender"
+                [ngModel]="profileGender()"
+                (ngModelChange)="profileGender.set($event)"
+                name="createGender"
+                [disabled]="profileSaving()"
+              >
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="createExperience">Years of Experience (0–60)</label>
+              <input
+                id="createExperience"
+                type="number"
+                min="0"
+                max="60"
+                required
+                [ngModel]="profileExperience()"
+                (ngModelChange)="profileExperience.set($event)"
+                name="createExperience"
+                [disabled]="profileSaving()"
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="createCertification">Certification</label>
+            <input
+              id="createCertification"
+              type="text"
+              maxlength="200"
+              required
+              [ngModel]="profileCertification()"
+              (ngModelChange)="profileCertification.set($event)"
+              name="createCertification"
+              [disabled]="profileSaving()"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="createBio">Bio</label>
+            <textarea
+              id="createBio"
+              rows="3"
+              maxlength="500"
+              required
+              [ngModel]="profileBio()"
+              (ngModelChange)="profileBio.set($event)"
+              name="createBio"
+              [disabled]="profileSaving()"
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="createPhotoUrl">Photo URL (optional)</label>
+            <input
+              id="createPhotoUrl"
+              type="url"
+              maxlength="500"
+              placeholder="https://..."
+              [ngModel]="profilePhotoUrl()"
+              (ngModelChange)="profilePhotoUrl.set($event)"
+              name="createPhotoUrl"
+              [disabled]="profileSaving()"
+            />
+          </div>
+
+          @if (profileError()) {
+            <p class="alert alert-error" role="alert">{{ profileError() }}</p>
+          }
+
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-primary" [disabled]="profileSaving()">
+              {{ profileSaving() ? 'Saving Profile...' : 'Save Trainer Profile' }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  </div>
+}
+
+<!-- Edit Trainer Modal -->
+@if (editingTrainer(); as trainer) {
+  <div class="modal-backdrop" (click)="closeEditModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editTrainerTitle" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2 id="editTrainerTitle">Edit Trainer — {{ trainer.fullName }}</h2>
+        <button type="button" class="close-btn" (click)="closeEditModal()" aria-label="Close">&times;</button>
+      </div>
+
+      <form class="modal-body" (ngSubmit)="submitEditProfile()">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editGender">Gender</label>
+            <select
+              id="editGender"
+              [ngModel]="profileGender()"
+              (ngModelChange)="profileGender.set($event)"
+              name="editGender"
+              [disabled]="profileSaving()"
+            >
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="editExperience">Years of Experience (0–60)</label>
+            <input
+              id="editExperience"
+              type="number"
+              min="0"
+              max="60"
+              required
+              [ngModel]="profileExperience()"
+              (ngModelChange)="profileExperience.set($event)"
+              name="editExperience"
+              [disabled]="profileSaving()"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="editCertification">Certification</label>
+          <input
+            id="editCertification"
+            type="text"
+            maxlength="200"
+            required
+            [ngModel]="profileCertification()"
+            (ngModelChange)="profileCertification.set($event)"
+            name="editCertification"
+            [disabled]="profileSaving()"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="editBio">Bio</label>
+          <textarea
+            id="editBio"
+            rows="3"
+            maxlength="500"
+            required
+            [ngModel]="profileBio()"
+            (ngModelChange)="profileBio.set($event)"
+            name="editBio"
+            [disabled]="profileSaving()"
+          ></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="editPhotoUrl">Photo URL (optional)</label>
+          <input
+            id="editPhotoUrl"
+            type="url"
+            maxlength="500"
+            placeholder="https://..."
+            [ngModel]="profilePhotoUrl()"
+            (ngModelChange)="profilePhotoUrl.set($event)"
+            name="editPhotoUrl"
+            [disabled]="profileSaving()"
+          />
+        </div>
+
+        @if (profileError()) {
+          <p class="alert alert-error" role="alert">{{ profileError() }}</p>
+        }
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeEditModal()" [disabled]="profileSaving()">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="profileSaving()">
+            {{ profileSaving() ? 'Saving...' : 'Save Changes' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Shifts Modal -->
+@if (shiftsTrainer(); as trainer) {
+  <div class="modal-backdrop" (click)="closeShiftsModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shiftsModalTitle" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2 id="shiftsModalTitle">Manage Shifts — {{ trainer.fullName }}</h2>
+        <button type="button" class="close-btn" (click)="closeShiftsModal()" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="shift-add-row">
+          <div class="form-group">
+            <label for="shiftDay">Day</label>
+            <select
+              id="shiftDay"
+              [ngModel]="newShiftDay()"
+              (ngModelChange)="newShiftDay.set($event)"
+              name="shiftDay"
+              [disabled]="shiftsSaving()"
+            >
+              @for (day of daysOfWeek; track day) {
+                <option [value]="day">{{ day }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="shiftStart">Start</label>
+            <input
+              id="shiftStart"
+              type="time"
+              [ngModel]="newShiftStart()"
+              (ngModelChange)="newShiftStart.set($event)"
+              name="shiftStart"
+              [disabled]="shiftsSaving()"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="shiftEnd">End</label>
+            <input
+              id="shiftEnd"
+              type="time"
+              [ngModel]="newShiftEnd()"
+              (ngModelChange)="newShiftEnd.set($event)"
+              name="shiftEnd"
+              [disabled]="shiftsSaving()"
+            />
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-secondary shift-add-btn"
+            (click)="addShift()"
+            [disabled]="shiftsSaving()"
+          >
+            Add
+          </button>
+        </div>
+
+        @if (shiftsError()) {
+          <p class="alert alert-error" role="alert">{{ shiftsError() }}</p>
+        }
+
+        @if (shiftsDraft().length === 0) {
+          <p class="muted">No shifts assigned.</p>
+        } @else {
+          <ul class="shifts-list">
+            @for (shift of shiftsDraft(); track $index) {
+              <li class="shift-item">
+                <span>
+                  <strong>{{ shift.dayOfWeek }}</strong>:
+                  {{ formatTimeShort(shift.startTime) }} – {{ formatTimeShort(shift.endTime) }}
+                </span>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-danger"
+                  (click)="removeShift($index)"
+                  [disabled]="shiftsSaving()"
+                >
+                  Remove
+                </button>
+              </li>
+            }
+          </ul>
+        }
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeShiftsModal()" [disabled]="shiftsSaving()">
+            Cancel
+          </button>
+          <button type="button" class="btn btn-primary" (click)="saveShifts()" [disabled]="shiftsSaving()">
+            {{ shiftsSaving() ? 'Saving...' : 'Save Shifts' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Confirm Deactivate / Reactivate Modal -->
+@if (confirmTarget(); as trainer) {
+  <div class="modal-backdrop" (click)="closeConfirmModal()">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2 id="confirmModalTitle">
+          {{ confirmAction() === 'deactivate' ? 'Deactivate Trainer' : 'Reactivate Trainer' }}
+        </h2>
+        <button type="button" class="close-btn" (click)="closeConfirmModal()" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p>
+          Are you sure you want to {{ confirmAction() }}
+          <strong>{{ trainer.fullName }}</strong>?
+          This will {{ confirmAction() }} both their trainer profile and staff account.
+        </p>
+
+        @if (confirmError()) {
+          <p class="alert alert-error" role="alert">{{ confirmError() }}</p>
+        }
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeConfirmModal()" [disabled]="confirmSaving()">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [class.btn-danger]="confirmAction() === 'deactivate'"
+            [class.btn-success]="confirmAction() === 'reactivate'"
+            (click)="executeConfirmAction()"
+            [disabled]="confirmSaving()"
+          >
+            {{ confirmSaving() ? 'Processing...' : (confirmAction() === 'deactivate' ? 'Deactivate' : 'Reactivate') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

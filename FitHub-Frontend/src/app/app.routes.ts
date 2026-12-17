@@ -4,7 +4,11 @@ import { ForgotPassword } from './auth/forgot-password';
 import { Login } from './auth/login';
 import { Register } from './auth/register';
 import { ResetPassword } from './auth/reset-password';
+import { adminGuard } from './auth/admin.guard';
 import { receptionistGuard } from './auth/receptionist.guard';
+import { AdminLayout } from './admin/admin-layout';
+import { AdminPlaceholder } from './admin/admin-placeholder';
+import { AdminTrainers } from './admin/admin-trainers';
 import { customerGuard } from './auth/customer.guard';
 import { Landing } from './landing/landing';
 import { MembershipPackageList } from './membership-packages/membership-package-list';
@@ -45,6 +49,32 @@ export const routes: Routes = [
       { path: '', component: ReceptionistOverview, pathMatch: 'full' },
       { path: 'register', component: RegisterWalkIn },
       { path: 'memberships', component: RecentMemberships }
+    ]
+  },
+  {
+    path: 'admin',
+    component: AdminLayout,
+    canActivate: [adminGuard],
+    children: [
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      { path: 'dashboard', component: AdminPlaceholder, data: { title: 'Dashboard' } },
+      { path: 'trainers', component: AdminTrainers },
+      { path: 'staff', component: AdminPlaceholder, data: { title: 'Staff Accounts' } },
+      { path: 'customers', component: AdminPlaceholder, data: { title: 'Customers' } },
+      { path: 'packages', component: AdminPlaceholder, data: { title: 'Membership Packages' } },
+      { path: 'discounts', component: AdminPlaceholder, data: { title: 'Discount Offers' } },
+      { path: 'daily-price', component: AdminPlaceholder, data: { title: 'Daily Price' } },
+      { path: 'machines', component: AdminPlaceholder, data: { title: 'Machine Guide' } },
+      { path: 'events', component: AdminPlaceholder, data: { title: 'Events' } },
+      { path: 'payments', component: AdminPlaceholder, data: { title: 'Payments' } },
+      { path: 'reports/revenue', component: AdminPlaceholder, data: { title: 'Revenue Report' } },
+      { path: 'reports/membership', component: AdminPlaceholder, data: { title: 'Membership Report' } },
+      { path: 'reports/trainers', component: AdminPlaceholder, data: { title: 'Trainers Report' } },
+      { path: 'reports/discounts', component: AdminPlaceholder, data: { title: 'Discount Usage Report' } },
+      { path: 'reports/daily-pass', component: AdminPlaceholder, data: { title: 'Daily Pass Report' } },
+      { path: 'audit-log', component: AdminPlaceholder, data: { title: 'Audit Log' } },
+      { path: 'settings', component: AdminPlaceholder, data: { title: 'Policy Settings' } },
+      { path: 'account', component: AdminPlaceholder, data: { title: 'My Account' } }
     ]
   }
 ];
