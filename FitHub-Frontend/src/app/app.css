@@ -130,3 +130,9 @@
   padding: 0 16px;
   color: var(--danger);
 }
+
+.page.page-admin {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}

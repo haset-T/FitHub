@@ -106,6 +106,6 @@
 <p class="error" role="alert">{{ logoutError() }}</p>
 }
 
-<main class="page" [class.page-staff]="router.url.startsWith('/reception')" [class.page-public]="isPublicRoute()">
+<main class="page" [class.page-staff]="router.url.startsWith('/reception')" [class.page-admin]="router.url.startsWith('/admin')" [class.page-public]="isPublicRoute()">
   <router-outlet />
 </main>

@@ -6,6 +6,7 @@ import { Register } from './auth/register';
 import { ResetPassword } from './auth/reset-password';
 import { adminGuard } from './auth/admin.guard';
 import { receptionistGuard } from './auth/receptionist.guard';
+import { AdminDashboard } from './admin/admin-dashboard';
 import { AdminLayout } from './admin/admin-layout';
 import { AdminPlaceholder } from './admin/admin-placeholder';
 import { AdminTrainers } from './admin/admin-trainers';
@@ -57,7 +58,7 @@ export const routes: Routes = [
     canActivate: [adminGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'dashboard', component: AdminPlaceholder, data: { title: 'Dashboard' } },
+      { path: 'dashboard', component: AdminDashboard },
       { path: 'trainers', component: AdminTrainers },
       { path: 'staff', component: AdminPlaceholder, data: { title: 'Staff Accounts' } },
       { path: 'customers', component: AdminPlaceholder, data: { title: 'Customers' } },

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../auth/auth.service';
@@ -14,11 +14,19 @@ export class Landing implements OnInit {
   private auth = inject(AuthService);
   private router = inject(Router);
   protected readonly gymInfo = GYM_INFO;
+  protected readonly checkingAuth = signal(true);
 
   ngOnInit() {
-    this.auth.loadCurrentUser().subscribe(user => {
-      if (user?.roles.includes('Admin')) {
-        this.router.navigateByUrl('/admin');
+    this.auth.loadCurrentUser().subscribe({
+      next: user => {
+        if (user?.roles.includes('Admin')) {
+          this.router.navigateByUrl('/admin');
+          return;
+        }
+        this.checkingAuth.set(false);
+      },
+      error: () => {
+        this.checkingAuth.set(false);
       }
     });
   }
