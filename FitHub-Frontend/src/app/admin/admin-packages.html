@@ -1,0 +1,319 @@
+<div class="packages-page">
+  <header class="page-header">
+    <div class="header-text">
+      <h1 class="page-title">Membership Packages</h1>
+      <p class="page-subtitle">Create, update, and manage active membership packages.</p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="loadPackages()"
+        [disabled]="loading()"
+      >
+        Refresh
+      </button>
+      <button
+        type="button"
+        class="primary-btn"
+        (click)="openCreateModal()"
+      >
+        Add package
+      </button>
+    </div>
+  </header>
+
+  <section class="toolbar" aria-label="Filter packages">
+    <div class="filter-group">
+      <label class="filter-label" for="package-status-filter">Status</label>
+      <select
+        id="package-status-filter"
+        class="status-select"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="statusFilter.set($event)"
+      >
+        <option value="all">All</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select>
+    </div>
+
+    <span class="total-count">
+      {{ filteredPackages().length }} {{ filteredPackages().length === 1 ? 'package' : 'packages' }}
+    </span>
+  </section>
+
+  @if (loading()) {
+    <div class="state-panel" role="status" aria-live="polite">
+      Loading membership packages...
+    </div>
+  } @else if (listError(); as err) {
+    <div class="error-panel" role="alert">
+      <span class="error-text">{{ err }}</span>
+      <button type="button" class="secondary-btn" (click)="loadPackages()">Try again</button>
+    </div>
+  } @else if (filteredPackages().length === 0) {
+    <div class="state-panel">
+      @if (packages().length === 0) {
+        No membership packages yet. Click "Add package" to create one.
+      } @else {
+        No packages match the selected status filter.
+      }
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table class="packages-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Duration</th>
+            <th>Price</th>
+            <th>Status</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (pkg of filteredPackages(); track pkg.id) {
+            <tr>
+              <td class="name-cell">{{ pkg.name }}</td>
+              <td>{{ formatDuration(pkg.durationInMonths) }}</td>
+              <td class="price-cell">{{ pkg.price | number:'1.2-2' }} ETB</td>
+              <td>
+                <span class="status-badge" [class.is-active]="pkg.isActive" [class.is-inactive]="!pkg.isActive">
+                  {{ pkg.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="actions-cell">
+                <button type="button" class="table-btn" (click)="openEditModal(pkg)">
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  class="table-btn"
+                  [class.warn-btn]="pkg.isActive"
+                  (click)="openConfirmModal(pkg)"
+                >
+                  {{ pkg.isActive ? 'Deactivate' : 'Activate' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cards-grid">
+      @for (pkg of filteredPackages(); track pkg.id) {
+        <article class="package-card">
+          <div class="card-top">
+            <h2 class="card-name">{{ pkg.name }}</h2>
+            <span class="status-badge" [class.is-active]="pkg.isActive" [class.is-inactive]="!pkg.isActive">
+              {{ pkg.isActive ? 'Active' : 'Inactive' }}
+            </span>
+          </div>
+          <div class="card-meta">
+            <span class="card-price">{{ pkg.price | number:'1.2-2' }} ETB</span>
+            <span class="card-duration">{{ formatDuration(pkg.durationInMonths) }}</span>
+          </div>
+          <div class="card-actions">
+            <button type="button" class="table-btn" (click)="openEditModal(pkg)">
+              Edit
+            </button>
+            <button
+              type="button"
+              class="table-btn"
+              [class.warn-btn]="pkg.isActive"
+              (click)="openConfirmModal(pkg)"
+            >
+              {{ pkg.isActive ? 'Deactivate' : 'Activate' }}
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (formModalOpen()) {
+  <div class="modal-backdrop" (click)="closeFormModal()">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="'package-form-title'"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2 id="package-form-title" class="modal-title">
+          {{ editingPackage() ? 'Edit package' : 'Add package' }}
+        </h2>
+        <button
+          type="button"
+          class="close-btn"
+          aria-label="Close dialog"
+          (click)="closeFormModal()"
+          [disabled]="formSaving()"
+        >
+          &times;
+        </button>
+      </div>
+
+      <form class="modal-form" (ngSubmit)="savePackage()" novalidate>
+        @if (formError(); as err) {
+          <div class="modal-error" role="alert">{{ err }}</div>
+        }
+
+        <div class="field">
+          <label class="field-label" for="pkg-name">Package name</label>
+          <input
+            id="pkg-name"
+            name="name"
+            type="text"
+            class="field-input"
+            maxlength="100"
+            [ngModel]="formName()"
+            (ngModelChange)="formName.set($event)"
+            (blur)="formTouched.set(true)"
+            [disabled]="formSaving()"
+            autocomplete="off"
+          />
+          @if (formTouched() && nameError(); as err) {
+            <p class="field-error">{{ err }}</p>
+          } @else {
+            <p class="field-hint">Required, up to 100 characters.</p>
+          }
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="pkg-duration">Duration (months)</label>
+          <input
+            id="pkg-duration"
+            name="durationInMonths"
+            type="number"
+            class="field-input"
+            min="1"
+            max="24"
+            step="1"
+            [ngModel]="formDuration()"
+            (ngModelChange)="formDuration.set($event)"
+            (blur)="formTouched.set(true)"
+            [disabled]="formSaving()"
+          />
+          @if (formTouched() && durationError(); as err) {
+            <p class="field-error">{{ err }}</p>
+          } @else {
+            <p class="field-hint">Whole number from 1 to 24 months.</p>
+          }
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="pkg-price">Price (ETB)</label>
+          <input
+            id="pkg-price"
+            name="price"
+            type="number"
+            class="field-input"
+            min="0.01"
+            max="1000000"
+            step="0.01"
+            [ngModel]="formPrice()"
+            (ngModelChange)="formPrice.set($event)"
+            (blur)="formTouched.set(true)"
+            [disabled]="formSaving()"
+          />
+          @if (formTouched() && priceError(); as err) {
+            <p class="field-error">{{ err }}</p>
+          } @else {
+            <p class="field-hint">From 0.01 to 1,000,000 ETB.</p>
+          }
+          @if (editingPackage()) {
+            <p class="field-note">
+              Changing the price affects new sales only. Payments already recorded keep their amount.
+            </p>
+          }
+        </div>
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="secondary-btn"
+            (click)="closeFormModal()"
+            [disabled]="formSaving()"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="primary-btn"
+            [disabled]="formSaving() || !isFormValid()"
+          >
+            {{ formSaving() ? 'Saving...' : 'Save' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (confirmTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeConfirmModal()">
+    <div
+      class="modal-dialog modal-dialog-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-package-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2 id="confirm-package-title" class="modal-title">
+          {{ target.isActive ? 'Deactivate package?' : 'Activate package?' }}
+        </h2>
+        <button
+          type="button"
+          class="close-btn"
+          aria-label="Close dialog"
+          (click)="closeConfirmModal()"
+          [disabled]="confirmSaving()"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (confirmError(); as err) {
+          <div class="modal-error" role="alert">{{ err }}</div>
+        }
+
+        @if (target.isActive) {
+          <p class="confirm-text">
+            Deactivate <strong>{{ target.name }}</strong>? An inactive package cannot be sold. Memberships already sold are not affected.
+          </p>
+        } @else {
+          <p class="confirm-text">
+            Activate <strong>{{ target.name }}</strong>? This package will be available for sale again.
+          </p>
+        }
+      </div>
+
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="closeConfirmModal()"
+          [disabled]="confirmSaving()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          [class]="target.isActive ? 'danger-btn' : 'primary-btn'"
+          (click)="confirmToggleActive()"
+          [disabled]="confirmSaving()"
+        >
+          {{ confirmSaving() ? 'Saving...' : (target.isActive ? 'Deactivate' : 'Activate') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

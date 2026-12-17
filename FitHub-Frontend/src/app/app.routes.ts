@@ -9,6 +9,7 @@ import { receptionistGuard } from './auth/receptionist.guard';
 import { AdminCustomers } from './admin/admin-customers';
 import { AdminDashboard } from './admin/admin-dashboard';
 import { AdminLayout } from './admin/admin-layout';
+import { AdminPackages } from './admin/admin-packages';
 import { AdminStaff } from './admin/admin-staff';
 import { AdminPlaceholder } from './admin/admin-placeholder';
 import { AdminTrainers } from './admin/admin-trainers';
@@ -65,7 +66,7 @@ export const routes: Routes = [
       { path: 'staff', component: AdminStaff },
       { path: 'staff-accounts', redirectTo: 'staff', pathMatch: 'full' },
       { path: 'customers', component: AdminCustomers },
-      { path: 'packages', component: AdminPlaceholder, data: { title: 'Membership Packages' } },
+      { path: 'packages', component: AdminPackages },
       { path: 'discounts', component: AdminPlaceholder, data: { title: 'Discount Offers' } },
       { path: 'daily-price', component: AdminPlaceholder, data: { title: 'Daily Price' } },
       { path: 'machines', component: AdminPlaceholder, data: { title: 'Machine Guide' } },
