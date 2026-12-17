@@ -1,0 +1,257 @@
+<div class="customers-page">
+  <header class="page-header">
+    <div>
+      <h1>Customers</h1>
+      <p>View customer profiles, membership status, and payment history.</p>
+    </div>
+    <button
+      type="button"
+      class="refresh-btn"
+      (click)="loadCustomers()"
+      [disabled]="isLoading()"
+    >
+      {{ isLoading() ? 'Refreshing...' : 'Refresh' }}
+    </button>
+  </header>
+
+  <section class="panel toolbar" aria-label="Search and filter customers">
+    <input
+      type="search"
+      class="search-input"
+      placeholder="Search by name or phone..."
+      [ngModel]="search()"
+      (ngModelChange)="onSearchChange($event)"
+      aria-label="Search customers by name or phone"
+    />
+
+    <div class="toolbar-meta">
+      <select
+        class="status-select"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="onStatusChange($event)"
+        aria-label="Filter by membership status"
+      >
+        <option value="all">All statuses</option>
+        <option value="active">Active</option>
+        <option value="scheduled">Scheduled</option>
+        <option value="ended">Ended</option>
+        <option value="none">None</option>
+      </select>
+
+      <span class="total-count">{{ totalCount() }} total</span>
+    </div>
+  </section>
+
+  @if (isLoading()) {
+    <section class="panel state-panel" aria-live="polite">
+      <p>Loading customers...</p>
+    </section>
+  } @else if (listError()) {
+    <section class="panel error-panel" role="alert">
+      <p class="error-text">{{ listError() }}</p>
+      <button type="button" class="primary-btn" (click)="loadCustomers()">Retry</button>
+    </section>
+  } @else if (items().length === 0) {
+    <section class="panel state-panel">
+      <p>No customers found.</p>
+    </section>
+  } @else {
+    <section class="panel list-panel" aria-label="Customers list">
+      <div class="table-scroll">
+        <table class="customers-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Phone</th>
+              <th>Email</th>
+              <th>Status</th>
+              <th>End date</th>
+              <th>First membership</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of items(); track c.customerId) {
+              <tr
+                tabindex="0"
+                class="customer-row"
+                [class.is-selected]="selectedCustomerId() === c.customerId"
+                (click)="selectCustomer(c)"
+                (keydown.enter)="selectCustomer(c)"
+              >
+                <td class="col-name">
+                  <div class="mobile-top-row">
+                    <strong class="cell-wrap">{{ c.fullName }}</strong>
+                    <span class="status-badge mobile-only" [attr.data-status]="c.membershipStatus">
+                      {{ formatMembershipStatus(c.membershipStatus) }}
+                    </span>
+                  </div>
+                </td>
+                <td class="col-phone">{{ orDash(c.phone) }}</td>
+                <td class="col-email cell-wrap">{{ orDash(c.email) }}</td>
+                <td class="col-status desktop-only">
+                  <span class="status-badge" [attr.data-status]="c.membershipStatus">
+                    {{ formatMembershipStatus(c.membershipStatus) }}
+                  </span>
+                </td>
+                <td class="col-end">
+                  @if (c.currentMembershipEndDate) {
+                    <span>{{ formatPlainDate(c.currentMembershipEndDate) }}</span>
+                    @if (formatDaysLeft(c.daysLeft); as dl) {
+                      <span class="days-left"> · {{ dl }}</span>
+                    }
+                  } @else {
+                    <span>—</span>
+                  }
+                </td>
+                <td class="col-joined desktop-only">
+                  {{ formatUtcDateTime(c.firstMembershipAtUtc) }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar">
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="goToPage(page() - 1)"
+          [disabled]="page() <= 1 || isLoading()"
+        >
+          Previous
+        </button>
+        <span class="page-info">Page {{ page() }} of {{ totalPages() }}</span>
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="goToPage(page() + 1)"
+          [disabled]="page() >= totalPages() || isLoading()"
+        >
+          Next
+        </button>
+      </div>
+    </section>
+  }
+</div>
+
+@if (selectedCustomerId() !== null) {
+  <div class="drawer-backdrop" (click)="closeDetails()" aria-hidden="true"></div>
+  <aside
+    class="details-drawer panel"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Customer details"
+  >
+    <div class="drawer-head">
+      <h2>Customer details</h2>
+      <button type="button" class="close-btn" (click)="closeDetails()" aria-label="Close details">
+        ×
+      </button>
+    </div>
+
+    @if (detailsLoading()) {
+      <p class="drawer-state">Loading customer details...</p>
+    } @else if (detailsError()) {
+      <div class="drawer-error" role="alert">
+        <p>{{ detailsError() }}</p>
+        <button type="button" class="primary-btn" (click)="retryDetails()">Retry</button>
+      </div>
+    } @else if (details(); as d) {
+      <div class="drawer-body">
+        <section class="detail-section">
+          <h3>Profile</h3>
+          <dl class="detail-list">
+            <div>
+              <dt>Full name</dt>
+              <dd class="cell-wrap">{{ d.profile.fullName }}</dd>
+            </div>
+            <div>
+              <dt>Phone</dt>
+              <dd>{{ orDash(d.profile.phone) }}</dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd class="cell-wrap">{{ orDash(d.profile.email) }}</dd>
+            </div>
+            <div>
+              <dt>First membership</dt>
+              <dd>{{ formatUtcDateTime(d.profile.firstMembershipAtUtc) }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="detail-section">
+          <h3>Current membership</h3>
+          @if (d.currentMembership; as cm) {
+            <div class="sub-card">
+              <div class="sub-card-top">
+                <strong>{{ cm.packageName }}</strong>
+                <span class="status-badge" [attr.data-status]="cm.status">
+                  {{ formatMembershipStatus(cm.status) }}
+                </span>
+              </div>
+              <p class="sub-card-meta">
+                {{ formatPlainDate(cm.startDate) }} – {{ formatPlainDate(cm.endDate) }}
+                @if (formatDaysLeft(cm.daysLeft); as dl) {
+                  <span> · {{ dl }}</span>
+                }
+              </p>
+            </div>
+          } @else {
+            <p class="muted">No active membership.</p>
+          }
+        </section>
+
+        <section class="detail-section">
+          <h3>Membership history</h3>
+          @if (d.membershipHistory.length === 0) {
+            <p class="muted">No memberships recorded.</p>
+          } @else {
+            <ul class="detail-cards">
+              @for (m of d.membershipHistory; track m.packageName + m.startDate + m.endDate) {
+                <li class="sub-card">
+                  <div class="sub-card-top">
+                    <strong>{{ m.packageName }}</strong>
+                    <span class="status-badge" [attr.data-status]="m.status">
+                      {{ formatMembershipStatus(m.status) }}
+                    </span>
+                  </div>
+                  <p class="sub-card-meta">
+                    {{ formatPlainDate(m.startDate) }} – {{ formatPlainDate(m.endDate) }}
+                    @if (formatDaysLeft(m.daysLeft); as dl) {
+                      <span> · {{ dl }}</span>
+                    }
+                  </p>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="detail-section">
+          <h3>Recent payments</h3>
+          @if (d.recentPayments.length === 0) {
+            <p class="muted">No payments recorded.</p>
+          } @else {
+            <ul class="detail-cards">
+              @for (p of d.recentPayments; track p.dateUtc + p.amount + p.method) {
+                <li class="sub-card">
+                  <div class="sub-card-top">
+                    <strong>{{ p.amount | number:'1.2-2' }} ETB</strong>
+                    <span class="payment-badge" [attr.data-payment]="p.status">
+                      {{ formatPaymentStatus(p.status) }}
+                    </span>
+                  </div>
+                  <p class="sub-card-meta">
+                    {{ formatPaymentMethod(p.method) }} · {{ formatUtcDateTime(p.dateUtc) }}
+                  </p>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      </div>
+    }
+  </aside>
+}

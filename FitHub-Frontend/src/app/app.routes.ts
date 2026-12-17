@@ -6,6 +6,7 @@ import { Register } from './auth/register';
 import { ResetPassword } from './auth/reset-password';
 import { adminGuard } from './auth/admin.guard';
 import { receptionistGuard } from './auth/receptionist.guard';
+import { AdminCustomers } from './admin/admin-customers';
 import { AdminDashboard } from './admin/admin-dashboard';
 import { AdminLayout } from './admin/admin-layout';
 import { AdminStaff } from './admin/admin-staff';
@@ -63,7 +64,7 @@ export const routes: Routes = [
       { path: 'trainers', component: AdminTrainers },
       { path: 'staff', component: AdminStaff },
       { path: 'staff-accounts', redirectTo: 'staff', pathMatch: 'full' },
-      { path: 'customers', component: AdminPlaceholder, data: { title: 'Customers' } },
+      { path: 'customers', component: AdminCustomers },
       { path: 'packages', component: AdminPlaceholder, data: { title: 'Membership Packages' } },
       { path: 'discounts', component: AdminPlaceholder, data: { title: 'Discount Offers' } },
       { path: 'daily-price', component: AdminPlaceholder, data: { title: 'Daily Price' } },
