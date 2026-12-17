@@ -1,7 +1,7 @@
 using FitHub.Application.DiscountOffers;
-using Microsoft.AspNetCore.Mvc;
 using FitHub.Api.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace FitHub.Api.Controllers;
 
@@ -10,6 +10,34 @@ namespace FitHub.Api.Controllers;
 [Route("api/discount-offers")]
 public class DiscountOffersController(DiscountOfferService service) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<List<DiscountOfferAdminDto>>> GetAll(
+        [FromQuery] string? status,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.GetAllAsync(status, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: result.StatusCode);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<DiscountOfferAdminDto>> GetById(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.GetByIdAsync(id, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: result.StatusCode);
+        }
+
+        return Ok(result.Value);
+    }
+
     [HttpPost]
     public async Task<ActionResult<DiscountOfferDto>> Create(
         CreateDiscountOfferRequest request,
@@ -27,5 +55,48 @@ public class DiscountOffersController(DiscountOfferService service) : Controller
         }
 
         return StatusCode(StatusCodes.Status201Created, result.Offer);
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<DiscountOfferAdminDto>> Update(
+        int id,
+        UpdateDiscountOfferRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.UpdateAsync(id, request, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: result.StatusCode);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpPatch("{id:int}/end")]
+    public async Task<ActionResult<DiscountOfferAdminDto>> End(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.EndAsync(id, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: result.StatusCode);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.DeleteAsync(id, cancellationToken);
+        if (!result.Value)
+        {
+            return Problem(detail: result.Error, statusCode: result.StatusCode);
+        }
+
+        return NoContent();
     }
 }
