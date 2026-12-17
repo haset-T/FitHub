@@ -141,6 +141,8 @@ builder.Services.AddScoped<IDailyPassSettingRepository, DailyPassSettingReposito
 builder.Services.AddScoped<DailyPassSettingService>();
 builder.Services.AddScoped<FitHub.Application.Reception.IReceptionDashboardRepository, ReceptionDashboardRepository>();
 builder.Services.AddScoped<FitHub.Application.Reception.ReceptionDashboardService>();
+builder.Services.AddScoped<FitHub.Application.Admin.IAdminDashboardRepository, AdminDashboardRepository>();
+builder.Services.AddScoped<FitHub.Application.Admin.AdminDashboardService>();
 builder.Services.AddScoped<IEmailSender, MailKitEmailSender>();
 builder.Services.AddHostedService<MembershipStatusSyncService>();
 
