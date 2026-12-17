@@ -22,6 +22,9 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PaymentItem> PaymentItems => Set<PaymentItem>();
     public DbSet<DailyPass> DailyPasses => Set<DailyPass>();
     public DbSet<StaffAuditLog> StaffAuditLogs => Set<StaffAuditLog>();
+    public DbSet<TrainerProfile> TrainerProfiles => Set<TrainerProfile>();
+    public DbSet<TrainerShift> TrainerShifts => Set<TrainerShift>();
+    public DbSet<TrainerFeeSetting> TrainerFeeSettings => Set<TrainerFeeSetting>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,6 +48,46 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
             entity.Property(l => l.TargetRole).HasMaxLength(50);
             entity.Property(l => l.Action).HasMaxLength(50);
             entity.HasIndex(l => l.CreatedAtUtc);
+        });
+
+        modelBuilder.Entity<TrainerProfile>(entity =>
+        {
+            entity.Property(t => t.UserId).HasMaxLength(450);
+            entity.Property(t => t.Certification).HasMaxLength(200);
+            entity.Property(t => t.Bio).HasMaxLength(500);
+            entity.Property(t => t.PhotoUrl).HasMaxLength(500);
+            entity.Property(t => t.IsActive).HasDefaultValue(true);
+
+            entity.HasOne<ApplicationUser>()
+                .WithOne()
+                .HasForeignKey<TrainerProfile>(t => t.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(t => t.UserId).IsUnique();
+        });
+
+        modelBuilder.Entity<TrainerShift>(entity =>
+        {
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_TrainerShifts_Times",
+                "[EndTime] > [StartTime]"));
+
+            entity.HasOne(s => s.TrainerProfile)
+                .WithMany(t => t.Shifts)
+                .HasForeignKey(s => s.TrainerProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TrainerFeeSetting>(entity =>
+        {
+            entity.Property(f => f.Id).ValueGeneratedNever();
+            entity.Property(f => f.MonthlyFee).HasPrecision(18, 2);
+
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_TrainerFeeSettings_SingleRow", "[Id] = 1");
+                t.HasCheckConstraint("CK_TrainerFeeSettings_MonthlyFee", "[MonthlyFee] > 0");
+            });
         });
 
         modelBuilder.Entity<DiscountOffer>(entity =>

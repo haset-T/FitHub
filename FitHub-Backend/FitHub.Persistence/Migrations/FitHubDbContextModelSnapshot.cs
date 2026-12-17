@@ -382,6 +382,104 @@ namespace FitHub.Persistence.Migrations
                     b.ToTable("StaffAuditLogs");
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerFeeSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("MonthlyFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TrainerFeeSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_TrainerFeeSettings_MonthlyFee", "[MonthlyFee] > 0");
+
+                            t.HasCheckConstraint("CK_TrainerFeeSettings_SingleRow", "[Id] = 1");
+                        });
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Bio")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Certification")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Gender")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("YearsOfExperience")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("TrainerProfiles");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerShift", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DayOfWeek")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time");
+
+                    b.Property<int>("TrainerProfileId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrainerProfileId");
+
+                    b.ToTable("TrainerShifts", t =>
+                        {
+                            t.HasCheckConstraint("CK_TrainerShifts_Times", "[EndTime] > [StartTime]");
+                        });
+                });
+
             modelBuilder.Entity("FitHub.Persistence.Identity.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -695,6 +793,26 @@ namespace FitHub.Persistence.Migrations
                     b.Navigation("Payment");
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerProfile", b =>
+                {
+                    b.HasOne("FitHub.Persistence.Identity.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("FitHub.Domain.Entities.TrainerProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerShift", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.TrainerProfile", "TrainerProfile")
+                        .WithMany("Shifts")
+                        .HasForeignKey("TrainerProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TrainerProfile");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -754,6 +872,11 @@ namespace FitHub.Persistence.Migrations
             modelBuilder.Entity("FitHub.Domain.Entities.Payment", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerProfile", b =>
+                {
+                    b.Navigation("Shifts");
                 });
 #pragma warning restore 612, 618
         }

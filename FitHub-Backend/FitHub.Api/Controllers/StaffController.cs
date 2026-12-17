@@ -260,9 +260,11 @@ public class StaffController(
                 statusCode: StatusCodes.Status409Conflict);
         }
 
-        var hasRelatedRecords = await dbContext.Payments
+        var hasPayments = await dbContext.Payments
             .AnyAsync(p => p.ReceivedByUserId == target.Id, cancellationToken);
-        if (hasRelatedRecords)
+        var hasTrainerProfile = await dbContext.TrainerProfiles
+            .AnyAsync(t => t.UserId == target.Id, cancellationToken);
+        if (hasPayments || hasTrainerProfile)
         {
             return Problem(
                 detail: "This staff account has related records and cannot be deleted. Please deactivate it instead.",

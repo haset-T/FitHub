@@ -40,7 +40,8 @@ public class MustChangePasswordMiddleware(RequestDelegate next)
         if (HttpMethods.IsPost(method))
         {
             return path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase)
-                || path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase);
+                || path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase);
         }
 
         return false;
