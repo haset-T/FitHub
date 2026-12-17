@@ -1,0 +1,320 @@
+<header class="page-header">
+  <div>
+    <h1>Staff Accounts</h1>
+    <p>Create and manage Trainer, Receptionist, and Admin accounts.</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="secondary-btn" (click)="loadStaff()" [disabled]="loading()">
+      {{ loading() ? 'Refreshing...' : 'Refresh' }}
+    </button>
+    <button type="button" class="primary-btn" (click)="openCreateModal()">
+      Add staff account
+    </button>
+  </div>
+</header>
+
+@if (loading()) {
+  <section class="panel state-panel" aria-live="polite">
+    <p>Loading staff accounts...</p>
+  </section>
+} @else if (listError()) {
+  <section class="panel error-panel" role="alert">
+    <p class="error-text">{{ listError() }}</p>
+    <button type="button" class="primary-btn" (click)="loadStaff()">Retry</button>
+  </section>
+} @else if (staffList().length === 0) {
+  <section class="panel state-panel">
+    <p>No staff accounts found.</p>
+  </section>
+} @else {
+  <section class="panel table-panel" aria-label="Staff accounts list">
+    <div class="table-scroll">
+      <table class="staff-table">
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Full name</th>
+            <th>Phone</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Password</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (staff of staffList(); track staff.id) {
+            <tr>
+              <td data-label="Username">
+                <span class="username-cell">{{ staff.userName }}</span>
+                @if (isSelf(staff)) {
+                  <span class="self-chip">You</span>
+                }
+              </td>
+              <td data-label="Full name">{{ staff.fullName }}</td>
+              <td data-label="Phone">{{ staff.phone }}</td>
+              <td data-label="Role">
+                <span class="role-badge">{{ staff.role }}</span>
+              </td>
+              <td data-label="Status">
+                <span class="status-badge" [class.is-active]="staff.isActive" [class.is-inactive]="!staff.isActive">
+                  {{ staff.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td data-label="Password">
+                <span class="muted">
+                  {{ staff.mustChangePassword ? 'Must change' : 'Set' }}
+                </span>
+              </td>
+              <td class="actions-cell" data-label="Actions">
+                <div class="row-actions">
+                  @if (needsTrainerProfile(staff)) {
+                    <a class="action-link" routerLink="/admin/trainers">Create profile</a>
+                  }
+                  <button
+                    type="button"
+                    class="small-btn"
+                    (click)="openConfirm(staff, 'reset-password')"
+                  >
+                    Reset password
+                  </button>
+                  @if (!isSelf(staff)) {
+                    @if (staff.isActive) {
+                      <button
+                        type="button"
+                        class="small-btn"
+                        (click)="openConfirm(staff, 'deactivate')"
+                      >
+                        Deactivate
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="small-btn"
+                        (click)="openConfirm(staff, 'activate')"
+                      >
+                        Reactivate
+                      </button>
+                    }
+                  }
+                  @if (staff.role !== 'Admin') {
+                    <button
+                      type="button"
+                      class="small-btn danger-btn"
+                      (click)="openConfirm(staff, 'delete')"
+                    >
+                      Delete
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+<!-- Create Staff Modal -->
+@if (createModalOpen()) {
+  <div class="modal-backdrop" (click)="closeCreateModal()">
+    <div
+      class="modal-card panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-staff-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <h2 id="create-staff-title">Add staff account</h2>
+        <button type="button" class="close-btn" (click)="closeCreateModal()" [disabled]="createSaving()" aria-label="Close">
+          ×
+        </button>
+      </div>
+
+      <form class="modal-form" (ngSubmit)="submitCreate()">
+        <label class="field">
+          <span>Username</span>
+          <input
+            type="text"
+            name="userName"
+            [ngModel]="createUserName()"
+            (ngModelChange)="createUserName.set($event)"
+            required
+            autocomplete="off"
+          />
+        </label>
+
+        <label class="field">
+          <span>Full name</span>
+          <input
+            type="text"
+            name="fullName"
+            [ngModel]="createFullName()"
+            (ngModelChange)="createFullName.set($event)"
+            required
+          />
+        </label>
+
+        <label class="field">
+          <span>Phone number</span>
+          <input
+            type="tel"
+            name="phone"
+            [ngModel]="createPhone()"
+            (ngModelChange)="createPhone.set($event)"
+            placeholder="09XXXXXXXX"
+            required
+          />
+        </label>
+
+        <label class="field">
+          <span>Role</span>
+          <select
+            name="role"
+            [ngModel]="createRole()"
+            (ngModelChange)="createRole.set($event)"
+          >
+            <option value="Receptionist">Receptionist</option>
+            <option value="Trainer">Trainer</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Temporary password</span>
+          <div class="password-input-row">
+            <input
+              [type]="showCreatePassword() ? 'text' : 'password'"
+              name="temporaryPassword"
+              [ngModel]="createTempPassword()"
+              (ngModelChange)="onCreatePasswordInput($event)"
+              required
+              autocomplete="new-password"
+            />
+            <button
+              type="button"
+              class="small-btn"
+              (click)="toggleShowCreatePassword()"
+              [attr.aria-label]="showCreatePassword() ? 'Hide password' : 'Show password'"
+            >
+              {{ showCreatePassword() ? 'Hide' : 'Show' }}
+            </button>
+            <button
+              type="button"
+              class="small-btn"
+              (click)="generateTempPassword()"
+            >
+              Generate
+            </button>
+            <button
+              type="button"
+              class="small-btn"
+              (click)="copyCreateTempPassword()"
+              [disabled]="!createTempPassword()"
+            >
+              {{ createPasswordCopied() ? 'Copied' : 'Copy' }}
+            </button>
+          </div>
+          @if (passwordValidationError(); as pwErr) {
+            <span class="field-hint error-hint" role="alert">{{ pwErr }}</span>
+          }
+        </label>
+
+        @if (createError()) {
+          <p class="form-error" role="alert">{{ createError() }}</p>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" (click)="closeCreateModal()" [disabled]="createSaving()">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="primary-btn"
+            [disabled]="createSaving() || !createTempPassword() || !!passwordValidationError()"
+          >
+            {{ createSaving() ? 'Creating...' : 'Create account' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- One-time Temporary Password Modal -->
+@if (tempPasswordModalOpen()) {
+  <div class="modal-backdrop">
+    <div
+      class="modal-card panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="temp-pw-title"
+    >
+      <div class="modal-head">
+        <h2 id="temp-pw-title">{{ tempPasswordTitle() }}</h2>
+      </div>
+
+      <p>
+        Temporary password for <strong>{{ tempPasswordUserName() }}</strong>:
+      </p>
+
+      <div class="temp-password-box">
+        <code>{{ tempPasswordValue() }}</code>
+        <button type="button" class="secondary-btn" (click)="copyTempPassword()">
+          {{ tempPasswordCopied() ? 'Copied' : 'Copy' }}
+        </button>
+      </div>
+
+      <p class="warning-note" role="note">
+        Save or share this password now. It will not be shown again after you close this dialog.
+      </p>
+
+      <div class="modal-actions">
+        <button type="button" class="primary-btn" (click)="closeTempPasswordModal()">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Confirm Action Modal -->
+@if (confirmTarget()) {
+  <div class="modal-backdrop" (click)="closeConfirm()">
+    <div
+      class="modal-card panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-action-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <h2 id="confirm-action-title">{{ confirmActionTitle() }}</h2>
+        <button type="button" class="close-btn" (click)="closeConfirm()" [disabled]="confirmSaving()" aria-label="Close">
+          ×
+        </button>
+      </div>
+
+      <p>{{ confirmActionMessage() }}</p>
+
+      @if (confirmError()) {
+        <p class="form-error" role="alert">{{ confirmError() }}</p>
+      }
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" (click)="closeConfirm()" [disabled]="confirmSaving()">
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="primary-btn"
+          [class.danger-btn]="confirmAction() === 'delete'"
+          (click)="executeConfirm()"
+          [disabled]="confirmSaving()"
+        >
+          {{ confirmSaving() ? 'Working...' : confirmActionTitle() }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

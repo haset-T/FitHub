@@ -8,6 +8,7 @@ import { adminGuard } from './auth/admin.guard';
 import { receptionistGuard } from './auth/receptionist.guard';
 import { AdminDashboard } from './admin/admin-dashboard';
 import { AdminLayout } from './admin/admin-layout';
+import { AdminStaff } from './admin/admin-staff';
 import { AdminPlaceholder } from './admin/admin-placeholder';
 import { AdminTrainers } from './admin/admin-trainers';
 import { customerGuard } from './auth/customer.guard';
@@ -60,7 +61,8 @@ export const routes: Routes = [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'dashboard', component: AdminDashboard },
       { path: 'trainers', component: AdminTrainers },
-      { path: 'staff', component: AdminPlaceholder, data: { title: 'Staff Accounts' } },
+      { path: 'staff', component: AdminStaff },
+      { path: 'staff-accounts', redirectTo: 'staff', pathMatch: 'full' },
       { path: 'customers', component: AdminPlaceholder, data: { title: 'Customers' } },
       { path: 'packages', component: AdminPlaceholder, data: { title: 'Membership Packages' } },
       { path: 'discounts', component: AdminPlaceholder, data: { title: 'Discount Offers' } },
