@@ -28,6 +28,11 @@ public interface IOnlinePaymentRepository
 
     Task AddPendingPaymentAsync(Payment payment, CancellationToken cancellationToken);
 
+    Task<bool> TryAddPendingDiscountedPaymentAsync(
+        Payment payment,
+        int discountOfferId,
+        CancellationToken cancellationToken);
+
     Task<Payment?> GetPaymentByTxRefForCustomerAsync(
         string txRef,
         int customerRecordId,

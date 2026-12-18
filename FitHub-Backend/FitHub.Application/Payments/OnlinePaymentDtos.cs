@@ -7,7 +7,12 @@ public record InitializeOnlinePaymentRequest(
 
 public record InitializeOnlinePaymentResponse(
     string CheckoutUrl,
-    string TxRef);
+    string TxRef,
+    decimal? OriginalPrice = null,
+    decimal? DiscountPercentage = null,
+    decimal? FinalPrice = null,
+    string? DiscountOfferName = null,
+    string? DiscountMessage = null);
 
 public record VerifyOnlinePaymentRequest(string TxRef);
 

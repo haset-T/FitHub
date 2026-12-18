@@ -10,4 +10,9 @@ public record CustomerMembershipDto(
     DateOnly EndDate,
     CustomerMembershipStatus Status,
     decimal AmountPaid,
-    PaymentMethod PaymentMethod);
+    PaymentMethod PaymentMethod,
+    decimal? OriginalPrice = null,
+    decimal? DiscountPercentage = null,
+    decimal? FinalPrice = null,
+    string? DiscountOfferName = null,
+    string? DiscountMessage = null);

@@ -62,6 +62,50 @@ public class OnlinePaymentRepository(FitHubDbContext context) : IOnlinePaymentRe
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<bool> TryAddPendingDiscountedPaymentAsync(
+        Payment payment,
+        int discountOfferId,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await AcquireDiscountUseLockAsync(payment.CustomerRecordId, discountOfferId, cancellationToken);
+
+        var alreadyUsed = await context.PaymentItems.AnyAsync(
+            i => i.DiscountOfferId == discountOfferId
+                 && i.Payment.CustomerRecordId == payment.CustomerRecordId
+                 && i.Payment.Status == PaymentStatus.Paid,
+            cancellationToken);
+
+        if (alreadyUsed)
+        {
+            return false;
+        }
+
+        context.Payments.Add(payment);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    private Task AcquireDiscountUseLockAsync(
+        int customerRecordId,
+        int discountOfferId,
+        CancellationToken cancellationToken)
+    {
+        var resource = $"FitHub.DiscountUse.{customerRecordId}.{discountOfferId}";
+        return context.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock
+                @Resource = {resource},
+                @LockMode = 'Exclusive',
+                @LockOwner = 'Transaction',
+                @LockTimeout = 10000;
+            IF @result < 0 THROW 50000, 'Could not lock discount usage.', 1;
+            """,
+            cancellationToken);
+    }
+
     public Task<Payment?> GetPaymentByTxRefForCustomerAsync(
         string txRef,
         int customerRecordId,
@@ -120,6 +164,19 @@ public class OnlinePaymentRepository(FitHubDbContext context) : IOnlinePaymentRe
                 await context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return AtomicCompleteStatus.PaidNeedsReview;
+            }
+
+            if (item.DiscountOfferId.HasValue)
+            {
+                await AcquireDiscountUseLockAsync(payment.CustomerRecordId, item.DiscountOfferId.Value, cancellationToken);
+                // Check if another PAID payment already used this offer (rare race if two Chapa checkouts ran concurrently).
+                // Even if already used, we MUST still complete and create the membership because the customer already paid in Chapa.
+                _ = await context.PaymentItems.AnyAsync(
+                    i => i.Id != item.Id
+                         && i.DiscountOfferId == item.DiscountOfferId.Value
+                         && i.Payment.CustomerRecordId == payment.CustomerRecordId
+                         && i.Payment.Status == PaymentStatus.Paid,
+                    cancellationToken);
             }
 
             var package = await context.MembershipPackages

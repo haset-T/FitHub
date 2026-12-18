@@ -1,4 +1,5 @@
 using System.Globalization;
+using FitHub.Application.DiscountOffers;
 using FitHub.Domain.Entities;
 
 namespace FitHub.Application.Payments;
@@ -25,11 +26,9 @@ public record InitializePaymentResult(
 
 public class OnlinePaymentService(
     IOnlinePaymentRepository repository,
+    IDiscountOfferRepository discountOfferRepository,
     IChapaClient chapaClient)
 {
-    private static DateOnly TodayEthiopia =>
-        DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
-
     public async Task<InitializePaymentResult> InitializeAsync(
         InitializeOnlinePaymentRequest request,
         string userId,
@@ -55,9 +54,14 @@ public class OnlinePaymentService(
                 ErrorMessage: "Choose either a membership package or daily pass dates.");
         }
 
-        var today = TodayEthiopia;
+        var today = DiscountOfferService.TodayEthiopia();
         PaymentItem item;
         decimal totalAmount;
+        decimal? originalPrice = null;
+        decimal? discountPercentage = null;
+        decimal? finalPrice = null;
+        string? discountOfferName = null;
+        string? discountMessage = null;
 
         if (hasMembership)
         {
@@ -97,6 +101,32 @@ public class OnlinePaymentService(
                 Quantity = 1,
                 LineTotal = package.Price
             };
+
+            var runningOffer = await discountOfferRepository.GetRunningOfferForPackageAsync(
+                package.Id, today, cancellationToken);
+            if (runningOffer is not null)
+            {
+                if (!DiscountOfferService.IsStartDateInDiscountWindow(startDate, today))
+                {
+                    discountMessage = "This offer applies to memberships starting this month or next month. The regular price applies.";
+                }
+                else
+                {
+                    var offerPackage = runningOffer.Packages.First(p => p.MembershipPackageId == package.Id);
+                    var discounted = DiscountOfferService.CalculateDiscountedPrice(package.Price, offerPackage.Percentage);
+                    totalAmount = discounted;
+                    originalPrice = package.Price;
+                    discountPercentage = offerPackage.Percentage;
+                    finalPrice = discounted;
+                    discountOfferName = runningOffer.Name;
+
+                    item.OriginalUnitPrice = package.Price;
+                    item.DiscountPercentage = offerPackage.Percentage;
+                    item.DiscountOfferId = runningOffer.Id;
+                    item.UnitPrice = discounted;
+                    item.LineTotal = discounted;
+                }
+            }
         }
         else
         {
@@ -173,7 +203,35 @@ public class OnlinePaymentService(
             Items = [item]
         };
 
-        await repository.AddPendingPaymentAsync(payment, cancellationToken);
+        if (item.DiscountOfferId.HasValue)
+        {
+            var reserved = await repository.TryAddPendingDiscountedPaymentAsync(
+                payment, item.DiscountOfferId.Value, cancellationToken);
+
+            if (!reserved)
+            {
+                var regularPrice = item.OriginalUnitPrice!.Value;
+                totalAmount = regularPrice;
+                payment.AmountPaid = regularPrice;
+                item.UnitPrice = regularPrice;
+                item.LineTotal = regularPrice;
+                item.OriginalUnitPrice = null;
+                item.DiscountPercentage = null;
+                item.DiscountOfferId = null;
+
+                originalPrice = null;
+                discountPercentage = null;
+                finalPrice = null;
+                discountOfferName = null;
+                discountMessage = "You already used this offer. The regular price applies.";
+
+                await repository.AddPendingPaymentAsync(payment, cancellationToken);
+            }
+        }
+        else
+        {
+            await repository.AddPendingPaymentAsync(payment, cancellationToken);
+        }
 
         var (firstName, lastName) = SplitName(customer.FullName);
         var email = !string.IsNullOrWhiteSpace(customer.Email)
@@ -203,7 +261,14 @@ public class OnlinePaymentService(
 
         return new(
             InitializePaymentStatus.Success,
-            new InitializeOnlinePaymentResponse(chapaResult.CheckoutUrl, txRef));
+            new InitializeOnlinePaymentResponse(
+                chapaResult.CheckoutUrl,
+                txRef,
+                originalPrice,
+                discountPercentage,
+                finalPrice,
+                discountOfferName,
+                discountMessage));
     }
 
     public async Task<VerifyOnlinePaymentResponse?> VerifyAsync(
@@ -289,7 +354,7 @@ public class OnlinePaymentService(
         var atomicResult = await repository.CompletePaymentAtomicallyAsync(
             payment.Id,
             DateTime.UtcNow,
-            TodayEthiopia,
+            DiscountOfferService.TodayEthiopia(),
             cancellationToken);
 
         return atomicResult switch

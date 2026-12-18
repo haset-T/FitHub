@@ -204,8 +204,21 @@ public class DiscountOfferService(IDiscountOfferRepository repository)
         return null;
     }
 
-    private static DateOnly TodayEthiopia() =>
+    public static DateOnly TodayEthiopia() =>
         DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+
+    public static bool IsStartDateInDiscountWindow(DateOnly startDate, DateOnly todayEthiopia)
+    {
+        var nextMonth = todayEthiopia.AddMonths(1);
+        var maxDate = new DateOnly(
+            nextMonth.Year,
+            nextMonth.Month,
+            DateTime.DaysInMonth(nextMonth.Year, nextMonth.Month));
+        return startDate >= todayEthiopia && startDate <= maxDate;
+    }
+
+    public static decimal CalculateDiscountedPrice(decimal originalPrice, decimal percentage) =>
+        Math.Round(originalPrice * (100m - percentage) / 100m, 2, MidpointRounding.AwayFromZero);
 
     private static string ComputeStatus(DiscountOffer offer, DateOnly today)
     {

@@ -42,6 +42,45 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<bool> TryAddDiscountedAsync(
+        CustomerMembership membership,
+        Payment payment,
+        int discountOfferId,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+        var resource = $"FitHub.DiscountUse.{payment.CustomerRecordId}.{discountOfferId}";
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock
+                @Resource = {resource},
+                @LockMode = 'Exclusive',
+                @LockOwner = 'Transaction',
+                @LockTimeout = 10000;
+            IF @result < 0 THROW 50000, 'Could not lock discount usage.', 1;
+            """,
+            cancellationToken);
+
+        var alreadyUsed = await context.PaymentItems.AnyAsync(
+            i => i.DiscountOfferId == discountOfferId
+                 && i.Payment.CustomerRecordId == payment.CustomerRecordId
+                 && i.Payment.Status == PaymentStatus.Paid,
+            cancellationToken);
+
+        if (alreadyUsed)
+        {
+            return false;
+        }
+
+        payment.CustomerMembership = membership;
+        context.Payments.Add(payment);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<IReadOnlyList<CustomerMembership>> GetByUserIdAsync(
         string userId,
         CancellationToken cancellationToken)

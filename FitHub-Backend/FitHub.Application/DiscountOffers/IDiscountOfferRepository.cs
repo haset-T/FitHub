@@ -65,4 +65,7 @@ public interface IDiscountOfferRepository
 
     Task<DeleteOfferStatus> TryDeleteAsync(
         int id, DateOnly todayEthiopia, CancellationToken cancellationToken);
+
+    Task<DiscountOffer?> GetRunningOfferForPackageAsync(
+        int membershipPackageId, DateOnly todayEthiopia, CancellationToken cancellationToken);
 }

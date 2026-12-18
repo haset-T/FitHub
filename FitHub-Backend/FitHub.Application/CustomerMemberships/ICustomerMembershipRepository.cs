@@ -16,6 +16,12 @@ public interface ICustomerMembershipRepository
 
     Task AddAsync(CustomerMembership membership, Payment payment, CancellationToken cancellationToken);
 
+    Task<bool> TryAddDiscountedAsync(
+        CustomerMembership membership,
+        Payment payment,
+        int discountOfferId,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<CustomerMembership>> GetByUserIdAsync(string userId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<CustomerMembership>> GetRecentAsync(int page, int pageSize, CancellationToken cancellationToken);

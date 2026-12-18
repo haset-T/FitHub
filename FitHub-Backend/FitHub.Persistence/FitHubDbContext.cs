@@ -209,6 +209,8 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<PaymentItem>(entity =>
         {
             entity.Property(i => i.UnitPrice).HasPrecision(18, 2);
+            entity.Property(i => i.OriginalUnitPrice).HasPrecision(18, 2);
+            entity.Property(i => i.DiscountPercentage).HasPrecision(5, 2);
             entity.Property(i => i.LineTotal).HasPrecision(18, 2);
             entity.Property(i => i.DailyPassDatesCsv).HasMaxLength(200);
 
@@ -216,6 +218,13 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
                 .WithMany(p => p.Items)
                 .HasForeignKey(i => i.PaymentId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(i => i.DiscountOffer)
+                .WithMany()
+                .HasForeignKey(i => i.DiscountOfferId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(i => i.DiscountOfferId);
         });
 
         modelBuilder.Entity<DailyPass>(entity =>

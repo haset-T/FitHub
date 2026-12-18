@@ -1,3 +1,4 @@
+using FitHub.Application.DiscountOffers;
 using FitHub.Domain.Entities;
 
 namespace FitHub.Application.CustomerMemberships;
@@ -16,7 +17,9 @@ public record AssignMembershipResult(
     AssignMembershipStatus Status,
     CustomerMembershipDto? Membership = null);
 
-public class CustomerMembershipService(ICustomerMembershipRepository repository)
+public class CustomerMembershipService(
+    ICustomerMembershipRepository repository,
+    IDiscountOfferRepository discountOfferRepository)
 {
     public async Task<AssignMembershipResult> AssignAsync(
         AssignMembershipRequest request,
@@ -39,8 +42,7 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
             return new(AssignMembershipStatus.PackageInactive);
         }
 
-        // Ethiopia is UTC+3
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        var today = DiscountOfferService.TodayEthiopia();
         var startDate = request.StartDate ?? today;
 
         if (startDate < today)
@@ -74,19 +76,88 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
             CreatedAtUtc = DateTime.UtcNow
         };
 
+        var item = new PaymentItem
+        {
+            ItemType = PaymentItemType.Membership,
+            MembershipPackageId = package.Id,
+            StartDate = startDate,
+            UnitPrice = package.Price,
+            Quantity = 1,
+            LineTotal = package.Price
+        };
+
+        decimal? originalPrice = null;
+        decimal? discountPercentage = null;
+        decimal? finalPrice = null;
+        string? discountOfferName = null;
+        string? discountMessage = null;
+
+        var runningOffer = await discountOfferRepository.GetRunningOfferForPackageAsync(
+            package.Id, today, cancellationToken);
+        if (runningOffer is not null)
+        {
+            if (!DiscountOfferService.IsStartDateInDiscountWindow(startDate, today))
+            {
+                discountMessage = "This offer applies to memberships starting this month or next month. The regular price applies.";
+            }
+            else
+            {
+                var offerPackage = runningOffer.Packages.First(p => p.MembershipPackageId == package.Id);
+                var discounted = DiscountOfferService.CalculateDiscountedPrice(package.Price, offerPackage.Percentage);
+                originalPrice = package.Price;
+                discountPercentage = offerPackage.Percentage;
+                finalPrice = discounted;
+                discountOfferName = runningOffer.Name;
+
+                item.OriginalUnitPrice = package.Price;
+                item.DiscountPercentage = offerPackage.Percentage;
+                item.DiscountOfferId = runningOffer.Id;
+                item.UnitPrice = discounted;
+                item.LineTotal = discounted;
+            }
+        }
+
         var payment = new Payment
         {
             CustomerRecordId = request.CustomerRecordId,
-            AmountPaid = package.Price,
+            AmountPaid = item.LineTotal,
             Currency = "ETB",
             PaymentMethod = request.PaymentMethod,
             Status = PaymentStatus.Paid,
             CreatedAtUtc = DateTime.UtcNow,
             PaidAtUtc = DateTime.UtcNow,
-            ReceivedByUserId = receivedByUserId
+            ReceivedByUserId = receivedByUserId,
+            Items = [item]
         };
 
-        await repository.AddAsync(membership, payment, cancellationToken);
+        if (item.DiscountOfferId.HasValue)
+        {
+            var saved = await repository.TryAddDiscountedAsync(
+                membership, payment, item.DiscountOfferId.Value, cancellationToken);
+
+            if (!saved)
+            {
+                var regularPrice = item.OriginalUnitPrice!.Value;
+                payment.AmountPaid = regularPrice;
+                item.UnitPrice = regularPrice;
+                item.LineTotal = regularPrice;
+                item.OriginalUnitPrice = null;
+                item.DiscountPercentage = null;
+                item.DiscountOfferId = null;
+
+                originalPrice = null;
+                discountPercentage = null;
+                finalPrice = null;
+                discountOfferName = null;
+                discountMessage = "You already used this offer. The regular price applies.";
+
+                await repository.AddAsync(membership, payment, cancellationToken);
+            }
+        }
+        else
+        {
+            await repository.AddAsync(membership, payment, cancellationToken);
+        }
 
         return new(
             AssignMembershipStatus.Created,
@@ -98,7 +169,12 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
                 membership.EndDate,
                 membership.Status,
                 payment.AmountPaid,
-                payment.PaymentMethod));
+                payment.PaymentMethod,
+                originalPrice,
+                discountPercentage,
+                finalPrice,
+                discountOfferName,
+                discountMessage));
     }
 
     public async Task<IReadOnlyList<MyMembershipDto>> GetMyMembershipsAsync(
@@ -107,8 +183,7 @@ public class CustomerMembershipService(ICustomerMembershipRepository repository)
     {
         var memberships = await repository.GetByUserIdAsync(userId, cancellationToken);
 
-        // Ethiopia is UTC+3
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        var today = DiscountOfferService.TodayEthiopia();
 
         return memberships.Select(m =>
         {

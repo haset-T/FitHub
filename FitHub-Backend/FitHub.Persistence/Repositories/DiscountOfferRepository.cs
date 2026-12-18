@@ -219,6 +219,19 @@ public class DiscountOfferRepository(FitHubDbContext context) : IDiscountOfferRe
         return DeleteOfferStatus.Deleted;
     }
 
+    public Task<DiscountOffer?> GetRunningOfferForPackageAsync(
+        int membershipPackageId, DateOnly todayEthiopia, CancellationToken cancellationToken)
+    {
+        return context.DiscountOffers
+            .AsNoTracking()
+            .Include(o => o.Packages)
+            .FirstOrDefaultAsync(
+                o => o.StartDate <= todayEthiopia
+                     && o.EndDate >= todayEthiopia
+                     && o.Packages.Any(p => p.MembershipPackageId == membershipPackageId),
+                cancellationToken);
+    }
+
     private Task AcquireAppLockAsync(CancellationToken cancellationToken)
     {
         return context.Database.ExecuteSqlRawAsync(

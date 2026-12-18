@@ -309,6 +309,13 @@ namespace FitHub.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int?>("DiscountOfferId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<int>("ItemType")
                         .HasColumnType("int");
 
@@ -318,6 +325,10 @@ namespace FitHub.Persistence.Migrations
 
                     b.Property<int?>("MembershipPackageId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("OriginalUnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("PaymentId")
                         .HasColumnType("int");
@@ -333,6 +344,8 @@ namespace FitHub.Persistence.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DiscountOfferId");
 
                     b.HasIndex("PaymentId");
 
@@ -784,11 +797,18 @@ namespace FitHub.Persistence.Migrations
 
             modelBuilder.Entity("FitHub.Domain.Entities.PaymentItem", b =>
                 {
+                    b.HasOne("FitHub.Domain.Entities.DiscountOffer", "DiscountOffer")
+                        .WithMany()
+                        .HasForeignKey("DiscountOfferId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FitHub.Domain.Entities.Payment", "Payment")
                         .WithMany("Items")
                         .HasForeignKey("PaymentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("DiscountOffer");
 
                     b.Navigation("Payment");
                 });
