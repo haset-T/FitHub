@@ -1,5 +1,6 @@
 .daily-price-page {
   width: 100%;
+  max-width: 1200px;
   padding: 16px 16px 24px;
   box-sizing: border-box;
 }
@@ -10,7 +11,6 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  max-width: 560px;
 }
 
 .header-text {
@@ -92,17 +92,96 @@
   box-sizing: border-box;
 }
 
+.content-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.info-column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .state-panel,
 .error-panel,
-.price-card {
-  margin-top: 14px;
-  max-width: 560px;
+.price-card,
+.info-card {
+  min-width: 0;
   padding: 18px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   box-sizing: border-box;
+}
+
+.state-panel,
+.error-panel {
+  margin-top: 14px;
+}
+
+.info-title {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.examples-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.examples-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.92rem;
+}
+
+.examples-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.example-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.info-empty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.usage-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+@media (max-width: 899px) {
+  .content-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .error-panel {

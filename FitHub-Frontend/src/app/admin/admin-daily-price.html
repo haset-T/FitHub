@@ -33,60 +33,95 @@
       <button type="button" class="secondary-btn" (click)="loadPrice()">Retry</button>
     </div>
   } @else {
-    <section class="price-card" aria-label="Current daily pass price">
-      <div class="current-block">
-        <span class="current-label">Current daily pass price</span>
-        @if (currentPrice(); as price) {
-          <div class="current-value">{{ price | number:'1.2-2' }} ETB</div>
-        } @else {
-          <div class="not-set-badge">Not set</div>
-          <p class="not-set-note">
-            No daily price yet. Set one to let customers buy a daily pass.
-          </p>
-        }
-      </div>
-
-      <form class="price-form" (ngSubmit)="openConfirm()" novalidate>
-        @if (saveError(); as err) {
-          <div class="form-error-banner" role="alert">{{ err }}</div>
-        }
-
-        <div class="field">
-          <label class="field-label" for="daily-price-input">
-            {{ currentPrice() === null ? 'Set daily price (ETB)' : 'New daily price (ETB)' }}
-          </label>
-          <div class="input-row">
-            <input
-              id="daily-price-input"
-              name="price"
-              type="number"
-              class="field-input"
-              min="0.01"
-              max="1000000"
-              step="0.01"
-              [ngModel]="priceInput()"
-              (ngModelChange)="priceInput.set($event)"
-              (blur)="touched.set(true)"
-              [disabled]="saving()"
-            />
-            <button
-              type="submit"
-              class="primary-btn submit-btn"
-              [disabled]="!canSubmit()"
-            >
-              {{ currentPrice() === null ? 'Set price' : 'Change price' }}
-            </button>
-          </div>
-          @if (touched() && priceError(); as err) {
-            <p class="field-error">{{ err }}</p>
+    <div class="content-grid">
+      <section class="price-card" aria-label="Current daily pass price">
+        <div class="current-block">
+          <span class="current-label">Current daily pass price</span>
+          @if (currentPrice(); as price) {
+            <div class="current-value">{{ price | number:'1.2-2' }} ETB</div>
           } @else {
-            <p class="field-hint">
-              Enter a price from 0.01 to 1,000,000 with at most 2 decimal places.
+            <div class="not-set-badge">Not set</div>
+            <p class="not-set-note">
+              No daily price yet. Set one to let customers buy a daily pass.
             </p>
           }
         </div>
-      </form>
-    </section>
+
+        <form class="price-form" (ngSubmit)="openConfirm()" novalidate>
+          @if (saveError(); as err) {
+            <div class="form-error-banner" role="alert">{{ err }}</div>
+          }
+
+          <div class="field">
+            <label class="field-label" for="daily-price-input">
+              {{ currentPrice() === null ? 'Set daily price (ETB)' : 'New daily price (ETB)' }}
+            </label>
+            <div class="input-row">
+              <input
+                id="daily-price-input"
+                name="price"
+                type="number"
+                class="field-input"
+                min="0.01"
+                max="1000000"
+                step="0.01"
+                [ngModel]="priceInput()"
+                (ngModelChange)="priceInput.set($event)"
+                (blur)="touched.set(true)"
+                [disabled]="saving()"
+              />
+              <button
+                type="submit"
+                class="primary-btn submit-btn"
+                [disabled]="!canSubmit()"
+              >
+                {{ currentPrice() === null ? 'Set price' : 'Change price' }}
+              </button>
+            </div>
+            @if (touched() && priceError(); as err) {
+              <p class="field-error">{{ err }}</p>
+            } @else {
+              <p class="field-hint">
+                Enter a price from 0.01 to 1,000,000 with at most 2 decimal places.
+              </p>
+            }
+          </div>
+        </form>
+      </section>
+
+      <div class="info-column">
+        <section class="info-card" aria-label="What customers pay">
+          <h2 class="info-title">What customers pay</h2>
+          @if (currentPrice(); as price) {
+            <ul class="examples-list">
+              <li>
+                <span>1 day</span>
+                <span class="example-amount">{{ price | number:'1.2-2' }} ETB</span>
+              </li>
+              <li>
+                <span>3 days</span>
+                <span class="example-amount">{{ (price * 3) | number:'1.2-2' }} ETB</span>
+              </li>
+              <li>
+                <span>7 days</span>
+                <span class="example-amount">{{ (price * 7) | number:'1.2-2' }} ETB</span>
+              </li>
+            </ul>
+          } @else {
+            <p class="info-empty">Set a price to see examples.</p>
+          }
+        </section>
+
+        <section class="info-card" aria-label="How this price is used">
+          <h2 class="info-title">How this price is used</h2>
+          <ul class="usage-list">
+            <li>This is the price of a single-day pass bought online.</li>
+            <li>Passes already paid keep the amount they were paid.</li>
+            <li>The dashboard shows the same price.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
   }
 </div>
 
