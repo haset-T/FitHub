@@ -1,0 +1,422 @@
+<div class="discounts-page">
+  <header class="page-header">
+    <div class="header-text">
+      <h1 class="page-title">Discount Offers</h1>
+      <p class="page-subtitle">Create and manage time-limited package discounts.</p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="loadOffers()"
+        [disabled]="loading()"
+      >
+        Refresh
+      </button>
+      <button
+        type="button"
+        class="primary-btn"
+        (click)="openCreateModal()"
+      >
+        Add offer
+      </button>
+    </div>
+  </header>
+
+  <section class="toolbar" aria-label="Filter discount offers">
+    <div class="filter-group">
+      <label class="filter-label" for="discount-status-filter">Status</label>
+      <select
+        id="discount-status-filter"
+        class="status-select"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="onStatusFilterChange($event)"
+      >
+        <option value="all">All</option>
+        <option value="upcoming">Upcoming</option>
+        <option value="running">Running</option>
+        <option value="ended">Ended</option>
+      </select>
+    </div>
+
+    <span class="total-count">
+      {{ offers().length }} {{ offers().length === 1 ? 'offer' : 'offers' }}
+    </span>
+  </section>
+
+  @if (loading()) {
+    <div class="state-panel" role="status" aria-live="polite">
+      Loading discount offers...
+    </div>
+  } @else if (listError(); as err) {
+    <div class="error-panel" role="alert">
+      <span class="error-text">{{ err }}</span>
+      <button type="button" class="secondary-btn" (click)="loadOffers()">Try again</button>
+    </div>
+  } @else if (offers().length === 0) {
+    <div class="state-panel">
+      No discount offers yet
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table class="offers-table">
+        <thead>
+          <tr>
+            <th>Offer</th>
+            <th>Packages</th>
+            <th>Dates</th>
+            <th>Status</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (offer of offers(); track offer.id) {
+            <tr>
+              <td class="name-cell">{{ offer.name }}</td>
+              <td>
+                <div class="chips-wrap">
+                  @for (pkg of offer.packages; track pkg.membershipPackageId) {
+                    <span class="pkg-chip">
+                      {{ pkg.packageName }} {{ formatPercentage(pkg.percentage) }}
+                    </span>
+                  }
+                </div>
+              </td>
+              <td class="dates-cell">
+                <div class="dates-range">
+                  {{ formatDate(offer.startDate) }} &ndash; {{ formatDate(offer.endDate) }}
+                </div>
+                <div class="dates-hint">{{ dateHint(offer) }}</div>
+              </td>
+              <td>
+                <span
+                  class="status-badge"
+                  [class.is-upcoming]="offer.status === 'upcoming'"
+                  [class.is-running]="offer.status === 'running'"
+                  [class.is-ended]="offer.status === 'ended'"
+                >
+                  {{ formatStatusLabel(offer.status) }}
+                </span>
+              </td>
+              <td class="actions-cell">
+                @if (offer.status === 'upcoming') {
+                  <button type="button" class="table-btn" (click)="openEditModal(offer)">
+                    Edit
+                  </button>
+                  <button type="button" class="table-btn warn-btn" (click)="openConfirmModal(offer, 'delete')">
+                    Delete
+                  </button>
+                } @else if (offer.status === 'running') {
+                  <button type="button" class="table-btn" (click)="openEditModal(offer)">
+                    Edit
+                  </button>
+                  <button type="button" class="table-btn warn-btn" (click)="openConfirmModal(offer, 'end')">
+                    End now
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cards-list">
+      @for (offer of offers(); track offer.id) {
+        <article class="offer-card">
+          <div class="card-top">
+            <h2 class="card-name">{{ offer.name }}</h2>
+            <span
+              class="status-badge"
+              [class.is-upcoming]="offer.status === 'upcoming'"
+              [class.is-running]="offer.status === 'running'"
+              [class.is-ended]="offer.status === 'ended'"
+            >
+              {{ formatStatusLabel(offer.status) }}
+            </span>
+          </div>
+
+          <div class="card-dates">
+            <span>{{ formatDate(offer.startDate) }} &ndash; {{ formatDate(offer.endDate) }}</span>
+            <span aria-hidden="true">&middot;</span>
+            <span class="dates-hint">{{ dateHint(offer) }}</span>
+          </div>
+
+          <div class="chips-wrap">
+            @for (pkg of offer.packages; track pkg.membershipPackageId) {
+              <span class="pkg-chip">
+                {{ pkg.packageName }} {{ formatPercentage(pkg.percentage) }}
+              </span>
+            }
+          </div>
+
+          @if (offer.status === 'upcoming' || offer.status === 'running') {
+            <div class="card-actions">
+              <button type="button" class="table-btn" (click)="openEditModal(offer)">
+                Edit
+              </button>
+              @if (offer.status === 'upcoming') {
+                <button type="button" class="table-btn warn-btn" (click)="openConfirmModal(offer, 'delete')">
+                  Delete
+                </button>
+              } @else {
+                <button type="button" class="table-btn warn-btn" (click)="openConfirmModal(offer, 'end')">
+                  End now
+                </button>
+              }
+            </div>
+          }
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (formModalOpen()) {
+  <div class="modal-backdrop" (click)="closeFormModal()">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="offer-form-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2 id="offer-form-title" class="modal-title">
+          {{ editingOffer() ? 'Edit offer' : 'Add offer' }}
+        </h2>
+        <button
+          type="button"
+          class="close-btn"
+          aria-label="Close dialog"
+          (click)="closeFormModal()"
+          [disabled]="formSaving()"
+        >
+          &times;
+        </button>
+      </div>
+
+      <form class="modal-form" (ngSubmit)="saveOffer()" novalidate>
+        @if (formError(); as err) {
+          <div class="modal-error" role="alert">{{ err }}</div>
+        }
+
+        <div class="field">
+          <label class="field-label" for="offer-name">Offer name</label>
+          <input
+            id="offer-name"
+            name="name"
+            type="text"
+            class="field-input"
+            maxlength="100"
+            [ngModel]="formName()"
+            (ngModelChange)="formName.set($event)"
+            (blur)="formTouched.set(true)"
+            [disabled]="formSaving()"
+            autocomplete="off"
+          />
+          @if (formTouched() && nameError(); as err) {
+            <p class="field-error">{{ err }}</p>
+          } @else {
+            <p class="field-hint">Required, up to 100 characters.</p>
+          }
+        </div>
+
+        <div class="dates-grid">
+          <div class="field">
+            <label class="field-label" for="offer-start-date">Start date</label>
+            <input
+              id="offer-start-date"
+              name="startDate"
+              type="date"
+              class="field-input date-input"
+              [ngModel]="formStartDate()"
+              (ngModelChange)="formStartDate.set($event)"
+              (blur)="formTouched.set(true)"
+              [readonly]="isEditingRunning()"
+              [disabled]="formSaving() || isEditingRunning()"
+            />
+            @if (isEditingRunning()) {
+              <p class="field-hint">The start date of a running offer cannot be changed.</p>
+            } @else if (formTouched() && startDateError(); as err) {
+              <p class="field-error">{{ err }}</p>
+            }
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="offer-end-date">End date</label>
+            <input
+              id="offer-end-date"
+              name="endDate"
+              type="date"
+              class="field-input date-input"
+              [ngModel]="formEndDate()"
+              (ngModelChange)="formEndDate.set($event)"
+              (blur)="formTouched.set(true)"
+              [disabled]="formSaving()"
+            />
+            @if (formTouched() && endDateError(); as err) {
+              <p class="field-error">{{ err }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="picker-header">
+            <span class="field-label">Packages &amp; percentages</span>
+            <button
+              type="button"
+              class="secondary-btn add-row-btn"
+              (click)="addPackageRow()"
+              [disabled]="formSaving() || availableForNewRow().length === 0"
+            >
+              Add package
+            </button>
+          </div>
+
+          @if (availableForNewRow().length === 0 && formRows().length > 0) {
+            <p class="field-hint">No more packages to add</p>
+          }
+
+          <div class="picker-rows">
+            @for (row of formRows(); track $index) {
+              <div class="picker-row">
+                <select
+                  class="field-input picker-select"
+                  [name]="'pkg-' + $index"
+                  [ngModel]="row.membershipPackageId"
+                  (ngModelChange)="updateRowPackage($index, $event)"
+                  [disabled]="formSaving()"
+                  aria-label="Membership package"
+                >
+                  @for (pkg of packagesForRow($index); track pkg.id) {
+                    <option [ngValue]="pkg.id">
+                      {{ pkg.name }}{{ pkg.isActive ? '' : ' (Inactive)' }}
+                    </option>
+                  }
+                </select>
+
+                <div class="picker-pct-group">
+                  <div class="pct-input-wrap">
+                    <input
+                      type="number"
+                      class="field-input pct-input"
+                      [name]="'pct-' + $index"
+                      min="0.01"
+                      max="99.99"
+                      step="0.01"
+                      [ngModel]="row.percentage"
+                      (ngModelChange)="updateRowPercentage($index, $event)"
+                      (blur)="formTouched.set(true)"
+                      [disabled]="formSaving()"
+                      aria-label="Discount percentage"
+                    />
+                    <span class="pct-suffix" aria-hidden="true">%</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="table-btn warn-btn remove-row-btn"
+                    (click)="removePackageRow($index)"
+                    [disabled]="formSaving() || formRows().length <= 1"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+
+          @if (formTouched() && packagesError(); as err) {
+            <p class="field-error">{{ err }}</p>
+          } @else {
+            <p class="field-hint">
+              Select at least one package. Percentage must be from 0.01 to 99.99 with at most 2 decimal places.
+            </p>
+          }
+        </div>
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="secondary-btn"
+            (click)="closeFormModal()"
+            [disabled]="formSaving()"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="primary-btn"
+            [disabled]="formSaving() || !isFormValid()"
+          >
+            {{ formSaving() ? 'Saving...' : 'Save' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (confirmTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeConfirmModal()">
+    <div
+      class="modal-dialog modal-dialog-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-offer-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2 id="confirm-offer-title" class="modal-title">
+          {{ confirmMode() === 'end' ? 'End offer now?' : 'Delete offer?' }}
+        </h2>
+        <button
+          type="button"
+          class="close-btn"
+          aria-label="Close dialog"
+          (click)="closeConfirmModal()"
+          [disabled]="confirmSaving()"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (confirmError(); as err) {
+          <div class="modal-error" role="alert">{{ err }}</div>
+        }
+
+        @if (confirmMode() === 'end') {
+          <p class="confirm-text">
+            End <strong>{{ target.name }}</strong>? This offer will stop after today.
+          </p>
+        } @else {
+          <p class="confirm-text">
+            Delete <strong>{{ target.name }}</strong>? This offer has not started yet. It will be removed.
+          </p>
+        }
+      </div>
+
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="closeConfirmModal()"
+          [disabled]="confirmSaving()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="danger-btn"
+          (click)="confirmAction()"
+          [disabled]="confirmSaving()"
+        >
+          {{ confirmSaving() ? 'Saving...' : (confirmMode() === 'end' ? 'End now' : 'Delete') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

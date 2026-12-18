@@ -8,6 +8,7 @@ import { adminGuard } from './auth/admin.guard';
 import { receptionistGuard } from './auth/receptionist.guard';
 import { AdminCustomers } from './admin/admin-customers';
 import { AdminDashboard } from './admin/admin-dashboard';
+import { AdminDiscounts } from './admin/admin-discounts';
 import { AdminLayout } from './admin/admin-layout';
 import { AdminPackages } from './admin/admin-packages';
 import { AdminStaff } from './admin/admin-staff';
@@ -67,7 +68,7 @@ export const routes: Routes = [
       { path: 'staff-accounts', redirectTo: 'staff', pathMatch: 'full' },
       { path: 'customers', component: AdminCustomers },
       { path: 'packages', component: AdminPackages },
-      { path: 'discounts', component: AdminPlaceholder, data: { title: 'Discount Offers' } },
+      { path: 'discounts', component: AdminDiscounts },
       { path: 'daily-price', component: AdminPlaceholder, data: { title: 'Daily Price' } },
       { path: 'machines', component: AdminPlaceholder, data: { title: 'Machine Guide' } },
       { path: 'events', component: AdminPlaceholder, data: { title: 'Events' } },
