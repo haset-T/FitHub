@@ -378,7 +378,7 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  color-scheme: light dark;
+  color-scheme: dark;
   padding: 18px;
   box-sizing: border-box;
 }
@@ -473,7 +473,27 @@
 }
 
 .date-input {
-  color-scheme: light dark;
+  color-scheme: dark;
+}
+
+:host-context([data-theme='light']) .modal-dialog,
+:host-context([data-theme='light']) .date-input {
+  color-scheme: light;
+}
+
+.date-input::-webkit-calendar-picker-indicator {
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.date-input::-webkit-calendar-picker-indicator:hover {
+  background: var(--surface);
+}
+
+.date-input::-webkit-calendar-picker-indicator:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .picker-header {
