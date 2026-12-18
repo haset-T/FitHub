@@ -1,0 +1,143 @@
+<div class="daily-price-page">
+  <header class="page-header">
+    <div class="header-text">
+      <h1 class="page-title">Daily Price</h1>
+      <p class="page-subtitle">Set the price for a single-day gym pass.</p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="loadPrice()"
+        [disabled]="loading() || saving()"
+      >
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  @if (successMessage(); as msg) {
+    <div class="success-banner" role="status" aria-live="polite">
+      {{ msg }}
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="state-panel" role="status" aria-live="polite">
+      Loading daily price...
+    </div>
+  } @else if (loadError(); as err) {
+    <div class="error-panel" role="alert">
+      <span class="error-text">{{ err }}</span>
+      <button type="button" class="secondary-btn" (click)="loadPrice()">Retry</button>
+    </div>
+  } @else {
+    <section class="price-card" aria-label="Current daily pass price">
+      <div class="current-block">
+        <span class="current-label">Current daily pass price</span>
+        @if (currentPrice(); as price) {
+          <div class="current-value">{{ price | number:'1.2-2' }} ETB</div>
+        } @else {
+          <div class="not-set-badge">Not set</div>
+          <p class="not-set-note">
+            No daily price yet. Set one to let customers buy a daily pass.
+          </p>
+        }
+      </div>
+
+      <form class="price-form" (ngSubmit)="openConfirm()" novalidate>
+        @if (saveError(); as err) {
+          <div class="form-error-banner" role="alert">{{ err }}</div>
+        }
+
+        <div class="field">
+          <label class="field-label" for="daily-price-input">
+            {{ currentPrice() === null ? 'Set daily price (ETB)' : 'New daily price (ETB)' }}
+          </label>
+          <div class="input-row">
+            <input
+              id="daily-price-input"
+              name="price"
+              type="number"
+              class="field-input"
+              min="0.01"
+              max="1000000"
+              step="0.01"
+              [ngModel]="priceInput()"
+              (ngModelChange)="priceInput.set($event)"
+              (blur)="touched.set(true)"
+              [disabled]="saving()"
+            />
+            <button
+              type="submit"
+              class="primary-btn submit-btn"
+              [disabled]="!canSubmit()"
+            >
+              {{ currentPrice() === null ? 'Set price' : 'Change price' }}
+            </button>
+          </div>
+          @if (touched() && priceError(); as err) {
+            <p class="field-error">{{ err }}</p>
+          } @else {
+            <p class="field-hint">
+              Enter a price from 0.01 to 1,000,000 with at most 2 decimal places.
+            </p>
+          }
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@if (confirmOpen()) {
+  <div class="modal-backdrop" (click)="closeConfirm()">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-daily-price-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2 id="confirm-daily-price-title" class="modal-title">
+          {{ currentPrice() === null ? 'Confirm daily price' : 'Confirm price change' }}
+        </h2>
+        <button
+          type="button"
+          class="close-btn"
+          aria-label="Close dialog"
+          (click)="closeConfirm()"
+          [disabled]="saving()"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p class="confirm-text">
+          New daily price: <strong>{{ priceInput() | number:'1.2-2' }} ETB</strong>. This applies to new daily passes only. Passes already paid keep their amount.
+        </p>
+      </div>
+
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="closeConfirm()"
+          [disabled]="saving()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="primary-btn"
+          (click)="confirmSave()"
+          [disabled]="saving()"
+        >
+          {{ saving() ? 'Saving...' : 'Save' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
