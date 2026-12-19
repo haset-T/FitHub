@@ -1,0 +1,327 @@
+<div class="machines-page">
+  <header class="page-header">
+    <div class="header-text">
+      <h1 class="page-title">Machine Guide</h1>
+      <p class="page-subtitle">Manage gym machines, instructions, and demonstration videos.</p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="loadMachines()"
+        [disabled]="loading()"
+      >
+        Refresh
+      </button>
+      <button
+        type="button"
+        class="primary-btn"
+        (click)="openCreate()"
+      >
+        Add machine
+      </button>
+    </div>
+  </header>
+
+  <section class="toolbar" aria-label="Filter machines">
+    <div class="filter-group">
+      <label class="filter-label" for="machine-status-filter">Status</label>
+      <select
+        id="machine-status-filter"
+        class="status-select"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="statusFilter.set($event)"
+      >
+        <option value="all">All</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select>
+    </div>
+
+    <span class="total-count">
+      {{ filteredMachines().length }} {{ filteredMachines().length === 1 ? 'machine' : 'machines' }}
+    </span>
+  </section>
+
+  @if (loading()) {
+    <div class="state-panel" role="status" aria-live="polite">
+      Loading machines...
+    </div>
+  } @else if (listError(); as err) {
+    <div class="error-panel" role="alert">
+      <span class="error-text">{{ err }}</span>
+      <button type="button" class="secondary-btn" (click)="loadMachines()">Try again</button>
+    </div>
+  } @else if (filteredMachines().length === 0) {
+    <div class="state-panel empty-state">
+      <span>No machines yet. Add your first machine to build the guide.</span>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table class="machines-table">
+        <thead>
+          <tr>
+            <th>Machine</th>
+            <th>Muscle group</th>
+            <th>Video</th>
+            <th>Status</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of filteredMachines(); track m.id) {
+            <tr>
+              <td>
+                <div class="name-cell">{{ m.name }}</div>
+                <div class="desc-one-line">{{ m.shortDescription }}</div>
+              </td>
+              <td>
+                <span class="pkg-chip">{{ muscleGroupLabel(m.muscleGroup) }}</span>
+              </td>
+              <td>
+                <div class="chips-wrap">
+                  @if (m.hasUploadedVideo) {
+                    <button type="button" class="pkg-chip chip-btn" (click)="openPreview(m)">Uploaded</button>
+                  }
+                  @if (m.youTubeUrl) {
+                    <button type="button" class="pkg-chip chip-btn" (click)="openPreview(m)">YouTube</button>
+                  }
+                  @if (!m.hasUploadedVideo && !m.youTubeUrl) {
+                    <span class="pkg-chip">None</span>
+                  }
+                </div>
+              </td>
+              <td>
+                <span
+                  class="status-badge"
+                  [class.is-active]="m.isActive"
+                  [class.is-inactive]="!m.isActive"
+                >
+                  {{ m.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="actions-cell">
+                <button type="button" class="table-btn" (click)="openEdit(m)">Edit</button>
+                <button type="button" class="table-btn" (click)="toggleActive(m)">
+                  {{ m.isActive ? 'Deactivate' : 'Reactivate' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cards-list">
+      @for (m of filteredMachines(); track m.id) {
+        <article class="machine-card">
+          <div class="card-top">
+            <h3 class="card-name">{{ m.name }}</h3>
+            <span
+              class="status-badge"
+              [class.is-active]="m.isActive"
+              [class.is-inactive]="!m.isActive"
+            >
+              {{ m.isActive ? 'Active' : 'Inactive' }}
+            </span>
+          </div>
+          <p class="desc-one-line">{{ m.shortDescription }}</p>
+          <div class="chips-wrap">
+            <span class="pkg-chip">{{ muscleGroupLabel(m.muscleGroup) }}</span>
+            @if (m.hasUploadedVideo) {
+              <button type="button" class="pkg-chip chip-btn" (click)="openPreview(m)">Uploaded</button>
+            }
+            @if (m.youTubeUrl) {
+              <button type="button" class="pkg-chip chip-btn" (click)="openPreview(m)">YouTube</button>
+            }
+            @if (!m.hasUploadedVideo && !m.youTubeUrl) {
+              <span class="pkg-chip">No video</span>
+            }
+          </div>
+          <div class="card-actions">
+            <button type="button" class="table-btn" (click)="openEdit(m)">Edit</button>
+            <button type="button" class="table-btn" (click)="toggleActive(m)">
+              {{ m.isActive ? 'Deactivate' : 'Reactivate' }}
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (dialogOpen()) {
+  <div class="modal-backdrop" (click)="closeDialog()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <h2 class="modal-title">{{ editingMachine() ? 'Edit machine' : 'Add machine' }}</h2>
+        <button type="button" class="close-btn" aria-label="Close" (click)="closeDialog()">×</button>
+      </header>
+
+      <form class="modal-form" (ngSubmit)="saveMachine()" (input)="clearDialogErrors()" (change)="clearDialogErrors()">
+        <div class="modal-scroll-body" #modalScrollBody>
+          @if (formErrors().length > 0 || videoError()) {
+            <div class="modal-error" role="alert">
+              @if (formErrors().length === 1) {
+                <div>{{ formErrors()[0] }}</div>
+              } @else if (formErrors().length > 1) {
+                <ul style="margin: 0; padding-left: 18px;">
+                  @for (err of formErrors(); track $index) {
+                    <li>{{ err }}</li>
+                  }
+                </ul>
+              }
+              @if (videoError(); as vErr) {
+                <div>{{ vErr }}</div>
+              }
+            </div>
+          }
+        <label class="field">
+          <span class="field-label">Name</span>
+          <input class="field-input" type="text" [(ngModel)]="formName" name="name" maxlength="100" required />
+        </label>
+
+        <label class="field">
+          <span class="field-label">Muscle group</span>
+          <select class="field-input" [(ngModel)]="formMuscleGroup" name="muscleGroup" required>
+            @for (g of muscleGroups; track g.value) {
+              <option [ngValue]="g.value">{{ g.label }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="field-label">Short description</span>
+          <textarea class="field-input" [(ngModel)]="formShortDescription" name="shortDescription" maxlength="300" rows="2" required></textarea>
+        </label>
+
+        <label class="field">
+          <span class="field-label">How to use</span>
+          <textarea class="field-input" [(ngModel)]="formHowToUseSteps" name="howToUseSteps" maxlength="2000" rows="4" required></textarea>
+        </label>
+
+        <div class="video-block">
+          <div class="video-block-header">
+            <span class="field-label">Video (optional)</span>
+            <span class="video-state-pill">
+              @if (editingMachine()?.hasUploadedVideo && formYouTubeUrl().trim()) {
+                YouTube + Uploaded
+              } @else if (editingMachine()?.hasUploadedVideo) {
+                Uploaded
+              } @else if (formYouTubeUrl().trim()) {
+                YouTube
+              } @else {
+                No video
+              }
+            </span>
+          </div>
+
+          <label class="field">
+            <span class="field-label">Option 1: YouTube link</span>
+            <input
+              class="field-input"
+              type="url"
+              [(ngModel)]="formYouTubeUrl"
+              name="youTubeUrl"
+              maxlength="500"
+              placeholder="https://www.youtube.com/watch?v=..."
+            />
+          </label>
+
+          @if (editingMachine(); as editing) {
+            <div class="field">
+              <span class="field-label">Option 2: Upload MP4</span>
+              <div class="video-actions-row">
+                <label class="secondary-btn upload-label" [class.disabled]="uploadingVideo()">
+                  <input
+                    type="file"
+                    accept=".mp4,video/mp4"
+                    (change)="onVideoSelected($event)"
+                    [disabled]="uploadingVideo()"
+                  />
+                  <span>{{ uploadingVideo() ? 'Uploading...' : 'Upload mp4' }}</span>
+                </label>
+
+                @if (editing.hasUploadedVideo) {
+                  <button
+                    type="button"
+                    class="secondary-btn"
+                    (click)="removeVideo()"
+                    [disabled]="uploadingVideo()"
+                  >
+                    Remove video
+                  </button>
+                }
+              </div>
+              <span class="field-hint">mp4 only, max 30 MB</span>
+            </div>
+
+            <span class="field-hint">Save the machine first to upload an mp4 file (mp4 only, max 30 MB).</span>
+          }
+        </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" (click)="closeDialog()" [disabled]="saving()">Cancel</button>
+          <button type="submit" class="primary-btn" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : 'Save' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (previewMachine(); as preview) {
+  <div class="modal-backdrop" (click)="closePreview()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <h2 class="modal-title">{{ preview.name }} &mdash; Video</h2>
+        <button type="button" class="close-btn" aria-label="Close" (click)="closePreview()">×</button>
+      </header>
+      <div class="modal-body">
+        @if (preview.hasUploadedVideo && getSafeYouTubeEmbedUrl(preview.youTubeUrl); as embedUrl) {
+          <div style="display: grid; gap: 14px;">
+            <div>
+              <h3 class="field-label" style="margin: 0 0 6px;">Uploaded video</h3>
+              <video
+                controls
+                preload="metadata"
+                class="preview-video"
+                [src]="'/api/machines/' + preview.id + '/video/preview'"
+              ></video>
+            </div>
+            <div>
+              <h3 class="field-label" style="margin: 0 0 6px;">YouTube video</h3>
+              <iframe
+                class="preview-iframe"
+                [src]="embedUrl"
+                frameborder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen
+              ></iframe>
+            </div>
+          </div>
+        } @else if (preview.hasUploadedVideo) {
+          <video
+            controls
+            preload="metadata"
+            class="preview-video"
+            [src]="'/api/machines/' + preview.id + '/video/preview'"
+          ></video>
+        } @else if (getSafeYouTubeEmbedUrl(preview.youTubeUrl); as embedUrl) {
+          <iframe
+            class="preview-iframe"
+            [src]="embedUrl"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        } @else {
+          <div class="state-panel">No valid video available.</div>
+        }
+      </div>
+    </div>
+  </div>
+}

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using FitHub.Application.Payments;
 using FitHub.Application.CustomerMemberships;
 using FitHub.Application.CustomerRecords;
+using FitHub.Application.Machines;
 using FitHub.Application.MembershipPackages;
 using FitHub.Application.DiscountOffers;
 using FitHub.Application.DailyPasses;
@@ -128,6 +129,20 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddScoped<IMembershipPackageRepository, MembershipPackageRepository>();
 builder.Services.AddScoped<MembershipPackageService>();
+builder.Services.AddScoped<IMachineRepository, MachineRepository>();
+var configuredVideoPath = builder.Configuration["MachineVideos:StoragePath"];
+var videoStoragePath = string.IsNullOrWhiteSpace(configuredVideoPath)
+    ? Path.Combine("App_Data", "machine-videos")
+    : configuredVideoPath;
+var resolvedVideoStoragePath = Path.IsPathRooted(videoStoragePath)
+    ? videoStoragePath
+    : Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, videoStoragePath));
+builder.Services.AddSingleton(new FitHub.Infrastructure.Machines.MachineVideoOptions
+{
+    StoragePath = resolvedVideoStoragePath
+});
+builder.Services.AddSingleton<IMachineVideoStorage, FitHub.Infrastructure.Machines.MachineVideoStorage>();
+builder.Services.AddScoped<MachineService>();
 builder.Services.AddScoped<ICustomerRecordRepository, CustomerRecordRepository>();
 builder.Services.AddScoped<CustomerRecordService>();
 builder.Services.AddScoped<ICustomerMembershipRepository, CustomerMembershipRepository>();

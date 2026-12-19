@@ -25,6 +25,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TrainerProfile> TrainerProfiles => Set<TrainerProfile>();
     public DbSet<TrainerShift> TrainerShifts => Set<TrainerShift>();
     public DbSet<TrainerFeeSetting> TrainerFeeSettings => Set<TrainerFeeSetting>();
+    public DbSet<Machine> Machines => Set<Machine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -241,6 +242,20 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
 
             entity.HasIndex(d => new { d.CustomerRecordId, d.PassDate })
                 .IsUnique();
+        });
+
+        modelBuilder.Entity<Machine>(entity =>
+        {
+            entity.Property(m => m.Name).HasMaxLength(100);
+            entity.Property(m => m.NormalizedName).HasMaxLength(100);
+            entity.Property(m => m.ShortDescription).HasMaxLength(300);
+            entity.Property(m => m.HowToUseSteps).HasMaxLength(2000);
+            entity.Property(m => m.YouTubeUrl).HasMaxLength(500);
+            entity.Property(m => m.VideoFileName).HasMaxLength(100);
+            entity.Property(m => m.VideoContentType).HasMaxLength(100);
+            entity.Property(m => m.IsActive).HasDefaultValue(true);
+
+            entity.HasIndex(m => m.NormalizedName).IsUnique();
         });
     }
 }
