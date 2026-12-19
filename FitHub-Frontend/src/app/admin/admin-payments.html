@@ -1,0 +1,263 @@
+<div class="payments-page">
+  <header class="page-header">
+    <div class="header-text">
+      <h1 class="page-title">Payments</h1>
+      <p class="page-subtitle">Review membership and daily pass payments.</p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="loadPayments()"
+        [disabled]="loading()"
+      >
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  <section class="toolbar" aria-label="Filter payments">
+    <div class="filters-row">
+      <div class="filter-group">
+        <label class="filter-label" for="payment-status-filter">Status</label>
+        <select
+          id="payment-status-filter"
+          class="status-select"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event); onFilterChange()"
+        >
+          <option value="all">All</option>
+          <option value="Paid">Paid</option>
+          <option value="Pending">Pending</option>
+          <option value="Failed">Failed</option>
+          <option value="PaidNeedsReview">Needs review</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label" for="payment-method-filter">Method</label>
+        <select
+          id="payment-method-filter"
+          class="status-select"
+          [ngModel]="methodFilter()"
+          (ngModelChange)="methodFilter.set($event); onFilterChange()"
+        >
+          <option value="all">All</option>
+          <option value="Cash">Cash</option>
+          <option value="BankTransfer">Bank transfer</option>
+          <option value="Chapa">Online (Chapa)</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label" for="payment-from-date">From</label>
+        <input
+          id="payment-from-date"
+          class="status-select date-input"
+          type="date"
+          [ngModel]="fromDate()"
+          (ngModelChange)="fromDate.set($event); onFilterChange()"
+        />
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label" for="payment-to-date">To</label>
+        <input
+          id="payment-to-date"
+          class="status-select date-input"
+          type="date"
+          [ngModel]="toDate()"
+          (ngModelChange)="toDate.set($event); onFilterChange()"
+        />
+      </div>
+
+      <div class="filter-group search-group">
+        <input
+          class="status-select search-input"
+          type="search"
+          placeholder="Search name, email, or phone..."
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+          (keyup.enter)="onFilterChange()"
+        />
+        <button type="button" class="secondary-btn" (click)="onFilterChange()">Search</button>
+        <button type="button" class="secondary-btn" (click)="clearFilters()">Reset</button>
+      </div>
+    </div>
+  </section>
+
+  @if (pageData(); as data) {
+    <section class="totals-bar">
+      <div class="totals-main">
+        <strong>Paid total: {{ data.paidTotalAmount | number: '1.0-2' }} ETB</strong>
+        <span class="muted">({{ data.paidCount }} paid {{ data.paidCount === 1 ? 'payment' : 'payments' }})</span>
+      </div>
+      @if (data.needsReviewCount > 0) {
+        <span class="review-note">
+          {{ data.needsReviewCount }} {{ data.needsReviewCount === 1 ? 'payment needs' : 'payments need' }} review
+        </span>
+      }
+      <span class="total-count">{{ data.totalCount }} total</span>
+    </section>
+  }
+
+  @if (loading()) {
+    <div class="state-panel" role="status" aria-live="polite">
+      Loading payments...
+    </div>
+  } @else if (listError(); as err) {
+    <div class="error-panel" role="alert">
+      <span class="error-text">{{ err }}</span>
+      <button type="button" class="secondary-btn" (click)="loadPayments()">Try again</button>
+    </div>
+  } @else if (!pageData() || pageData()!.items.length === 0) {
+    <div class="state-panel">
+      No payments found for these filters.
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table class="payments-table">
+        <thead>
+          <tr>
+            <th>Date (ET)</th>
+            <th>Customer</th>
+            <th>Method</th>
+            <th>Status</th>
+            <th>Amount</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of pageData()!.items; track p.id) {
+            <tr class="clickable-row" (click)="openDetail(p)">
+              <td class="date-cell">{{ p.dateEthiopia }}</td>
+              <td>
+                <div class="name-cell">{{ p.customerName }}</div>
+                <div class="sub-hint">{{ p.customerEmail || p.customerPhone || '-' }}</div>
+              </td>
+              <td>{{ formatMethod(p.paymentMethod) }}</td>
+              <td>
+                <span
+                  class="status-badge"
+                  [class.is-paid]="p.status === 'Paid'"
+                  [class.is-pending]="p.status === 'Pending'"
+                  [class.is-failed]="p.status === 'Failed'"
+                  [class.is-review]="p.status === 'PaidNeedsReview'"
+                >
+                  {{ formatStatus(p.status) }}
+                </span>
+              </td>
+              <td class="amount-cell">{{ p.amountPaid | number: '1.0-2' }} {{ p.currency }}</td>
+              <td class="actions-cell" (click)="$event.stopPropagation()">
+                <button type="button" class="table-btn" (click)="openDetail(p)">Details</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cards-list">
+      @for (p of pageData()!.items; track p.id) {
+        <article class="payment-card" (click)="openDetail(p)">
+          <div class="card-top">
+            <h3 class="card-name">{{ p.customerName }}</h3>
+            <span
+              class="status-badge"
+              [class.is-paid]="p.status === 'Paid'"
+              [class.is-pending]="p.status === 'Pending'"
+              [class.is-failed]="p.status === 'Failed'"
+              [class.is-review]="p.status === 'PaidNeedsReview'"
+            >
+              {{ formatStatus(p.status) }}
+            </span>
+          </div>
+          <div class="sub-hint">{{ p.dateEthiopia }} · {{ formatMethod(p.paymentMethod) }}</div>
+          <div class="card-bottom">
+            <strong>{{ p.amountPaid | number: '1.0-2' }} {{ p.currency }}</strong>
+            <button type="button" class="table-btn" (click)="$event.stopPropagation(); openDetail(p)">Details</button>
+          </div>
+        </article>
+      }
+    </div>
+
+    <div class="pagination-bar">
+      <button
+        type="button"
+        class="secondary-btn"
+        [disabled]="page() <= 1 || loading()"
+        (click)="goToPage(page() - 1)"
+      >
+        Previous
+      </button>
+      <span class="total-count">Page {{ page() }} of {{ totalPages() }}</span>
+      <button
+        type="button"
+        class="secondary-btn"
+        [disabled]="page() >= totalPages() || loading()"
+        (click)="goToPage(page() + 1)"
+      >
+        Next
+      </button>
+    </div>
+  }
+</div>
+
+@if (detailOpen()) {
+  <div class="modal-backdrop" (click)="closeDetail()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <h2 class="modal-title">Payment details</h2>
+        <button type="button" class="close-btn" aria-label="Close" (click)="closeDetail()">×</button>
+      </header>
+
+      <div class="modal-scroll-body">
+        @if (detailLoading()) {
+          <div class="state-panel">Loading payment details...</div>
+        } @else if (detailError(); as err) {
+          <div class="modal-error" role="alert">{{ err }}</div>
+        } @else if (detail(); as d) {
+          <dl class="detail-grid">
+            <div><dt>Customer</dt><dd>{{ d.customerName }}</dd></div>
+            <div><dt>Email</dt><dd>{{ d.customerEmail || '-' }}</dd></div>
+            <div><dt>Phone</dt><dd>{{ d.customerPhone || '-' }}</dd></div>
+            <div><dt>Status</dt><dd>{{ formatStatus(d.status) }}</dd></div>
+            <div><dt>Method</dt><dd>{{ formatMethod(d.paymentMethod) }}</dd></div>
+            <div><dt>Amount</dt><dd>{{ d.amountPaid | number: '1.0-2' }} {{ d.currency }}</dd></div>
+            <div><dt>Created (ET)</dt><dd>{{ d.createdAtEthiopia }}</dd></div>
+            <div><dt>Paid (ET)</dt><dd>{{ d.paidAtEthiopia || '-' }}</dd></div>
+            <div><dt>Chapa Ref</dt><dd>{{ d.txRef || '-' }}</dd></div>
+            <div><dt>Received by</dt><dd>{{ d.receivedBy || '-' }}</dd></div>
+          </dl>
+
+          <div class="items-section">
+            <h3 class="field-label">Items</h3>
+            @if (d.items.length === 0) {
+              <p class="sub-hint">No line items recorded.</p>
+            } @else {
+              @for (item of d.items; track $index) {
+                <div class="item-card">
+                  <div class="item-top">
+                    <strong>{{ item.name }}</strong>
+                    <span>{{ item.lineTotal | number: '1.0-2' }} {{ d.currency }}</span>
+                  </div>
+                  <div class="sub-hint">
+                    Type: {{ item.itemType }} · Qty: {{ item.quantity }}
+                    @if (item.originalUnitPrice !== null && item.discountPercentage !== null) {
+                      · Original: {{ item.originalUnitPrice | number: '1.0-2' }} {{ d.currency }} ({{ item.discountPercentage }}% off)
+                    }
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        }
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" (click)="closeDetail()">Close</button>
+      </div>
+    </div>
+  </div>
+}

@@ -8,11 +8,54 @@ namespace FitHub.Api.Controllers;
 
 [ApiController]
 [Route("api/payments")]
-[Authorize(Roles = Roles.Customer)]
 public class PaymentsController(
     OnlinePaymentService service,
+    AdminPaymentService adminService,
     IConfiguration configuration) : ControllerBase
 {
+    [Authorize(Roles = Roles.Admin)]
+    [HttpGet]
+    public async Task<ActionResult<AdminPaymentsPageDto>> GetAll(
+        [FromQuery] string? status = null,
+        [FromQuery] string? method = null,
+        [FromQuery] string? fromDate = null,
+        [FromQuery] string? toDate = null,
+        [FromQuery] string? search = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        var result = await adminService.GetPagedAsync(
+            status, method, fromDate, toDate, search, page, pageSize, cancellationToken);
+
+        if (result.ErrorMessage is not null)
+        {
+            return Problem(detail: result.ErrorMessage, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        return Ok(result.Page);
+    }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<AdminPaymentDetailDto>> GetById(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        var detail = await adminService.GetDetailByIdAsync(id, cancellationToken);
+        if (detail is null)
+        {
+            return Problem(detail: "Payment not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        return Ok(detail);
+    }
+
+    [Authorize(Roles = Roles.Customer)]
     [HttpPost("chapa/initialize")]
     public async Task<ActionResult<InitializeOnlinePaymentResponse>> Initialize(
         InitializeOnlinePaymentRequest request,
@@ -57,6 +100,7 @@ public class PaymentsController(
         };
     }
 
+    [Authorize(Roles = Roles.Customer)]
     [HttpPost("chapa/verify")]
     public async Task<ActionResult<VerifyOnlinePaymentResponse>> Verify(
         VerifyOnlinePaymentRequest request,

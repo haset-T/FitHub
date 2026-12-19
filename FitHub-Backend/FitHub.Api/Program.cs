@@ -5,6 +5,7 @@ using FitHub.Application.CustomerMemberships;
 using FitHub.Application.CustomerRecords;
 using FitHub.Application.Events;
 using FitHub.Application.Machines;
+using FitHub.Application.Payments;
 using FitHub.Application.MembershipPackages;
 using FitHub.Application.DiscountOffers;
 using FitHub.Application.DailyPasses;
@@ -158,6 +159,8 @@ builder.Services.AddSingleton<IMachineImageStorage, FitHub.Infrastructure.Machin
 builder.Services.AddScoped<MachineService>();
 builder.Services.AddScoped<IEventRepository, EventRepository>();
 builder.Services.AddScoped<EventService>();
+builder.Services.AddScoped<IAdminPaymentRepository, AdminPaymentRepository>();
+builder.Services.AddScoped<AdminPaymentService>();
 builder.Services.AddScoped<ICustomerRecordRepository, CustomerRecordRepository>();
 builder.Services.AddScoped<CustomerRecordService>();
 builder.Services.AddScoped<ICustomerMembershipRepository, CustomerMembershipRepository>();
