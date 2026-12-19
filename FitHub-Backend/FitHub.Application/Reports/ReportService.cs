@@ -5,28 +5,19 @@ namespace FitHub.Application.Reports;
 
 public sealed class ReportService(IReportRepository repository)
 {
-    private const int MaxRangeDays = 366;
-    private const int DailyGroupingThresholdDays = 31;
-
     public async Task<ReportResult<RevenueReportDto>> GetRevenueReportAsync(
         string? fromDateRaw,
         string? toDateRaw,
         CancellationToken cancellationToken)
     {
-        var todayEthiopia = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
-        var rangeResult = ResolveDateRange(fromDateRaw, toDateRaw, todayEthiopia);
-        if (rangeResult.Error is not null)
+        var todayEthiopia = ReportDateRangeHelper.GetTodayEthiopia();
+        var (error, fromDate, toDate, groupByDay, fromUtc, toEndExclusiveUtc) =
+            ReportDateRangeHelper.Resolve(fromDateRaw, toDateRaw, todayEthiopia);
+
+        if (error is not null)
         {
-            return ReportResult<RevenueReportDto>.Fail(rangeResult.Error);
+            return ReportResult<RevenueReportDto>.Fail(error);
         }
-
-        var (fromDate, toDate) = rangeResult.Range;
-        var totalDays = toDate.DayNumber - fromDate.DayNumber + 1;
-        var groupByDay = totalDays <= DailyGroupingThresholdDays;
-
-        // Ethiopia is UTC+3: convert Ethiopia calendar day boundaries to UTC for SQL filtering.
-        var fromUtc = fromDate.ToDateTime(TimeOnly.MinValue).AddHours(-3);
-        var toEndExclusiveUtc = toDate.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
 
         var raw = await repository.GetRevenueAggregationAsync(
             fromUtc,
@@ -62,6 +53,142 @@ public sealed class ReportService(IReportRepository repository)
             ByItemType: byItemType);
 
         return ReportResult<RevenueReportDto>.Success(dto);
+    }
+
+    public async Task<ReportResult<MembershipReportDto>> GetMembershipReportAsync(
+        string? fromDateRaw,
+        string? toDateRaw,
+        CancellationToken cancellationToken)
+    {
+        var todayEthiopia = ReportDateRangeHelper.GetTodayEthiopia();
+        var (error, fromDate, toDate, groupByDay, fromUtc, toEndExclusiveUtc) =
+            ReportDateRangeHelper.Resolve(fromDateRaw, toDateRaw, todayEthiopia);
+
+        if (error is not null)
+        {
+            return ReportResult<MembershipReportDto>.Fail(error);
+        }
+
+        var raw = await repository.GetMembershipAggregationAsync(
+            todayEthiopia,
+            fromUtc,
+            toEndExclusiveUtc,
+            groupByDay,
+            cancellationToken);
+
+        var byPeriod = BuildPeriods(fromDate, toDate, groupByDay, raw.PeriodRows)
+            .Select(p => new MembershipPeriodDto(p.Period, p.Label, p.Count, p.Revenue))
+            .ToList();
+
+        var byPackage = raw.PackageRows
+            .OrderByDescending(p => p.Revenue)
+            .ThenByDescending(p => p.Count)
+            .ThenBy(p => p.PackageName)
+            .Select(p => new MembershipPackageDto(p.PackageName, p.Count, RoundMoney(p.Revenue)))
+            .ToList();
+
+        var channelLookup = raw.ChannelRows.ToDictionary(c => c.Channel);
+        var byChannel = new[] { "Desk", "Online", "Unknown" }
+            .Select(ch =>
+            {
+                channelLookup.TryGetValue(ch, out var row);
+                return new MembershipChannelDto(ch, row?.Count ?? 0, RoundMoney(row?.Revenue ?? 0m));
+            })
+            .ToList();
+
+        var expiringSoon = raw.ExpiringSoonRows
+            .Select(r => new ExpiringMembershipDto(
+                r.CustomerName,
+                r.PackageName,
+                r.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                r.EndDate.DayNumber - todayEthiopia.DayNumber))
+            .ToList();
+
+        var dto = new MembershipReportDto(
+            FromDate: fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ToDate: toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            TodayEthiopia: todayEthiopia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            GroupBy: groupByDay ? "day" : "month",
+            NewSold: raw.NewSold,
+            SoldWithDiscount: raw.SoldWithDiscount,
+            TotalRevenue: RoundMoney(raw.TotalRevenue),
+            ActiveNow: raw.ActiveNow,
+            ScheduledCount: raw.ScheduledCount,
+            ExpiringIn7Days: raw.ExpiringIn7Days,
+            ExpiringSoonTotalCount: raw.ExpiringSoonTotalCount,
+            ByPeriod: byPeriod,
+            ByPackage: byPackage,
+            ByChannel: byChannel,
+            ExpiringSoon: expiringSoon);
+
+        return ReportResult<MembershipReportDto>.Success(dto);
+    }
+
+    public byte[] BuildMembershipCsv(MembershipReportDto report)
+    {
+        var csv = new CsvExportBuilder();
+        csv.AddTitleRow($"Membership Report ({report.FromDate} to {report.ToDate})");
+        csv.AddBlankRow();
+
+        csv.AddSection(
+            "Summary",
+            ["Metric", "Value"],
+            [
+                ["From Date", report.FromDate],
+                ["To Date", report.ToDate],
+                ["Group By", report.GroupBy],
+                ["New Memberships Sold", report.NewSold.ToString(CultureInfo.InvariantCulture)],
+                ["Sold With Discount", report.SoldWithDiscount.ToString(CultureInfo.InvariantCulture)],
+                ["Total Revenue (ETB)", FormatMoney(report.TotalRevenue)],
+                ["Active Today (Today)", report.ActiveNow.ToString(CultureInfo.InvariantCulture)],
+                ["Scheduled Start Later (Today)", report.ScheduledCount.ToString(CultureInfo.InvariantCulture)],
+                ["Expiring in 7 Days (Today)", report.ExpiringIn7Days.ToString(CultureInfo.InvariantCulture)],
+                ["Expiring in 30 Days Total (Today)", report.ExpiringSoonTotalCount.ToString(CultureInfo.InvariantCulture)]
+            ]);
+
+        csv.AddSection(
+            "By Period",
+            ["Period", "Label", "Memberships", "Revenue (ETB)"],
+            report.ByPeriod.Select(p => (IReadOnlyList<string>)
+            [
+                p.Period,
+                p.Label,
+                p.Count.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(p.Revenue)
+            ]));
+
+        csv.AddSection(
+            "By Package",
+            ["Package", "Memberships", "Revenue (ETB)"],
+            report.ByPackage.Select(p => (IReadOnlyList<string>)
+            [
+                p.PackageName,
+                p.Count.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(p.Revenue)
+            ]));
+
+        csv.AddSection(
+            "By Channel",
+            ["Channel", "Memberships", "Revenue (ETB)"],
+            report.ByChannel.Select(c => (IReadOnlyList<string>)
+            [
+                c.Channel,
+                c.Count.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(c.Revenue)
+            ]));
+
+        csv.AddSection(
+            "Expiring Soon",
+            ["Customer", "Package", "End Date", "Days Left"],
+            report.ExpiringSoon.Select(e => (IReadOnlyList<string>)
+            [
+                e.CustomerName,
+                e.PackageName,
+                e.EndDate,
+                e.DaysLeft.ToString(CultureInfo.InvariantCulture)
+            ]));
+
+        return csv.BuildUtf8WithBom();
     }
 
     public byte[] BuildRevenueCsv(RevenueReportDto report)
@@ -119,49 +246,6 @@ public sealed class ReportService(IReportRepository repository)
             ]));
 
         return csv.BuildUtf8WithBom();
-    }
-
-    private static (string? Error, (DateOnly From, DateOnly To) Range) ResolveDateRange(
-        string? fromDateRaw,
-        string? toDateRaw,
-        DateOnly todayEthiopia)
-    {
-        var hasFrom = !string.IsNullOrWhiteSpace(fromDateRaw);
-        var hasTo = !string.IsNullOrWhiteSpace(toDateRaw);
-
-        if (!hasFrom && !hasTo)
-        {
-            var firstOfMonth = new DateOnly(todayEthiopia.Year, todayEthiopia.Month, 1);
-            return (null, (firstOfMonth, todayEthiopia));
-        }
-
-        if (hasFrom != hasTo)
-        {
-            return ("Both fromDate and toDate must be provided together.", default);
-        }
-
-        if (!DateOnly.TryParseExact(fromDateRaw!.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fromDate))
-        {
-            return ("Invalid fromDate. Expected yyyy-MM-dd.", default);
-        }
-
-        if (!DateOnly.TryParseExact(toDateRaw!.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var toDate))
-        {
-            return ("Invalid toDate. Expected yyyy-MM-dd.", default);
-        }
-
-        if (fromDate > toDate)
-        {
-            return ("The start date must be before the end date.", default);
-        }
-
-        var days = toDate.DayNumber - fromDate.DayNumber + 1;
-        if (days > MaxRangeDays)
-        {
-            return ($"Please choose a range of at most {MaxRangeDays} days.", default);
-        }
-
-        return (null, (fromDate, toDate));
     }
 
     private static IReadOnlyList<RevenuePeriodDto> BuildPeriods(

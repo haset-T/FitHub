@@ -107,9 +107,9 @@ const OTHER_PERIODS_COLOR = '#94a3b8';
         @if (showTableHeader) {
           <div class="period-list-box">
             <div class="period-list-head">
-              <span>Period</span>
-              <span class="num">Payments</span>
-              <span class="num">Revenue</span>
+              <span>{{ tableColumn1Label }}</span>
+              <span class="num">{{ tableColumn2Label }}</span>
+              <span class="num">{{ tableColumn3Label }}</span>
             </div>
             <div class="period-list-body">
               @for (row of donutListRows; track row.label) {
@@ -518,6 +518,11 @@ export class ReportChartComponent {
   @Input() totalCount: number | null = null;
   @Input() maxSlices: number | null = null;
   @Input() showTableHeader = false;
+  @Input() tableColumn1Label = 'Period';
+  @Input() tableColumn2Label = 'Payments';
+  @Input() tableColumn3Label = 'Revenue';
+  @Input() otherLabel = 'Other periods';
+  @Input() countUnit = 'payments';
   @Input() formatTotalFn: ((val: number) => string) | null = null;
 
   hoveredSlice = signal<DonutSlice | null>(null);
@@ -575,15 +580,15 @@ export class ReportChartComponent {
       const formattedRest = this.formatTotalFn ? this.formatTotalFn(restValue) : `${restValue}`;
 
       for (const item of restItems) {
-        keyByLabel.set(item.label, { key: 'Other periods', color: OTHER_PERIODS_COLOR });
+        keyByLabel.set(item.label, { key: this.otherLabel, color: OTHER_PERIODS_COLOR });
       }
 
       slices.push({
-        key: 'Other periods',
-        label: 'Other periods',
+        key: this.otherLabel,
+        label: this.otherLabel,
         formattedValue: formattedRest,
         percent: `${(fraction * 100).toFixed(1)}%`,
-        subLabel: restCount > 0 ? `${restCount} payments` : undefined,
+        subLabel: restCount > 0 ? `${restCount} ${this.countUnit}` : undefined,
         color: OTHER_PERIODS_COLOR,
         dashArray: `${visibleLen} ${circumference - visibleLen}`,
         dashOffset: -offset
