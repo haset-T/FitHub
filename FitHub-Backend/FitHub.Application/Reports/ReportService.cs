@@ -345,6 +345,234 @@ public sealed class ReportService(IReportRepository repository)
 
     private static string FormatMoney(decimal value) =>
         RoundMoney(value).ToString("0.00", CultureInfo.InvariantCulture);
+
+    public async Task<ReportResult<DailyPassReportDto>> GetDailyPassReportAsync(
+        string? fromDateRaw,
+        string? toDateRaw,
+        CancellationToken cancellationToken)
+    {
+        var todayEthiopia = ReportDateRangeHelper.GetTodayEthiopia();
+        var (error, fromDate, toDate, groupByDay, fromUtc, toEndExclusiveUtc) =
+            ReportDateRangeHelper.Resolve(fromDateRaw, toDateRaw, todayEthiopia);
+
+        if (error is not null)
+        {
+            return ReportResult<DailyPassReportDto>.Fail(error);
+        }
+
+        var raw = await repository.GetDailyPassAggregationAsync(
+            todayEthiopia,
+            fromUtc,
+            toEndExclusiveUtc,
+            groupByDay,
+            cancellationToken);
+
+        var totalRevenue = RoundMoney(raw.TotalRevenue);
+        var averagePerPass = raw.PassesSold == 0
+            ? 0m
+            : RoundMoney(totalRevenue / raw.PassesSold);
+
+        var byPeriod = ReconcilePeriods(
+            BuildPeriods(fromDate, toDate, groupByDay, raw.PeriodRows)
+                .Select(p => new DailyPassPeriodDto(p.Period, p.Label, p.Count, p.Revenue))
+                .ToList(),
+            totalRevenue);
+
+        var byChannel = BuildDailyPassChannels(raw.ChannelRows, totalRevenue);
+        var byWeekday = BuildDailyPassWeekdays(raw.WeekdayRows, totalRevenue);
+
+        var upcomingList = raw.UpcomingPassesRows
+            .Select(r => new UpcomingDailyPassDto(
+                CustomerName: r.CustomerName,
+                PassDate: r.PassDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                Channel: r.Channel,
+                DaysFromToday: r.PassDate.DayNumber - todayEthiopia.DayNumber))
+            .ToList();
+
+        var dto = new DailyPassReportDto(
+            FromDate: fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ToDate: toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            TodayEthiopia: todayEthiopia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            GroupBy: groupByDay ? "day" : "month",
+            PassesSold: raw.PassesSold,
+            TotalRevenue: totalRevenue,
+            SoldWithDiscount: raw.SoldWithDiscount,
+            AveragePerPass: averagePerPass,
+            ValidToday: raw.ValidToday,
+            UpcomingPasses: raw.UpcomingPasses,
+            UpcomingPassesTotalCount: raw.UpcomingPassesTotalCount,
+            ByPeriod: byPeriod,
+            ByChannel: byChannel,
+            ByWeekday: byWeekday,
+            UpcomingPassesList: upcomingList);
+
+        return ReportResult<DailyPassReportDto>.Success(dto);
+    }
+
+    public byte[] BuildDailyPassCsv(DailyPassReportDto report)
+    {
+        var csv = new CsvExportBuilder();
+        csv.AddTitleRow($"Daily Pass Report ({report.FromDate} to {report.ToDate})");
+        csv.AddBlankRow();
+
+        csv.AddSection(
+            "Summary",
+            ["Metric", "Value"],
+            [
+                ["From Date", report.FromDate],
+                ["To Date", report.ToDate],
+                ["Today (Ethiopia)", report.TodayEthiopia],
+                ["Group By", report.GroupBy],
+                ["Passes Sold (In Range)", report.PassesSold.ToString(CultureInfo.InvariantCulture)],
+                ["Daily Pass Revenue (ETB)", FormatMoney(report.TotalRevenue)],
+                ["Average Per Pass (ETB)", FormatMoney(report.AveragePerPass)],
+                ["Sold With Discount (In Range)", report.SoldWithDiscount.ToString(CultureInfo.InvariantCulture)],
+                ["Valid Today (Today)", report.ValidToday.ToString(CultureInfo.InvariantCulture)],
+                ["Upcoming 7 Days (Today)", report.UpcomingPasses.ToString(CultureInfo.InvariantCulture)]
+            ]);
+
+        csv.AddSection(
+            "By period",
+            ["Period", "Label", "Passes", "Revenue (ETB)"],
+            report.ByPeriod.Select(row => (IReadOnlyList<string>)
+            [
+                row.Period,
+                row.Label,
+                row.Count.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(row.Revenue)
+            ]));
+
+        csv.AddSection(
+            "By channel",
+            ["Channel", "Passes", "Revenue (ETB)"],
+            report.ByChannel.Select(row => (IReadOnlyList<string>)
+            [
+                row.Channel,
+                row.Count.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(row.Revenue)
+            ]));
+
+        csv.AddSection(
+            "By weekday",
+            ["Weekday", "Passes", "Revenue (ETB)"],
+            report.ByWeekday.Select(row => (IReadOnlyList<string>)
+            [
+                row.Weekday,
+                row.Count.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(row.Revenue)
+            ]));
+
+        csv.AddSection(
+            "Upcoming passes",
+            ["Customer", "Pass date", "Channel", "Days from today"],
+            report.UpcomingPassesList.Select(row => (IReadOnlyList<string>)
+            [
+                row.CustomerName,
+                row.PassDate,
+                row.Channel,
+                row.DaysFromToday.ToString(CultureInfo.InvariantCulture)
+            ]));
+
+        return csv.BuildUtf8WithBom();
+    }
+
+    private static IReadOnlyList<DailyPassPeriodDto> ReconcilePeriods(
+        List<DailyPassPeriodDto> rows,
+        decimal targetTotal)
+    {
+        if (rows.Count == 0)
+        {
+            return rows;
+        }
+
+        var diff = targetTotal - rows.Sum(r => r.Revenue);
+        if (diff != 0m)
+        {
+            var last = rows[^1];
+            rows[^1] = last with { Revenue = last.Revenue + diff };
+        }
+
+        return rows;
+    }
+
+    private static IReadOnlyList<DailyPassChannelDto> BuildDailyPassChannels(
+        IReadOnlyList<DailyPassChannelAggregateRow> rows,
+        decimal targetTotal)
+    {
+        string[] orderedChannels = ["Desk", "Online", "Unknown"];
+        var lookup = rows.ToDictionary(r => r.Channel, StringComparer.OrdinalIgnoreCase);
+
+        var result = new List<DailyPassChannelDto>(orderedChannels.Length);
+        foreach (var channel in orderedChannels)
+        {
+            if (lookup.TryGetValue(channel, out var row))
+            {
+                result.Add(new DailyPassChannelDto(channel, row.Count, RoundMoney(row.Revenue)));
+            }
+            else
+            {
+                result.Add(new DailyPassChannelDto(channel, 0, 0m));
+            }
+        }
+
+        var diff = targetTotal - result.Sum(r => r.Revenue);
+        if (diff != 0m)
+        {
+            var targetIndex = result.FindLastIndex(r => r.Count > 0 || r.Revenue != 0m);
+            if (targetIndex < 0)
+            {
+                targetIndex = result.Count - 1;
+            }
+            var target = result[targetIndex];
+            result[targetIndex] = target with { Revenue = target.Revenue + diff };
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<DailyPassWeekdayDto> BuildDailyPassWeekdays(
+        IReadOnlyList<DailyPassWeekdayAggregateRow> rows,
+        decimal targetTotal)
+    {
+        DayOfWeek[] orderedDays =
+        [
+            DayOfWeek.Monday,
+            DayOfWeek.Tuesday,
+            DayOfWeek.Wednesday,
+            DayOfWeek.Thursday,
+            DayOfWeek.Friday,
+            DayOfWeek.Saturday,
+            DayOfWeek.Sunday
+        ];
+
+        var lookup = rows.ToDictionary(r => r.Weekday);
+        var result = new List<DailyPassWeekdayDto>(orderedDays.Length);
+        foreach (var day in orderedDays)
+        {
+            if (lookup.TryGetValue(day, out var row))
+            {
+                result.Add(new DailyPassWeekdayDto(day.ToString(), row.Count, RoundMoney(row.Revenue)));
+            }
+            else
+            {
+                result.Add(new DailyPassWeekdayDto(day.ToString(), 0, 0m));
+            }
+        }
+
+        var diff = targetTotal - result.Sum(r => r.Revenue);
+        if (diff != 0m)
+        {
+            var targetIndex = result.FindLastIndex(r => r.Count > 0 || r.Revenue != 0m);
+            if (targetIndex < 0)
+            {
+                targetIndex = result.Count - 1;
+            }
+            var target = result[targetIndex];
+            result[targetIndex] = target with { Revenue = target.Revenue + diff };
+        }
+
+        return result;
+    }
 }
 
 public sealed record ReportResult<T>(T? Value, string? Error)

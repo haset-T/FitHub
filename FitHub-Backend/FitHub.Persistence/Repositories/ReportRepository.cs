@@ -294,4 +294,168 @@ public sealed class ReportRepository(FitHubDbContext db) : IReportRepository
             ChannelRows: channelRows,
             ExpiringSoonRows: expiringSoonRows);
     }
+
+    public async Task<DailyPassRawAggregation> GetDailyPassAggregationAsync(
+        DateOnly todayEthiopia,
+        DateTime fromUtc,
+        DateTime toEndExclusiveUtc,
+        bool groupByDay,
+        CancellationToken cancellationToken)
+    {
+        var baseQuery = db.DailyPasses
+            .AsNoTracking()
+            .Select(dp => new
+            {
+                dp.Id,
+                dp.PassDate,
+                PurchaseUtc = dp.Payment.Status == PaymentStatus.Paid
+                    ? (dp.Payment.PaidAtUtc ?? dp.Payment.CreatedAtUtc)
+                    : dp.CreatedAtUtc,
+                Channel = dp.Payment.Status == PaymentStatus.Paid
+                    ? (dp.Payment.PaymentMethod == PaymentMethod.Chapa ? "Online" : "Desk")
+                    : "Unknown",
+                HasDiscount = dp.Payment.Status == PaymentStatus.Paid
+                    && dp.Payment.Items.Any(i =>
+                        i.ItemType == PaymentItemType.DailyPass
+                        && i.OriginalUnitPrice != null
+                        && i.DiscountPercentage > 0),
+                PassRevenue = dp.Payment.Status != PaymentStatus.Paid
+                    ? 0m
+                    : dp.Payment.Items.Any(i => i.ItemType == PaymentItemType.DailyPass)
+                        ? (dp.Payment.Items
+                            .Where(i => i.ItemType == PaymentItemType.DailyPass)
+                            .Sum(i => i.Quantity) > 0
+                            ? dp.Payment.Items
+                                .Where(i => i.ItemType == PaymentItemType.DailyPass)
+                                .Sum(i => i.LineTotal)
+                              / dp.Payment.Items
+                                .Where(i => i.ItemType == PaymentItemType.DailyPass)
+                                .Sum(i => i.Quantity)
+                            : 0m)
+                        : (!dp.Payment.Items.Any() && dp.Payment.CustomerMembershipId == null)
+                            ? dp.Payment.AmountPaid / db.DailyPasses.Count(d2 => d2.PaymentId == dp.PaymentId)
+                            : 0m
+            })
+            .Where(x => x.PurchaseUtc >= fromUtc && x.PurchaseUtc < toEndExclusiveUtc);
+
+        var summary = await baseQuery
+            .GroupBy(_ => 1)
+            .OrderBy(g => g.Key)
+            .Select(g => new
+            {
+                PassesSold = g.Count(),
+                TotalRevenue = g.Sum(x => x.PassRevenue),
+                SoldWithDiscount = g.Count(x => x.HasDiscount)
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        List<PeriodAggregateRow> periodRows;
+        if (groupByDay)
+        {
+            periodRows = await baseQuery
+                .GroupBy(x => new
+                {
+                    Year = x.PurchaseUtc.AddHours(3).Year,
+                    Month = x.PurchaseUtc.AddHours(3).Month,
+                    Day = x.PurchaseUtc.AddHours(3).Day
+                })
+                .Select(g => new PeriodAggregateRow(
+                    g.Key.Year,
+                    g.Key.Month,
+                    g.Key.Day,
+                    g.Sum(x => x.PassRevenue),
+                    g.Count()))
+                .ToListAsync(cancellationToken);
+        }
+        else
+        {
+            periodRows = await baseQuery
+                .GroupBy(x => new
+                {
+                    Year = x.PurchaseUtc.AddHours(3).Year,
+                    Month = x.PurchaseUtc.AddHours(3).Month
+                })
+                .Select(g => new PeriodAggregateRow(
+                    g.Key.Year,
+                    g.Key.Month,
+                    null,
+                    g.Sum(x => x.PassRevenue),
+                    g.Count()))
+                .ToListAsync(cancellationToken);
+        }
+
+        var channelRows = await baseQuery
+            .GroupBy(x => x.Channel)
+            .Select(g => new DailyPassChannelAggregateRow(
+                g.Key,
+                g.Count(),
+                g.Sum(x => x.PassRevenue)))
+            .ToListAsync(cancellationToken);
+
+        var passDateRows = await baseQuery
+            .GroupBy(x => x.PassDate)
+            .Select(g => new
+            {
+                PassDate = g.Key,
+                Count = g.Count(),
+                Revenue = g.Sum(x => x.PassRevenue)
+            })
+            .ToListAsync(cancellationToken);
+
+        var weekdayRows = passDateRows
+            .GroupBy(r => r.PassDate.DayOfWeek)
+            .Select(g => new DailyPassWeekdayAggregateRow(
+                g.Key,
+                g.Sum(r => r.Count),
+                g.Sum(r => r.Revenue)))
+            .ToList();
+
+        var todayPlus7 = todayEthiopia.AddDays(7);
+
+        var validToday = await db.DailyPasses
+            .AsNoTracking()
+            .CountAsync(
+                dp => dp.Payment.Status == PaymentStatus.Paid && dp.PassDate == todayEthiopia,
+                cancellationToken);
+
+        var upcomingPasses = await db.DailyPasses
+            .AsNoTracking()
+            .CountAsync(
+                dp => dp.Payment.Status == PaymentStatus.Paid
+                    && dp.PassDate > todayEthiopia
+                    && dp.PassDate <= todayPlus7,
+                cancellationToken);
+
+        var upcomingQuery = db.DailyPasses
+            .AsNoTracking()
+            .Where(dp => dp.Payment.Status == PaymentStatus.Paid
+                && dp.PassDate >= todayEthiopia
+                && dp.PassDate <= todayPlus7);
+
+        var upcomingTotalCount = await upcomingQuery.CountAsync(cancellationToken);
+
+        var upcomingRows = await upcomingQuery
+            .OrderBy(dp => dp.PassDate)
+            .ThenBy(dp => dp.CustomerRecord != null ? dp.CustomerRecord.FullName : "-")
+            .Take(200)
+            .Select(dp => new UpcomingDailyPassRawRow(
+                dp.CustomerRecord != null && !string.IsNullOrWhiteSpace(dp.CustomerRecord.FullName)
+                    ? dp.CustomerRecord.FullName
+                    : "-",
+                dp.PassDate,
+                dp.Payment.PaymentMethod == PaymentMethod.Chapa ? "Online" : "Desk"))
+            .ToListAsync(cancellationToken);
+
+        return new DailyPassRawAggregation(
+            PassesSold: summary?.PassesSold ?? 0,
+            TotalRevenue: summary?.TotalRevenue ?? 0m,
+            SoldWithDiscount: summary?.SoldWithDiscount ?? 0,
+            ValidToday: validToday,
+            UpcomingPasses: upcomingPasses,
+            UpcomingPassesTotalCount: upcomingTotalCount,
+            PeriodRows: periodRows,
+            ChannelRows: channelRows,
+            WeekdayRows: weekdayRows,
+            UpcomingPassesRows: upcomingRows);
+    }
 }

@@ -18,6 +18,7 @@ import { AdminPayments } from './admin/admin-payments';
 import { AdminRevenueReport } from './admin/reports/revenue/admin-revenue-report';
 import { AdminMembershipReport } from './admin/reports/membership/admin-membership-report';
 import { AdminTrainerReport } from './admin/reports/trainers/admin-trainer-report';
+import { AdminDailyPassReport } from './admin/reports/dailypass/admin-daily-pass-report';
 import { AdminStaff } from './admin/admin-staff';
 import { AdminPlaceholder } from './admin/admin-placeholder';
 import { AdminTrainers } from './admin/admin-trainers';
@@ -84,7 +85,7 @@ export const routes: Routes = [
       { path: 'reports/membership', component: AdminMembershipReport },
       { path: 'reports/trainers', component: AdminTrainerReport },
       { path: 'reports/discounts', component: AdminPlaceholder, data: { title: 'Discount Usage Report' } },
-      { path: 'reports/daily-pass', component: AdminPlaceholder, data: { title: 'Daily Pass Report' } },
+      { path: 'reports/daily-pass', component: AdminDailyPassReport },
       { path: 'audit-log', component: AdminPlaceholder, data: { title: 'Audit Log' } },
       { path: 'settings', component: AdminPlaceholder, data: { title: 'Policy Settings' } },
       { path: 'account', component: AdminPlaceholder, data: { title: 'My Account' } }

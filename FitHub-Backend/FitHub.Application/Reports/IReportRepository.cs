@@ -16,7 +16,41 @@ public interface IReportRepository
         DateTime toEndExclusiveUtc,
         bool groupByDay,
         CancellationToken cancellationToken);
+
+    Task<DailyPassRawAggregation> GetDailyPassAggregationAsync(
+        DateOnly todayEthiopia,
+        DateTime fromUtc,
+        DateTime toEndExclusiveUtc,
+        bool groupByDay,
+        CancellationToken cancellationToken);
 }
+
+public sealed record DailyPassRawAggregation(
+    int PassesSold,
+    decimal TotalRevenue,
+    int SoldWithDiscount,
+    int ValidToday,
+    int UpcomingPasses,
+    int UpcomingPassesTotalCount,
+    IReadOnlyList<PeriodAggregateRow> PeriodRows,
+    IReadOnlyList<DailyPassChannelAggregateRow> ChannelRows,
+    IReadOnlyList<DailyPassWeekdayAggregateRow> WeekdayRows,
+    IReadOnlyList<UpcomingDailyPassRawRow> UpcomingPassesRows);
+
+public sealed record DailyPassChannelAggregateRow(
+    string Channel,
+    int Count,
+    decimal Revenue);
+
+public sealed record DailyPassWeekdayAggregateRow(
+    DayOfWeek Weekday,
+    int Count,
+    decimal Revenue);
+
+public sealed record UpcomingDailyPassRawRow(
+    string CustomerName,
+    DateOnly PassDate,
+    string Channel);
 
 public sealed record MembershipRawAggregation(
     int NewSold,

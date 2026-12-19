@@ -85,4 +85,42 @@ public class ReportsController(ReportService service) : ControllerBase
         var fileName = $"membership_{result.Value.FromDate}_to_{result.Value.ToDate}.csv";
         return File(bytes, "text/csv; charset=utf-8", fileName);
     }
+
+    [HttpGet("dailypass")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<DailyPassReportDto>> GetDailyPass(
+        [FromQuery] string? fromDate,
+        [FromQuery] string? toDate,
+        CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        var result = await service.GetDailyPassReportAsync(fromDate, toDate, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpGet("dailypass/export")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> ExportDailyPassCsv(
+        [FromQuery] string? fromDate,
+        [FromQuery] string? toDate,
+        CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        var result = await service.GetDailyPassReportAsync(fromDate, toDate, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var bytes = service.BuildDailyPassCsv(result.Value);
+        var fileName = $"dailypass_{result.Value.FromDate}_to_{result.Value.ToDate}.csv";
+        return File(bytes, "text/csv; charset=utf-8", fileName);
+    }
 }
