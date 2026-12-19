@@ -34,6 +34,18 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
                 cancellationToken);
     }
 
+    public Task<bool> HasPaidDiscountUsageAsync(
+        int customerRecordId,
+        int discountOfferId,
+        CancellationToken cancellationToken)
+    {
+        return context.PaymentItems.AnyAsync(
+            i => i.DiscountOfferId == discountOfferId
+                 && i.Payment.CustomerRecordId == customerRecordId
+                 && i.Payment.Status == PaymentStatus.Paid,
+            cancellationToken);
+    }
+
     public async Task AddAsync(CustomerMembership membership, Payment payment, CancellationToken cancellationToken)
     {
         context.CustomerMemberships.Add(membership);
@@ -63,10 +75,9 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
             """,
             cancellationToken);
 
-        var alreadyUsed = await context.PaymentItems.AnyAsync(
-            i => i.DiscountOfferId == discountOfferId
-                 && i.Payment.CustomerRecordId == payment.CustomerRecordId
-                 && i.Payment.Status == PaymentStatus.Paid,
+        var alreadyUsed = await HasPaidDiscountUsageAsync(
+            payment.CustomerRecordId,
+            discountOfferId,
             cancellationToken);
 
         if (alreadyUsed)

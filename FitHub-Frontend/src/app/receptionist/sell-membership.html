@@ -36,6 +36,9 @@
               <dt>Amount paid</dt>
               <dd>ETB {{ result.amountPaid | number: '1.2-2' }}</dd>
             </div>
+            @if (quotedPriceDiffered()) {
+              <p class="error-text">The price changed since the quote. Please collect the amount shown above.</p>
+            }
             <div>
               <dt>Payment method</dt>
               <dd>{{ formatPaymentMethod(result.paymentMethod) }}</dd>
@@ -130,6 +133,34 @@
           </section>
 
           <section class="section">
+            <span class="section-label">PRICE</span>
+            @if (isLoadingQuote()) {
+              <p class="muted">Checking price...</p>
+            } @else if (quoteError()) {
+              <p class="muted">{{ quoteError() }}</p>
+            } @else if (quote(); as q) {
+              @if (q.finalPrice !== null) {
+                <div>
+                  <span style="text-decoration: line-through; opacity: 0.7; margin-right: 0.5rem;">
+                    ETB {{ q.originalPrice | number: '1.2-2' }}
+                  </span>
+                  <strong>ETB {{ q.finalPrice | number: '1.2-2' }}</strong>
+                  <span class="muted"> ({{ q.discountPercentage }}% off · {{ q.discountOfferName }})</span>
+                </div>
+              } @else {
+                <div>
+                  <strong>ETB {{ q.regularPrice | number: '1.2-2' }}</strong>
+                  @if (q.discountMessage) {
+                    <p class="muted">{{ q.discountMessage }}</p>
+                  }
+                </div>
+              }
+            } @else {
+              <p class="muted">Select customer, package, and start date to see price.</p>
+            }
+          </section>
+
+          <section class="section">
             <span class="section-label">PAYMENT</span>
             <div class="payment-options">
               <button
@@ -153,7 +184,7 @@
             @if (selectedPackage(); as pkg) {
               <div class="total-row">
                 <span class="muted">Total Amount</span>
-                <strong class="total-amount">ETB {{ pkg.price | number: '1.2-2' }}</strong>
+                <strong class="total-amount">ETB {{ (quote()?.finalPrice ?? quote()?.regularPrice ?? pkg.price) | number: '1.2-2' }}</strong>
               </div>
             }
           </section>

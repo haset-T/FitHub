@@ -50,6 +50,20 @@ export interface CustomerMembershipResponse {
   status: string;
   amountPaid: number;
   paymentMethod: PaymentMethod;
+  originalPrice?: number | null;
+  discountPercentage?: number | null;
+  finalPrice?: number | null;
+  discountOfferName?: string | null;
+  discountMessage?: string | null;
+}
+
+export interface MembershipQuote {
+  regularPrice: number;
+  originalPrice: number | null;
+  discountPercentage: number | null;
+  finalPrice: number | null;
+  discountOfferName: string | null;
+  discountMessage: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -81,5 +95,18 @@ export class ReceptionistService {
     return this.auth.withCsrf(
       this.http.post<CustomerMembershipResponse>('/api/customer-memberships', request)
     );
+  }
+
+  getQuote(customerRecordId: number, membershipPackageId: number, startDate: string | null) {
+    let params = new HttpParams()
+      .set('customerRecordId', customerRecordId)
+      .set('membershipPackageId', membershipPackageId);
+    if (startDate) {
+      params = params.set('startDate', startDate);
+    }
+    return this.http.get<MembershipQuote>('/api/customer-memberships/quote', {
+      params,
+      headers: { 'Cache-Control': 'no-store' }
+    });
   }
 }

@@ -46,6 +46,40 @@ public class CustomerMembershipsController(CustomerMembershipService service) : 
     }
 
     [Authorize(Roles = Roles.Receptionist)]
+    [HttpGet("quote")]
+    public async Task<ActionResult<MembershipQuoteDto>> GetQuote(
+        [FromQuery] int customerRecordId,
+        [FromQuery] int membershipPackageId,
+        [FromQuery] DateOnly? startDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        var result = await service.GetQuoteAsync(
+            customerRecordId,
+            membershipPackageId,
+            startDate,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            QuoteMembershipStatus.CustomerNotFound => Problem(
+                detail: "Customer record not found.",
+                statusCode: StatusCodes.Status404NotFound),
+            QuoteMembershipStatus.PackageNotFound => Problem(
+                detail: "Membership package not found.",
+                statusCode: StatusCodes.Status404NotFound),
+            QuoteMembershipStatus.PackageInactive => Problem(
+                detail: "Membership package is not active.",
+                statusCode: StatusCodes.Status400BadRequest),
+            QuoteMembershipStatus.StartDateInPast => Problem(
+                detail: "Start date cannot be in the past.",
+                statusCode: StatusCodes.Status400BadRequest),
+            _ => Ok(result.Quote)
+        };
+    }
+
+    [Authorize(Roles = Roles.Receptionist)]
     [HttpGet("recent")]
     public async Task<ActionResult<IReadOnlyList<RecentMembershipDto>>> GetRecent(
         [FromQuery] int page = 1,

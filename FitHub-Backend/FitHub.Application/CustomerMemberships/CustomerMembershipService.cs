@@ -17,6 +17,27 @@ public record AssignMembershipResult(
     AssignMembershipStatus Status,
     CustomerMembershipDto? Membership = null);
 
+public enum QuoteMembershipStatus
+{
+    Ok,
+    CustomerNotFound,
+    PackageNotFound,
+    PackageInactive,
+    StartDateInPast
+}
+
+public record QuoteMembershipResult(
+    QuoteMembershipStatus Status,
+    MembershipQuoteDto? Quote = null);
+
+internal record EvaluatedDiscount(
+    decimal? OriginalPrice,
+    decimal? DiscountPercentage,
+    decimal? FinalPrice,
+    int? DiscountOfferId,
+    string? DiscountOfferName,
+    string? DiscountMessage);
+
 public class CustomerMembershipService(
     ICustomerMembershipRepository repository,
     IDiscountOfferRepository discountOfferRepository)
@@ -86,35 +107,27 @@ public class CustomerMembershipService(
             LineTotal = package.Price
         };
 
-        decimal? originalPrice = null;
-        decimal? discountPercentage = null;
-        decimal? finalPrice = null;
-        string? discountOfferName = null;
-        string? discountMessage = null;
+        var discount = await EvaluateDiscountAsync(
+            request.CustomerRecordId,
+            package,
+            startDate,
+            today,
+            checkPaidUsage: false,
+            cancellationToken);
 
-        var runningOffer = await discountOfferRepository.GetRunningOfferForPackageAsync(
-            package.Id, today, cancellationToken);
-        if (runningOffer is not null)
+        decimal? originalPrice = discount.OriginalPrice;
+        decimal? discountPercentage = discount.DiscountPercentage;
+        decimal? finalPrice = discount.FinalPrice;
+        string? discountOfferName = discount.DiscountOfferName;
+        string? discountMessage = discount.DiscountMessage;
+
+        if (discount.DiscountOfferId.HasValue && discount.FinalPrice.HasValue)
         {
-            if (!DiscountOfferService.IsStartDateInDiscountWindow(startDate, today))
-            {
-                discountMessage = "This offer applies to memberships starting this month or next month. The regular price applies.";
-            }
-            else
-            {
-                var offerPackage = runningOffer.Packages.First(p => p.MembershipPackageId == package.Id);
-                var discounted = DiscountOfferService.CalculateDiscountedPrice(package.Price, offerPackage.Percentage);
-                originalPrice = package.Price;
-                discountPercentage = offerPackage.Percentage;
-                finalPrice = discounted;
-                discountOfferName = runningOffer.Name;
-
-                item.OriginalUnitPrice = package.Price;
-                item.DiscountPercentage = offerPackage.Percentage;
-                item.DiscountOfferId = runningOffer.Id;
-                item.UnitPrice = discounted;
-                item.LineTotal = discounted;
-            }
+            item.OriginalUnitPrice = discount.OriginalPrice;
+            item.DiscountPercentage = discount.DiscountPercentage;
+            item.DiscountOfferId = discount.DiscountOfferId;
+            item.UnitPrice = discount.FinalPrice.Value;
+            item.LineTotal = discount.FinalPrice.Value;
         }
 
         var payment = new Payment
@@ -175,6 +188,106 @@ public class CustomerMembershipService(
                 finalPrice,
                 discountOfferName,
                 discountMessage));
+    }
+
+    public async Task<QuoteMembershipResult> GetQuoteAsync(
+        int customerRecordId,
+        int membershipPackageId,
+        DateOnly? startDate,
+        CancellationToken cancellationToken)
+    {
+        if (!await repository.CustomerExistsAsync(customerRecordId, cancellationToken))
+        {
+            return new(QuoteMembershipStatus.CustomerNotFound);
+        }
+
+        var package = await repository.GetPackageByIdAsync(membershipPackageId, cancellationToken);
+        if (package is null)
+        {
+            return new(QuoteMembershipStatus.PackageNotFound);
+        }
+
+        if (!package.IsActive)
+        {
+            return new(QuoteMembershipStatus.PackageInactive);
+        }
+
+        var today = DiscountOfferService.TodayEthiopia();
+        var effectiveStartDate = startDate ?? today;
+
+        if (effectiveStartDate < today)
+        {
+            return new(QuoteMembershipStatus.StartDateInPast);
+        }
+
+        var discount = await EvaluateDiscountAsync(
+            customerRecordId,
+            package,
+            effectiveStartDate,
+            today,
+            checkPaidUsage: true,
+            cancellationToken);
+
+        return new(
+            QuoteMembershipStatus.Ok,
+            new MembershipQuoteDto(
+                package.Price,
+                discount.OriginalPrice,
+                discount.DiscountPercentage,
+                discount.FinalPrice,
+                discount.DiscountOfferName,
+                discount.DiscountMessage));
+    }
+
+    private async Task<EvaluatedDiscount> EvaluateDiscountAsync(
+        int customerRecordId,
+        MembershipPackage package,
+        DateOnly startDate,
+        DateOnly today,
+        bool checkPaidUsage,
+        CancellationToken cancellationToken)
+    {
+        var runningOffer = await discountOfferRepository.GetRunningOfferForPackageAsync(
+            package.Id, today, cancellationToken);
+
+        if (runningOffer is null)
+        {
+            return new(null, null, null, null, null, null);
+        }
+
+        if (!DiscountOfferService.IsStartDateInDiscountWindow(startDate, today))
+        {
+            return new(
+                null,
+                null,
+                null,
+                null,
+                null,
+                "This offer applies to memberships starting this month or next month. The regular price applies.");
+        }
+
+        if (checkPaidUsage &&
+            await repository.HasPaidDiscountUsageAsync(customerRecordId, runningOffer.Id, cancellationToken))
+        {
+            return new(
+                null,
+                null,
+                null,
+                null,
+                null,
+                "You already used this offer. The regular price applies.");
+        }
+
+        var offerPackage = runningOffer.Packages.First(p => p.MembershipPackageId == package.Id);
+        var discounted = DiscountOfferService.CalculateDiscountedPrice(package.Price, offerPackage.Percentage);
+
+        return new(
+            package.Price,
+            offerPackage.Percentage,
+            discounted,
+            runningOffer.Id,
+            runningOffer.Name,
+            null);
     }
 
     public async Task<IReadOnlyList<MyMembershipDto>> GetMyMembershipsAsync(

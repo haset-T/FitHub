@@ -9,6 +9,7 @@ import { MembershipPackageService } from '../membership-packages/membership-pack
 import {
   CustomerMembershipResponse,
   CustomerSearchResult,
+  MembershipQuote,
   PaymentMethod,
   ReceptionistService
 } from './receptionist.service';
@@ -78,6 +79,12 @@ export class SellMembership implements OnInit {
   protected readonly uncertainError = signal(false);
   protected readonly saleResult = signal<CustomerMembershipResponse | null>(null);
 
+  protected readonly quote = signal<MembershipQuote | null>(null);
+  protected readonly isLoadingQuote = signal(false);
+  protected readonly quoteError = signal('');
+  protected readonly quotedPriceDiffered = signal(false);
+  private quoteRequestId = 0;
+
   protected readonly form = this.fb.group({
     membershipPackageId: this.fb.control<number | null>(null, [Validators.required]),
     startDate: this.fb.nonNullable.control(this.today, [Validators.required]),
@@ -115,6 +122,7 @@ export class SellMembership implements OnInit {
 
     this.form.controls.startDate.valueChanges.subscribe(val => {
       this.startDateValue.set(val);
+      this.refreshQuote();
     });
   }
 
@@ -125,6 +133,7 @@ export class SellMembership implements OnInit {
   selectPackage(pkg: MembershipPackage) {
     this.form.controls.membershipPackageId.setValue(pkg.id);
     this.selectedPackageId.set(pkg.id);
+    this.refreshQuote();
   }
 
   setPaymentMethod(method: PaymentMethod) {
@@ -158,6 +167,7 @@ export class SellMembership implements OnInit {
     this.searchResults.set([]);
     this.submitError.set('');
     this.uncertainError.set(false);
+    this.refreshQuote();
   }
 
   clearCustomer() {
@@ -165,6 +175,7 @@ export class SellMembership implements OnInit {
     this.saleResult.set(null);
     this.submitError.set('');
     this.uncertainError.set(false);
+    this.clearQuote();
   }
 
   submit() {
@@ -190,6 +201,11 @@ export class SellMembership implements OnInit {
       })
       .subscribe({
         next: response => {
+          const quoted = this.quote();
+          const expectedPrice = quoted ? (quoted.finalPrice ?? quoted.regularPrice) : null;
+          this.quotedPriceDiffered.set(
+            expectedPrice !== null && response.amountPaid !== expectedPrice
+          );
           this.saleResult.set(response);
           this.isSubmitting.set(false);
           this.sold.emit();
@@ -231,10 +247,59 @@ export class SellMembership implements OnInit {
     this.selectedPackageId.set(null);
     this.submitError.set('');
     this.uncertainError.set(false);
+    this.quotedPriceDiffered.set(false);
+    this.clearQuote();
     this.form.reset({
       membershipPackageId: null,
       startDate: this.today,
       paymentMethod: 0
+    });
+  }
+
+  private clearQuote() {
+    this.quoteRequestId++;
+    this.quote.set(null);
+    this.isLoadingQuote.set(false);
+    this.quoteError.set('');
+  }
+
+  private refreshQuote() {
+    const customer = this.selectedCustomer();
+    const packageId = this.selectedPackageId();
+    const startDate = this.startDateValue();
+
+    if (!customer || packageId === null || !startDate) {
+      this.clearQuote();
+      return;
+    }
+
+    const requestId = ++this.quoteRequestId;
+    this.isLoadingQuote.set(true);
+    this.quoteError.set('');
+
+    this.receptionistService.getQuote(customer.id, packageId, startDate).subscribe({
+      next: result => {
+        if (requestId !== this.quoteRequestId) {
+          return;
+        }
+        this.quote.set(result);
+        this.isLoadingQuote.set(false);
+      },
+      error: (err: unknown) => {
+        if (requestId !== this.quoteRequestId) {
+          return;
+        }
+        this.quote.set(null);
+        this.isLoadingQuote.set(false);
+        if (err instanceof HttpErrorResponse && (err.status === 400 || err.status === 404)) {
+          const detail = err.error?.detail;
+          if (typeof detail === 'string' && detail.trim()) {
+            this.quoteError.set(detail);
+            return;
+          }
+        }
+        this.quoteError.set('The final price will be confirmed by the server.');
+      }
     });
   }
 

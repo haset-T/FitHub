@@ -14,6 +14,11 @@ public interface ICustomerMembershipRepository
         DateOnly endDate,
         CancellationToken cancellationToken);
 
+    Task<bool> HasPaidDiscountUsageAsync(
+        int customerRecordId,
+        int discountOfferId,
+        CancellationToken cancellationToken);
+
     Task AddAsync(CustomerMembership membership, Payment payment, CancellationToken cancellationToken);
 
     Task<bool> TryAddDiscountedAsync(
