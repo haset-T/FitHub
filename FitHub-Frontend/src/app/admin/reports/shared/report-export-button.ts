@@ -11,6 +11,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
         type="button"
         class="export-btn"
         [disabled]="disabled || downloading"
+        [attr.title]="disabled && disabledTooltip ? disabledTooltip : null"
         (click)="exportCsv.emit()"
       >
         {{ downloading ? 'Downloading...' : 'Download CSV' }}
@@ -19,6 +20,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
         type="button"
         class="export-btn"
         [disabled]="disabled"
+        [attr.title]="disabled && disabledTooltip ? disabledTooltip : null"
         (click)="printReport()"
       >
         Print / Save as PDF
@@ -63,6 +65,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 export class ReportExportButtonComponent {
   @Input() downloading = false;
   @Input() disabled = false;
+  @Input() disabledTooltip = '';
   @Input() error: string | null = null;
   @Output() exportCsv = new EventEmitter<void>();
 
