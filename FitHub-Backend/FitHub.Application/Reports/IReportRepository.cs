@@ -23,7 +23,56 @@ public interface IReportRepository
         DateTime toEndExclusiveUtc,
         bool groupByDay,
         CancellationToken cancellationToken);
+
+    Task<DiscountRawAggregation> GetDiscountAggregationAsync(
+        DateOnly todayEthiopia,
+        DateTime fromUtc,
+        DateTime toEndExclusiveUtc,
+        bool groupByDay,
+        CancellationToken cancellationToken);
 }
+
+public sealed record DiscountRawAggregation(
+    int DiscountedItems,
+    int PaymentsWithDiscount,
+    decimal TotalDiscountGiven,
+    decimal RevenueFromDiscounted,
+    decimal TotalOriginalAmount,
+    int RunningOffers,
+    int UpcomingOffers,
+    int OffersTotalCount,
+    IReadOnlyList<PeriodAggregateRow> PeriodRows,
+    IReadOnlyList<DiscountOfferAggregateRow> OfferRows,
+    IReadOnlyList<DiscountItemTypeAggregateRow> ItemTypeRows,
+    IReadOnlyList<DiscountChannelAggregateRow> ChannelRows,
+    IReadOnlyList<DiscountOfferRawRow> OffersListRows);
+
+public sealed record DiscountOfferAggregateRow(
+    int? OfferId,
+    string OfferName,
+    int Items,
+    decimal DiscountGiven,
+    decimal Revenue);
+
+public sealed record DiscountItemTypeAggregateRow(
+    PaymentItemType ItemType,
+    int Items,
+    decimal DiscountGiven);
+
+public sealed record DiscountChannelAggregateRow(
+    string Channel,
+    int Items,
+    decimal DiscountGiven);
+
+public sealed record DiscountOfferRawRow(
+    int Id,
+    string Name,
+    string PackageName,
+    decimal DiscountPercent,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    int ItemsInRange,
+    decimal DiscountGivenInRange);
 
 public sealed record DailyPassRawAggregation(
     int PassesSold,

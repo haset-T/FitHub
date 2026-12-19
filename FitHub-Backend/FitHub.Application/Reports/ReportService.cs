@@ -573,6 +573,301 @@ public sealed class ReportService(IReportRepository repository)
 
         return result;
     }
+
+    public async Task<ReportResult<DiscountReportDto>> GetDiscountReportAsync(
+        string? fromDateRaw,
+        string? toDateRaw,
+        CancellationToken cancellationToken)
+    {
+        var todayEthiopia = ReportDateRangeHelper.GetTodayEthiopia();
+        var (error, fromDate, toDate, groupByDay, fromUtc, toEndExclusiveUtc) =
+            ReportDateRangeHelper.Resolve(fromDateRaw, toDateRaw, todayEthiopia);
+
+        if (error is not null)
+        {
+            return ReportResult<DiscountReportDto>.Fail(error);
+        }
+
+        var raw = await repository.GetDiscountAggregationAsync(
+            todayEthiopia,
+            fromUtc,
+            toEndExclusiveUtc,
+            groupByDay,
+            cancellationToken);
+
+        var totalDiscountGiven = RoundMoney(raw.TotalDiscountGiven);
+        var revenueFromDiscounted = RoundMoney(raw.RevenueFromDiscounted);
+        var totalOriginalAmount = RoundMoney(raw.TotalOriginalAmount);
+
+        var averageDiscountPercent = totalOriginalAmount == 0m
+            ? 0m
+            : RoundMoney((totalDiscountGiven / totalOriginalAmount) * 100m);
+
+        var denominator = revenueFromDiscounted + totalDiscountGiven;
+        var discountShareOfRevenue = denominator == 0m
+            ? 0m
+            : RoundMoney((totalDiscountGiven / denominator) * 100m);
+
+        var byPeriod = ReconcileDiscountPeriods(
+            BuildPeriods(fromDate, toDate, groupByDay, raw.PeriodRows)
+                .Select(p => new DiscountPeriodDto(p.Period, p.Label, p.Count, p.Revenue))
+                .ToList(),
+            totalDiscountGiven);
+
+        var byOffer = BuildDiscountOffers(raw.OfferRows, totalDiscountGiven);
+        var byItemType = BuildDiscountItemTypes(raw.ItemTypeRows, totalDiscountGiven);
+        var byChannel = BuildDiscountChannels(raw.ChannelRows, totalDiscountGiven);
+
+        var offersList = raw.OffersListRows
+            .Select(o => new DiscountOfferListItemDto(
+                Id: o.Id,
+                Name: o.Name,
+                PackageName: o.PackageName,
+                DiscountPercent: RoundMoney(o.DiscountPercent),
+                StartDate: o.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                EndDate: o.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                Status: todayEthiopia < o.StartDate
+                    ? "Upcoming"
+                    : todayEthiopia > o.EndDate
+                        ? "Ended"
+                        : "Running",
+                ItemsInRange: o.ItemsInRange,
+                DiscountGivenInRange: RoundMoney(o.DiscountGivenInRange)))
+            .ToList();
+
+        var dto = new DiscountReportDto(
+            FromDate: fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ToDate: toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            TodayEthiopia: todayEthiopia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            GroupBy: groupByDay ? "day" : "month",
+            DiscountedItems: raw.DiscountedItems,
+            PaymentsWithDiscount: raw.PaymentsWithDiscount,
+            TotalDiscountGiven: totalDiscountGiven,
+            RevenueFromDiscounted: revenueFromDiscounted,
+            AverageDiscountPercent: averageDiscountPercent,
+            DiscountShareOfRevenue: discountShareOfRevenue,
+            RunningOffers: raw.RunningOffers,
+            UpcomingOffers: raw.UpcomingOffers,
+            OffersTotalCount: raw.OffersTotalCount,
+            ByPeriod: byPeriod,
+            ByOffer: byOffer,
+            ByItemType: byItemType,
+            ByChannel: byChannel,
+            OffersList: offersList);
+
+        return ReportResult<DiscountReportDto>.Success(dto);
+    }
+
+    public byte[] BuildDiscountCsv(DiscountReportDto report)
+    {
+        var csv = new CsvExportBuilder();
+        csv.AddTitleRow($"Discount Usage Report ({report.FromDate} to {report.ToDate})");
+        csv.AddBlankRow();
+
+        csv.AddSection(
+            "Summary",
+            ["Metric", "Value"],
+            [
+                ["From Date", report.FromDate],
+                ["To Date", report.ToDate],
+                ["Today (Ethiopia)", report.TodayEthiopia],
+                ["Group By", report.GroupBy],
+                ["Discount Given (ETB)", FormatMoney(report.TotalDiscountGiven)],
+                ["Discounted Items", report.DiscountedItems.ToString(CultureInfo.InvariantCulture)],
+                ["Payments With Discount", report.PaymentsWithDiscount.ToString(CultureInfo.InvariantCulture)],
+                ["Revenue From Discounted (ETB)", FormatMoney(report.RevenueFromDiscounted)],
+                ["Average Discount (%)", FormatMoney(report.AverageDiscountPercent)],
+                ["Discount Share Of Revenue (%)", FormatMoney(report.DiscountShareOfRevenue)],
+                ["Running Offers (Today)", report.RunningOffers.ToString(CultureInfo.InvariantCulture)],
+                ["Upcoming Offers (Today)", report.UpcomingOffers.ToString(CultureInfo.InvariantCulture)]
+            ]);
+
+        csv.AddSection(
+            "By period",
+            ["Period", "Label", "Items", "Discount Given (ETB)"],
+            report.ByPeriod.Select(row => (IReadOnlyList<string>)
+            [
+                row.Period,
+                row.Label,
+                row.Items.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(row.DiscountGiven)
+            ]));
+
+        csv.AddSection(
+            "By offer",
+            ["Offer", "Items", "Discount Given (ETB)", "Revenue (ETB)"],
+            report.ByOffer.Select(row => (IReadOnlyList<string>)
+            [
+                row.OfferName,
+                row.Items.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(row.DiscountGiven),
+                FormatMoney(row.Revenue)
+            ]));
+
+        csv.AddSection(
+            "By item type",
+            ["Item Type", "Items", "Discount Given (ETB)"],
+            report.ByItemType.Select(row => (IReadOnlyList<string>)
+            [
+                row.ItemType,
+                row.Items.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(row.DiscountGiven)
+            ]));
+
+        csv.AddSection(
+            "By channel",
+            ["Channel", "Items", "Discount Given (ETB)"],
+            report.ByChannel.Select(row => (IReadOnlyList<string>)
+            [
+                row.Channel,
+                row.Items.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(row.DiscountGiven)
+            ]));
+
+        csv.AddSection(
+            "Offers",
+            ["Offer", "Package", "Discount (%)", "Start Date", "End Date", "Status", "Used", "Discount Given (ETB)"],
+            report.OffersList.Select(row => (IReadOnlyList<string>)
+            [
+                row.Name,
+                row.PackageName,
+                FormatMoney(row.DiscountPercent),
+                row.StartDate,
+                row.EndDate,
+                row.Status,
+                row.ItemsInRange.ToString(CultureInfo.InvariantCulture),
+                FormatMoney(row.DiscountGivenInRange)
+            ]));
+
+        return csv.BuildUtf8WithBom();
+    }
+
+    private static IReadOnlyList<DiscountPeriodDto> ReconcileDiscountPeriods(
+        List<DiscountPeriodDto> rows,
+        decimal targetTotal)
+    {
+        if (rows.Count == 0)
+        {
+            return rows;
+        }
+
+        var diff = targetTotal - rows.Sum(r => r.DiscountGiven);
+        if (diff != 0m)
+        {
+            var targetIndex = rows.FindLastIndex(r => r.Items > 0 || r.DiscountGiven != 0m);
+            if (targetIndex < 0)
+            {
+                targetIndex = rows.Count - 1;
+            }
+            var target = rows[targetIndex];
+            rows[targetIndex] = target with { DiscountGiven = target.DiscountGiven + diff };
+        }
+
+        return rows;
+    }
+
+    private static IReadOnlyList<DiscountOfferBreakdownDto> BuildDiscountOffers(
+        IReadOnlyList<DiscountOfferAggregateRow> rows,
+        decimal targetTotal)
+    {
+        var result = rows
+            .OrderByDescending(r => r.DiscountGiven)
+            .ThenBy(r => r.OfferName, StringComparer.OrdinalIgnoreCase)
+            .Select(r => new DiscountOfferBreakdownDto(
+                r.OfferId,
+                r.OfferName,
+                r.Items,
+                RoundMoney(r.DiscountGiven),
+                RoundMoney(r.Revenue)))
+            .ToList();
+
+        if (result.Count > 0)
+        {
+            var diff = targetTotal - result.Sum(r => r.DiscountGiven);
+            if (diff != 0m)
+            {
+                var targetIndex = result.FindLastIndex(r => r.Items > 0 || r.DiscountGiven != 0m);
+                if (targetIndex < 0)
+                {
+                    targetIndex = result.Count - 1;
+                }
+                var target = result[targetIndex];
+                result[targetIndex] = target with { DiscountGiven = target.DiscountGiven + diff };
+            }
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<DiscountItemTypeDto> BuildDiscountItemTypes(
+        IReadOnlyList<DiscountItemTypeAggregateRow> rows,
+        decimal targetTotal)
+    {
+        PaymentItemType[] orderedTypes = [PaymentItemType.Membership, PaymentItemType.DailyPass];
+        var lookup = rows.ToDictionary(r => r.ItemType);
+
+        var result = new List<DiscountItemTypeDto>(orderedTypes.Length);
+        foreach (var itemType in orderedTypes)
+        {
+            if (lookup.TryGetValue(itemType, out var row))
+            {
+                result.Add(new DiscountItemTypeDto(itemType.ToString(), row.Items, RoundMoney(row.DiscountGiven)));
+            }
+            else
+            {
+                result.Add(new DiscountItemTypeDto(itemType.ToString(), 0, 0m));
+            }
+        }
+
+        var diff = targetTotal - result.Sum(r => r.DiscountGiven);
+        if (diff != 0m)
+        {
+            var targetIndex = result.FindLastIndex(r => r.Items > 0 || r.DiscountGiven != 0m);
+            if (targetIndex < 0)
+            {
+                targetIndex = result.Count - 1;
+            }
+            var target = result[targetIndex];
+            result[targetIndex] = target with { DiscountGiven = target.DiscountGiven + diff };
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<DiscountChannelDto> BuildDiscountChannels(
+        IReadOnlyList<DiscountChannelAggregateRow> rows,
+        decimal targetTotal)
+    {
+        string[] orderedChannels = ["Desk", "Online"];
+        var lookup = rows.ToDictionary(r => r.Channel, StringComparer.OrdinalIgnoreCase);
+
+        var result = new List<DiscountChannelDto>(orderedChannels.Length);
+        foreach (var channel in orderedChannels)
+        {
+            if (lookup.TryGetValue(channel, out var row))
+            {
+                result.Add(new DiscountChannelDto(channel, row.Items, RoundMoney(row.DiscountGiven)));
+            }
+            else
+            {
+                result.Add(new DiscountChannelDto(channel, 0, 0m));
+            }
+        }
+
+        var diff = targetTotal - result.Sum(r => r.DiscountGiven);
+        if (diff != 0m)
+        {
+            var targetIndex = result.FindLastIndex(r => r.Items > 0 || r.DiscountGiven != 0m);
+            if (targetIndex < 0)
+            {
+                targetIndex = result.Count - 1;
+            }
+            var target = result[targetIndex];
+            result[targetIndex] = target with { DiscountGiven = target.DiscountGiven + diff };
+        }
+
+        return result;
+    }
 }
 
 public sealed record ReportResult<T>(T? Value, string? Error)

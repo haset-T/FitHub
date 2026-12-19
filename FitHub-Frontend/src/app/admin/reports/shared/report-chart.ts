@@ -105,7 +105,7 @@ const OTHER_PERIODS_COLOR = '#94a3b8';
         </div>
 
         @if (showTableHeader) {
-          <div class="period-list-box">
+          <div class="period-list-box" [class.period-list-box--comfortable]="tableComfort">
             <div class="period-list-head">
               <span>{{ tableColumn1Label }}</span>
               <span class="num">{{ tableColumn2Label }}</span>
@@ -130,7 +130,7 @@ const OTHER_PERIODS_COLOR = '#94a3b8';
                       [style.background]="row.isZero ? 'transparent' : row.color"
                       [class.legend-dot--zero]="row.isZero"
                     ></span>
-                    <span class="legend-label">{{ row.label }}</span>
+                    <span class="legend-label" [attr.title]="row.label">{{ row.label }}</span>
                   </span>
                   <span class="num">{{ row.count ?? 0 | number }}</span>
                   <span class="num period-cell-rev">
@@ -419,6 +419,25 @@ const OTHER_PERIODS_COLOR = '#94a3b8';
       font-weight: 500;
     }
 
+    .period-list-box--comfortable .period-list-head,
+    .period-list-box--comfortable .period-list-row,
+    .period-list-box--comfortable .period-list-foot {
+      grid-template-columns: minmax(72px, 1fr) minmax(38px, auto) minmax(96px, auto);
+      gap: 10px;
+      padding: 10px 12px;
+    }
+
+    .period-list-box--comfortable .period-list-body {
+      max-height: 300px;
+    }
+
+    .period-list-box--comfortable .period-cell-rev {
+      flex-wrap: wrap;
+      row-gap: 2px;
+      white-space: normal;
+      text-align: right;
+    }
+
     .num {
       text-align: right;
       font-variant-numeric: tabular-nums;
@@ -523,6 +542,7 @@ export class ReportChartComponent {
   @Input() tableColumn3Label = 'Revenue';
   @Input() otherLabel = 'Other periods';
   @Input() countUnit = 'payments';
+  @Input() tableComfort = false;
   @Input() formatTotalFn: ((val: number) => string) | null = null;
 
   hoveredSlice = signal<DonutSlice | null>(null);

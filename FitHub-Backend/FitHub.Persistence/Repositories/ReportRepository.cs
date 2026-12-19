@@ -458,4 +458,186 @@ public sealed class ReportRepository(FitHubDbContext db) : IReportRepository
             WeekdayRows: weekdayRows,
             UpcomingPassesRows: upcomingRows);
     }
+
+    public async Task<DiscountRawAggregation> GetDiscountAggregationAsync(
+        DateOnly todayEthiopia,
+        DateTime fromUtc,
+        DateTime toEndExclusiveUtc,
+        bool groupByDay,
+        CancellationToken cancellationToken)
+    {
+        var baseQuery = db.PaymentItems
+            .AsNoTracking()
+            .Where(i => i.Payment.Status == PaymentStatus.Paid)
+            .Where(i => (i.Payment.PaidAtUtc ?? i.Payment.CreatedAtUtc) >= fromUtc
+                     && (i.Payment.PaidAtUtc ?? i.Payment.CreatedAtUtc) < toEndExclusiveUtc)
+            .Where(i => i.DiscountOfferId != null
+                     || (i.OriginalUnitPrice != null && i.DiscountPercentage > 0))
+            .Select(i => new
+            {
+                i.Id,
+                i.PaymentId,
+                i.ItemType,
+                i.DiscountOfferId,
+                OfferName = i.DiscountOffer != null ? i.DiscountOffer.Name : "Deleted offer",
+                PurchaseUtc = i.Payment.PaidAtUtc ?? i.Payment.CreatedAtUtc,
+                Channel = i.Payment.PaymentMethod == PaymentMethod.Chapa ? "Online" : "Desk",
+                i.LineTotal,
+                OriginalAmount = (i.OriginalUnitPrice ?? i.UnitPrice) * i.Quantity,
+                DiscountGiven = i.OriginalUnitPrice != null
+                    ? (i.OriginalUnitPrice.Value * i.Quantity - i.LineTotal > 0m
+                        ? i.OriginalUnitPrice.Value * i.Quantity - i.LineTotal
+                        : 0m)
+                    : 0m
+            });
+
+        var summary = await baseQuery
+            .GroupBy(_ => 1)
+            .OrderBy(g => g.Key)
+            .Select(g => new
+            {
+                DiscountedItems = g.Count(),
+                PaymentsWithDiscount = g.Select(x => x.PaymentId).Distinct().Count(),
+                TotalDiscountGiven = g.Sum(x => x.DiscountGiven),
+                RevenueFromDiscounted = g.Sum(x => x.LineTotal),
+                TotalOriginalAmount = g.Sum(x => x.OriginalAmount)
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        List<PeriodAggregateRow> periodRows;
+        if (groupByDay)
+        {
+            periodRows = await baseQuery
+                .GroupBy(x => new
+                {
+                    Year = x.PurchaseUtc.AddHours(3).Year,
+                    Month = x.PurchaseUtc.AddHours(3).Month,
+                    Day = x.PurchaseUtc.AddHours(3).Day
+                })
+                .Select(g => new PeriodAggregateRow(
+                    g.Key.Year,
+                    g.Key.Month,
+                    g.Key.Day,
+                    g.Sum(x => x.DiscountGiven),
+                    g.Count()))
+                .ToListAsync(cancellationToken);
+        }
+        else
+        {
+            periodRows = await baseQuery
+                .GroupBy(x => new
+                {
+                    Year = x.PurchaseUtc.AddHours(3).Year,
+                    Month = x.PurchaseUtc.AddHours(3).Month
+                })
+                .Select(g => new PeriodAggregateRow(
+                    g.Key.Year,
+                    g.Key.Month,
+                    null,
+                    g.Sum(x => x.DiscountGiven),
+                    g.Count()))
+                .ToListAsync(cancellationToken);
+        }
+
+        var offerRows = await baseQuery
+            .GroupBy(x => new { x.DiscountOfferId, x.OfferName })
+            .Select(g => new DiscountOfferAggregateRow(
+                g.Key.DiscountOfferId,
+                g.Key.OfferName,
+                g.Count(),
+                g.Sum(x => x.DiscountGiven),
+                g.Sum(x => x.LineTotal)))
+            .ToListAsync(cancellationToken);
+
+        var itemTypeRows = await baseQuery
+            .GroupBy(x => x.ItemType)
+            .Select(g => new DiscountItemTypeAggregateRow(
+                g.Key,
+                g.Count(),
+                g.Sum(x => x.DiscountGiven)))
+            .ToListAsync(cancellationToken);
+
+        var channelRows = await baseQuery
+            .GroupBy(x => x.Channel)
+            .Select(g => new DiscountChannelAggregateRow(
+                g.Key,
+                g.Count(),
+                g.Sum(x => x.DiscountGiven)))
+            .ToListAsync(cancellationToken);
+
+        var runningOffers = await db.DiscountOffers
+            .AsNoTracking()
+            .CountAsync(o => o.StartDate <= todayEthiopia && o.EndDate >= todayEthiopia, cancellationToken);
+
+        var upcomingOffers = await db.DiscountOffers
+            .AsNoTracking()
+            .CountAsync(o => o.StartDate > todayEthiopia, cancellationToken);
+
+        var offersTotalCount = await db.DiscountOffers
+            .AsNoTracking()
+            .CountAsync(cancellationToken);
+
+        var offersBase = await db.DiscountOffers
+            .AsNoTracking()
+            .OrderByDescending(o => o.StartDate)
+            .ThenByDescending(o => o.Id)
+            .Take(200)
+            .Select(o => new
+            {
+                o.Id,
+                o.Name,
+                o.StartDate,
+                o.EndDate,
+                Packages = o.Packages.Select(p => new
+                {
+                    PackageName = p.MembershipPackage != null ? p.MembershipPackage.Name : "Unknown package",
+                    p.Percentage
+                }).ToList()
+            })
+            .ToListAsync(cancellationToken);
+
+        var offerUsageLookup = offerRows
+            .Where(r => r.OfferId.HasValue)
+            .ToDictionary(r => r.OfferId!.Value);
+
+        var offersListRows = offersBase.Select(o =>
+        {
+            var packageName = o.Packages.Count == 0
+                ? "Unknown package"
+                : o.Packages.Count == 1
+                    ? o.Packages[0].PackageName
+                    : string.Join(", ", o.Packages.Select(p => p.PackageName));
+
+            var discountPercent = o.Packages.Count == 0
+                ? 0m
+                : o.Packages.Max(p => p.Percentage);
+
+            var hasUsage = offerUsageLookup.TryGetValue(o.Id, out var usage);
+
+            return new DiscountOfferRawRow(
+                Id: o.Id,
+                Name: o.Name,
+                PackageName: packageName,
+                DiscountPercent: discountPercent,
+                StartDate: o.StartDate,
+                EndDate: o.EndDate,
+                ItemsInRange: hasUsage ? usage!.Items : 0,
+                DiscountGivenInRange: hasUsage ? usage!.DiscountGiven : 0m);
+        }).ToList();
+
+        return new DiscountRawAggregation(
+            DiscountedItems: summary?.DiscountedItems ?? 0,
+            PaymentsWithDiscount: summary?.PaymentsWithDiscount ?? 0,
+            TotalDiscountGiven: summary?.TotalDiscountGiven ?? 0m,
+            RevenueFromDiscounted: summary?.RevenueFromDiscounted ?? 0m,
+            TotalOriginalAmount: summary?.TotalOriginalAmount ?? 0m,
+            RunningOffers: runningOffers,
+            UpcomingOffers: upcomingOffers,
+            OffersTotalCount: offersTotalCount,
+            PeriodRows: periodRows,
+            OfferRows: offerRows,
+            ItemTypeRows: itemTypeRows,
+            ChannelRows: channelRows,
+            OffersListRows: offersListRows);
+    }
 }

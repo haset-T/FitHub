@@ -123,4 +123,42 @@ public class ReportsController(ReportService service) : ControllerBase
         var fileName = $"dailypass_{result.Value.FromDate}_to_{result.Value.ToDate}.csv";
         return File(bytes, "text/csv; charset=utf-8", fileName);
     }
+
+    [HttpGet("discounts")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<DiscountReportDto>> GetDiscounts(
+        [FromQuery] string? fromDate,
+        [FromQuery] string? toDate,
+        CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        var result = await service.GetDiscountReportAsync(fromDate, toDate, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpGet("discounts/export")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> ExportDiscountsCsv(
+        [FromQuery] string? fromDate,
+        [FromQuery] string? toDate,
+        CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        var result = await service.GetDiscountReportAsync(fromDate, toDate, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var bytes = service.BuildDiscountCsv(result.Value);
+        var fileName = $"discounts_{result.Value.FromDate}_to_{result.Value.ToDate}.csv";
+        return File(bytes, "text/csv; charset=utf-8", fileName);
+    }
 }
