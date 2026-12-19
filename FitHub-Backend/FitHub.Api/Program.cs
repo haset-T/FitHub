@@ -142,6 +142,18 @@ builder.Services.AddSingleton(new FitHub.Infrastructure.Machines.MachineVideoOpt
     StoragePath = resolvedVideoStoragePath
 });
 builder.Services.AddSingleton<IMachineVideoStorage, FitHub.Infrastructure.Machines.MachineVideoStorage>();
+var configuredImagePath = builder.Configuration["MachineImages:StoragePath"];
+var imageStoragePath = string.IsNullOrWhiteSpace(configuredImagePath)
+    ? Path.Combine("App_Data", "machine-images")
+    : configuredImagePath;
+var resolvedImageStoragePath = Path.IsPathRooted(imageStoragePath)
+    ? imageStoragePath
+    : Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, imageStoragePath));
+builder.Services.AddSingleton(new FitHub.Infrastructure.Machines.MachineImageOptions
+{
+    StoragePath = resolvedImageStoragePath
+});
+builder.Services.AddSingleton<IMachineImageStorage, FitHub.Infrastructure.Machines.MachineImageStorage>();
 builder.Services.AddScoped<MachineService>();
 builder.Services.AddScoped<ICustomerRecordRepository, CustomerRecordRepository>();
 builder.Services.AddScoped<CustomerRecordService>();

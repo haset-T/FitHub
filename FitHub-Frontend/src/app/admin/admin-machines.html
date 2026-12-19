@@ -73,8 +73,23 @@
           @for (m of filteredMachines(); track m.id) {
             <tr>
               <td>
-                <div class="name-cell">{{ m.name }}</div>
-                <div class="desc-one-line">{{ m.shortDescription }}</div>
+                <div class="machine-name-row">
+                  @if (m.hasImage && !imageFailedIds().has(m.id)) {
+                    <img
+                      class="machine-thumb"
+                      [src]="getImagePreviewUrl(m)"
+                      [alt]="m.name"
+                      loading="lazy"
+                      (error)="onImageError(m.id)"
+                    />
+                  } @else {
+                    <span class="machine-thumb-placeholder" aria-hidden="true">🏋️</span>
+                  }
+                  <div class="machine-name-text">
+                    <div class="name-cell">{{ m.name }}</div>
+                    <div class="desc-one-line">{{ m.shortDescription }}</div>
+                  </div>
+                </div>
               </td>
               <td>
                 <span class="pkg-chip">{{ muscleGroupLabel(m.muscleGroup) }}</span>
@@ -117,7 +132,20 @@
       @for (m of filteredMachines(); track m.id) {
         <article class="machine-card">
           <div class="card-top">
-            <h3 class="card-name">{{ m.name }}</h3>
+            <div class="machine-name-row">
+              @if (m.hasImage && !imageFailedIds().has(m.id)) {
+                <img
+                  class="machine-thumb"
+                  [src]="getImagePreviewUrl(m)"
+                  [alt]="m.name"
+                  loading="lazy"
+                  (error)="onImageError(m.id)"
+                />
+              } @else {
+                <span class="machine-thumb-placeholder" aria-hidden="true">🏋️</span>
+              }
+              <h3 class="card-name">{{ m.name }}</h3>
+            </div>
             <span
               class="status-badge"
               [class.is-active]="m.isActive"
@@ -161,19 +189,16 @@
 
       <form class="modal-form" (ngSubmit)="saveMachine()" (input)="clearDialogErrors()" (change)="clearDialogErrors()">
         <div class="modal-scroll-body" #modalScrollBody>
-          @if (formErrors().length > 0 || videoError()) {
+          @if (formErrors().length > 0) {
             <div class="modal-error" role="alert">
               @if (formErrors().length === 1) {
                 <div>{{ formErrors()[0] }}</div>
-              } @else if (formErrors().length > 1) {
+              } @else {
                 <ul style="margin: 0; padding-left: 18px;">
                   @for (err of formErrors(); track $index) {
                     <li>{{ err }}</li>
                   }
                 </ul>
-              }
-              @if (videoError(); as vErr) {
-                <div>{{ vErr }}</div>
               }
             </div>
           }
@@ -200,6 +225,59 @@
           <span class="field-label">How to use</span>
           <textarea class="field-input" [(ngModel)]="formHowToUseSteps" name="howToUseSteps" maxlength="2000" rows="4" required></textarea>
         </label>
+
+        <div class="video-block">
+          <div class="video-block-header">
+            <span class="field-label">Image (optional)</span>
+            <span class="video-state-pill">
+              @if (editingMachine()?.hasImage) {
+                {{ ((editingMachine()?.imageSizeBytes ?? 0) / 1048576).toFixed(2) }} MB
+              } @else {
+                No image
+              }
+            </span>
+          </div>
+
+          @if (editingMachine(); as editing) {
+            @if (editing.hasImage && !imageFailedIds().has(editing.id)) {
+              <img
+                class="image-preview"
+                [src]="getImagePreviewUrl(editing)"
+                [alt]="editing.name"
+                loading="lazy"
+                (error)="onImageError(editing.id)"
+              />
+            }
+            <div class="video-actions-row">
+              <label class="secondary-btn upload-label" [class.disabled]="uploadingImage()">
+                <input
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  (change)="onImageSelected($event)"
+                  [disabled]="uploadingImage()"
+                />
+                <span>{{ uploadingImage() ? 'Uploading...' : (editing.hasImage ? 'Replace' : 'Choose image') }}</span>
+              </label>
+
+              @if (editing.hasImage) {
+                <button
+                  type="button"
+                  class="secondary-btn"
+                  (click)="removeImage()"
+                  [disabled]="uploadingImage()"
+                >
+                  Remove image
+                </button>
+              }
+            </div>
+            <span class="field-hint">jpg, png or webp, max 3 MB</span>
+            @if (imageError(); as iErr) {
+              <div class="modal-error" role="alert" #imageErrorBox>{{ iErr }}</div>
+            }
+          } @else {
+            <span class="field-hint">Save the machine first to upload an image</span>
+          }
+        </div>
 
         <div class="video-block">
           <div class="video-block-header">
@@ -255,6 +333,9 @@
                 }
               </div>
               <span class="field-hint">mp4 only, max 30 MB</span>
+              @if (videoError(); as vErr) {
+                <div class="modal-error" role="alert" #videoErrorBox>{{ vErr }}</div>
+              }
             </div>
 
             <span class="field-hint">Save the machine first to upload an mp4 file (mp4 only, max 30 MB).</span>

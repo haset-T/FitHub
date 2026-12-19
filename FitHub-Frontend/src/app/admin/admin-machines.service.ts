@@ -26,6 +26,9 @@ export interface AdminMachineDto {
   hasUploadedVideo: boolean;
   videoContentType: string | null;
   videoSizeBytes: number | null;
+  hasImage: boolean;
+  imageContentType: string | null;
+  imageSizeBytes: number | null;
   isActive: boolean;
   createdAtUtc: string;
   updatedAtUtc: string;
@@ -83,6 +86,20 @@ export class AdminMachinesService {
   removeVideo(id: number) {
     return this.auth.withCsrf(
       this.http.delete<AdminMachineDto>(`/api/machines/${id}/video`)
+    );
+  }
+
+  uploadImage(id: number, file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.auth.withCsrf(
+      this.http.post<AdminMachineDto>(`/api/machines/${id}/image`, formData)
+    );
+  }
+
+  removeImage(id: number) {
+    return this.auth.withCsrf(
+      this.http.delete<AdminMachineDto>(`/api/machines/${id}/image`)
     );
   }
 }

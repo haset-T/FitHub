@@ -24,6 +24,9 @@ public class Machine
     public string? VideoFileName { get; set; }
     public string? VideoContentType { get; set; }
     public long? VideoSizeBytes { get; set; }
+    public string? ImageFileName { get; set; }
+    public string? ImageContentType { get; set; }
+    public long? ImageSizeBytes { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }

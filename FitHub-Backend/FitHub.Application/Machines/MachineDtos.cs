@@ -12,7 +12,8 @@ public record MachineDto(
     string? YouTubeUrl,
     bool HasUploadedVideo,
     string? VideoContentType,
-    long? VideoSizeBytes);
+    long? VideoSizeBytes,
+    bool HasImage);
 
 public record AdminMachineDto(
     int Id,
@@ -24,6 +25,9 @@ public record AdminMachineDto(
     bool HasUploadedVideo,
     string? VideoContentType,
     long? VideoSizeBytes,
+    bool HasImage,
+    string? ImageContentType,
+    long? ImageSizeBytes,
     bool IsActive,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc);
@@ -65,5 +69,9 @@ public record MachineActionResult<T>(
     string? ErrorMessage = null);
 
 public record VideoStreamInfo(
+    string FullPath,
+    string ContentType);
+
+public record ImageStreamInfo(
     string FullPath,
     string ContentType);

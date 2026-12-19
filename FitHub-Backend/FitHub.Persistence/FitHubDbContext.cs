@@ -253,6 +253,8 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
             entity.Property(m => m.YouTubeUrl).HasMaxLength(500);
             entity.Property(m => m.VideoFileName).HasMaxLength(100);
             entity.Property(m => m.VideoContentType).HasMaxLength(100);
+            entity.Property(m => m.ImageFileName).HasMaxLength(100);
+            entity.Property(m => m.ImageContentType).HasMaxLength(100);
             entity.Property(m => m.IsActive).HasDefaultValue(true);
 
             entity.HasIndex(m => m.NormalizedName).IsUnique();

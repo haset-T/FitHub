@@ -95,8 +95,13 @@ export class AdminMachines implements OnInit {
   // Video upload / preview state
   protected readonly uploadingVideo = signal(false);
   protected readonly videoError = signal<string | null>(null);
+  protected readonly uploadingImage = signal(false);
+  protected readonly imageError = signal<string | null>(null);
+  protected readonly imageFailedIds = signal<Set<number>>(new Set());
   protected readonly previewMachine = signal<AdminMachineDto | null>(null);
   private readonly modalScrollBody = viewChild<ElementRef<HTMLElement>>('modalScrollBody');
+  private readonly imageErrorBox = viewChild<ElementRef<HTMLElement>>('imageErrorBox');
+  private readonly videoErrorBox = viewChild<ElementRef<HTMLElement>>('videoErrorBox');
 
   ngOnInit() {
     this.loadMachines();
@@ -138,6 +143,7 @@ export class AdminMachines implements OnInit {
     this.formYouTubeUrl.set('');
     this.formErrors.set([]);
     this.videoError.set(null);
+    this.imageError.set(null);
     this.dialogOpen.set(true);
   }
 
@@ -150,6 +156,7 @@ export class AdminMachines implements OnInit {
     this.formYouTubeUrl.set(machine.youTubeUrl ?? '');
     this.formErrors.set([]);
     this.videoError.set(null);
+    this.imageError.set(null);
     this.dialogOpen.set(true);
   }
 
@@ -158,14 +165,12 @@ export class AdminMachines implements OnInit {
     this.editingMachine.set(null);
     this.formErrors.set([]);
     this.videoError.set(null);
+    this.imageError.set(null);
   }
 
   clearDialogErrors() {
     if (this.formErrors().length > 0) {
       this.formErrors.set([]);
-    }
-    if (this.videoError()) {
-      this.videoError.set(null);
     }
   }
 
@@ -233,8 +238,23 @@ export class AdminMachines implements OnInit {
       return;
     }
 
-    this.uploadingVideo.set(true);
     this.videoError.set(null);
+
+    if (!file.name.toLowerCase().endsWith('.mp4')) {
+      this.videoError.set('Please choose an mp4 video.');
+      this.scrollErrorIntoView(this.videoErrorBox);
+      return;
+    }
+
+    const maxVideoBytes = 30 * 1024 * 1024;
+    if (file.size > maxVideoBytes) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      this.videoError.set(`This video is ${sizeMb} MB. The maximum is 30 MB. Please choose a shorter or smaller video.`);
+      this.scrollErrorIntoView(this.videoErrorBox);
+      return;
+    }
+
+    this.uploadingVideo.set(true);
 
     this.service.uploadVideo(editing.id, file).subscribe({
       next: updated => {
@@ -244,8 +264,13 @@ export class AdminMachines implements OnInit {
       },
       error: err => {
         this.uploadingVideo.set(false);
-        this.videoError.set(this.extractError(err, 'Could not upload video.'));
-        this.scrollModalToTop();
+        const fallback = 'The video could not be uploaded. It may be bigger than 30 MB. Please try a smaller one.';
+        if (err instanceof HttpErrorResponse && (err.status === 413 || err.status === 0)) {
+          this.videoError.set(fallback);
+        } else {
+          this.videoError.set(this.extractError(err, fallback));
+        }
+        this.scrollErrorIntoView(this.videoErrorBox);
       }
     });
   }
@@ -273,6 +298,100 @@ export class AdminMachines implements OnInit {
     });
   }
 
+  onImageSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+
+    const editing = this.editingMachine();
+    if (!file || !editing || this.uploadingImage()) {
+      return;
+    }
+
+    this.imageError.set(null);
+
+    const lowerName = file.name.toLowerCase();
+    if (!['.jpg', '.jpeg', '.png', '.webp'].some(ext => lowerName.endsWith(ext))) {
+      this.imageError.set('Please choose a jpg, png or webp image.');
+      this.scrollErrorIntoView(this.imageErrorBox);
+      return;
+    }
+
+    if (file.size > 3 * 1024 * 1024) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      this.imageError.set(`This image is ${sizeMb} MB. The maximum is 3 MB. Please choose a smaller picture.`);
+      this.scrollErrorIntoView(this.imageErrorBox);
+      return;
+    }
+
+    this.uploadingImage.set(true);
+
+    this.service.uploadImage(editing.id, file).subscribe({
+      next: updated => {
+        this.uploadingImage.set(false);
+        this.editingMachine.set(updated);
+        this.clearImageFailed(updated.id);
+        this.machines.update(list => list.map(m => (m.id === updated.id ? updated : m)));
+      },
+      error: err => {
+        this.uploadingImage.set(false);
+        const fallback = 'The image could not be uploaded. It may be bigger than 3 MB. Please try a smaller one.';
+        if (err instanceof HttpErrorResponse && (err.status === 413 || err.status === 0)) {
+          this.imageError.set(fallback);
+        } else {
+          this.imageError.set(this.extractError(err, fallback));
+        }
+        this.scrollErrorIntoView(this.imageErrorBox);
+      }
+    });
+  }
+
+  removeImage() {
+    const editing = this.editingMachine();
+    if (!editing || this.uploadingImage()) {
+      return;
+    }
+
+    this.uploadingImage.set(true);
+    this.imageError.set(null);
+
+    this.service.removeImage(editing.id).subscribe({
+      next: updated => {
+        this.uploadingImage.set(false);
+        this.editingMachine.set(updated);
+        this.machines.update(list => list.map(m => (m.id === updated.id ? updated : m)));
+      },
+      error: err => {
+        this.uploadingImage.set(false);
+        this.imageError.set(this.extractError(err, 'Could not remove image.'));
+        this.scrollModalToTop();
+      }
+    });
+  }
+
+  getImagePreviewUrl(machine: AdminMachineDto): string {
+    return `/api/machines/${machine.id}/image/preview?v=${encodeURIComponent(machine.updatedAtUtc)}`;
+  }
+
+  onImageError(id: number) {
+    this.imageFailedIds.update(set => {
+      const next = new Set(set);
+      next.add(id);
+      return next;
+    });
+  }
+
+  private clearImageFailed(id: number) {
+    this.imageFailedIds.update(set => {
+      if (!set.has(id)) {
+        return set;
+      }
+      const next = new Set(set);
+      next.delete(id);
+      return next;
+    });
+  }
+
   openPreview(machine: AdminMachineDto) {
     this.previewMachine.set(machine);
   }
@@ -293,6 +412,12 @@ export class AdminMachines implements OnInit {
 
   muscleGroupLabel(group: MuscleGroup): string {
     return this.muscleGroups.find(g => g.value === group)?.label ?? 'Unknown';
+  }
+
+  private scrollErrorIntoView(ref: () => ElementRef<HTMLElement> | undefined) {
+    setTimeout(() => {
+      ref()?.nativeElement.scrollIntoView({ block: 'nearest' });
+    }, 0);
   }
 
   private scrollModalToTop() {

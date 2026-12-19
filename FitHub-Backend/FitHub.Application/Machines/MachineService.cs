@@ -5,9 +5,11 @@ namespace FitHub.Application.Machines;
 
 public partial class MachineService(
     IMachineRepository repository,
-    IMachineVideoStorage videoStorage)
+    IMachineVideoStorage videoStorage,
+    IMachineImageStorage imageStorage)
 {
     public const long MaxVideoBytes = 30L * 1024 * 1024;
+    public const long MaxImageBytes = 3L * 1024 * 1024;
 
     private static readonly HashSet<string> AllowedYouTubeHosts = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -256,6 +258,114 @@ public partial class MachineService(
             machine.VideoContentType ?? "video/mp4");
     }
 
+    public async Task<MachineActionResult<AdminMachineDto>> UploadImageAsync(
+        int id,
+        Stream stream,
+        string originalFileName,
+        string contentType,
+        CancellationToken cancellationToken)
+    {
+        var machine = await repository.GetByIdAsync(id, cancellationToken);
+        if (machine is null)
+        {
+            return new(MachineActionStatus.NotFound, ErrorMessage: "Machine not found.");
+        }
+
+        var saveResult = await imageStorage.SaveImageAsync(
+            stream, originalFileName, contentType, MaxImageBytes, cancellationToken);
+
+        if (saveResult.Status == ImageSaveStatus.TooLarge)
+        {
+            return new(MachineActionStatus.PayloadTooLarge, ErrorMessage: saveResult.ErrorMessage);
+        }
+
+        if (saveResult.Status != ImageSaveStatus.Saved)
+        {
+            return new(MachineActionStatus.InvalidInput, ErrorMessage: saveResult.ErrorMessage);
+        }
+
+        var oldImageFileName = machine.ImageFileName;
+
+        machine.ImageFileName = saveResult.StoredFileName;
+        machine.ImageContentType = saveResult.ContentType;
+        machine.ImageSizeBytes = saveResult.SizeBytes;
+        machine.UpdatedAtUtc = DateTime.UtcNow;
+
+        bool saved;
+        try
+        {
+            saved = await repository.SaveAsync(cancellationToken);
+        }
+        catch
+        {
+            imageStorage.TryDelete(saveResult.StoredFileName!);
+            throw;
+        }
+
+        if (!saved)
+        {
+            imageStorage.TryDelete(saveResult.StoredFileName!);
+            return new(MachineActionStatus.InvalidInput, ErrorMessage: "Could not save image metadata.");
+        }
+
+        if (oldImageFileName is not null)
+        {
+            imageStorage.TryDelete(oldImageFileName);
+        }
+
+        return new(MachineActionStatus.Success, ToAdminDto(machine));
+    }
+
+    public async Task<MachineActionResult<AdminMachineDto>> RemoveImageAsync(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var machine = await repository.GetByIdAsync(id, cancellationToken);
+        if (machine is null)
+        {
+            return new(MachineActionStatus.NotFound, ErrorMessage: "Machine not found.");
+        }
+
+        var oldImageFileName = machine.ImageFileName;
+        machine.ImageFileName = null;
+        machine.ImageContentType = null;
+        machine.ImageSizeBytes = null;
+        machine.UpdatedAtUtc = DateTime.UtcNow;
+
+        await repository.SaveAsync(cancellationToken);
+
+        if (oldImageFileName is not null)
+        {
+            imageStorage.TryDelete(oldImageFileName);
+        }
+
+        return new(MachineActionStatus.Success, ToAdminDto(machine));
+    }
+
+    public async Task<ImageStreamInfo?> GetImageStreamInfoAsync(
+        int id,
+        bool activeOnly,
+        CancellationToken cancellationToken)
+    {
+        var machine = activeOnly
+            ? await repository.GetActiveByIdAsync(id, cancellationToken)
+            : await repository.GetByIdAsync(id, cancellationToken);
+
+        if (machine is null || string.IsNullOrWhiteSpace(machine.ImageFileName))
+        {
+            return null;
+        }
+
+        if (!imageStorage.Exists(machine.ImageFileName))
+        {
+            return null;
+        }
+
+        return new ImageStreamInfo(
+            imageStorage.GetFullPath(machine.ImageFileName),
+            machine.ImageContentType ?? "image/jpeg");
+    }
+
     public static bool IsValidYouTubeUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
@@ -323,7 +433,8 @@ public partial class MachineService(
         m.YouTubeUrl,
         !string.IsNullOrEmpty(m.VideoFileName),
         m.VideoContentType,
-        m.VideoSizeBytes);
+        m.VideoSizeBytes,
+        !string.IsNullOrEmpty(m.ImageFileName));
 
     private static AdminMachineDto ToAdminDto(Machine m) => new(
         m.Id,
@@ -335,6 +446,9 @@ public partial class MachineService(
         !string.IsNullOrEmpty(m.VideoFileName),
         m.VideoContentType,
         m.VideoSizeBytes,
+        !string.IsNullOrEmpty(m.ImageFileName),
+        m.ImageContentType,
+        m.ImageSizeBytes,
         m.IsActive,
         m.CreatedAtUtc,
         m.UpdatedAtUtc);
