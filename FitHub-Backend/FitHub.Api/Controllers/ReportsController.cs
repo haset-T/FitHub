@@ -1,0 +1,50 @@
+using FitHub.Api.Identity;
+using FitHub.Application.Reports;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace FitHub.Api.Controllers;
+
+[ApiController]
+[Route("api/reports")]
+public class ReportsController(ReportService service) : ControllerBase
+{
+    [HttpGet("revenue")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<RevenueReportDto>> GetRevenue(
+        [FromQuery] string? fromDate,
+        [FromQuery] string? toDate,
+        [FromQuery] string? groupBy,
+        CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        var result = await service.GetRevenueReportAsync(fromDate, toDate, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpGet("revenue/export")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> ExportRevenueCsv(
+        [FromQuery] string? fromDate,
+        [FromQuery] string? toDate,
+        CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        var result = await service.GetRevenueReportAsync(fromDate, toDate, cancellationToken);
+        if (result.Value is null)
+        {
+            return Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var bytes = service.BuildRevenueCsv(result.Value);
+        var fileName = $"revenue_{result.Value.FromDate}_to_{result.Value.ToDate}.csv";
+        return File(bytes, "text/csv; charset=utf-8", fileName);
+    }
+}

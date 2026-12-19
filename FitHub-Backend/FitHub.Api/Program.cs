@@ -178,6 +178,8 @@ builder.Services.AddScoped<FitHub.Application.Admin.IAdminDashboardRepository, A
 builder.Services.AddScoped<FitHub.Application.Admin.AdminDashboardService>();
 builder.Services.AddScoped<FitHub.Application.Admin.IAdminCustomersRepository, AdminCustomersRepository>();
 builder.Services.AddScoped<FitHub.Application.Admin.AdminCustomersService>();
+builder.Services.AddScoped<FitHub.Application.Reports.IReportRepository, ReportRepository>();
+builder.Services.AddScoped<FitHub.Application.Reports.ReportService>();
 builder.Services.AddScoped<IEmailSender, MailKitEmailSender>();
 builder.Services.AddHostedService<MembershipStatusSyncService>();
 

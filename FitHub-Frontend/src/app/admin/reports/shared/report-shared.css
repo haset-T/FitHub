@@ -1,0 +1,240 @@
+.report-page {
+  width: 100%;
+  max-width: 1400px;
+  padding: 16px 16px 24px;
+  box-sizing: border-box;
+  color: var(--text);
+}
+
+.report-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.report-header-text {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.report-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.report-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  color: var(--text-muted, var(--text));
+  opacity: 0.85;
+}
+
+.report-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.report-summary-card {
+  background: var(--surface, var(--background));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-summary-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted, var(--text));
+  opacity: 0.8;
+}
+
+.report-summary-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.report-summary-meta {
+  font-size: 0.82rem;
+  color: var(--text-muted, var(--text));
+  opacity: 0.78;
+}
+
+.report-note {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface, var(--background));
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.report-state {
+  padding: 28px 16px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface, var(--background));
+  color: var(--text);
+  margin-bottom: 16px;
+}
+
+.report-state--error {
+  border-color: var(--danger, #c62828);
+}
+
+.report-card {
+  background: var(--surface, var(--background));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.report-card-title {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.report-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.report-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.report-table-scroll {
+  width: 100%;
+  max-height: 280px;
+  overflow: auto;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.report-table-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.report-table-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.report-table-scroll .report-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface, var(--background));
+  z-index: 1;
+}
+
+.report-table-scroll .report-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface, var(--background));
+  font-weight: 700;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+  z-index: 1;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.report-table th,
+.report-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.report-table th {
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.report-table td.num,
+.report-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  :host,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .sidebar,
+  nav.sidebar,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+
+  .report-page {
+    max-width: 100%;
+    padding: 0;
+    color: #111111 !important;
+    background: #ffffff !important;
+  }
+
+  .report-summary-card,
+  .report-card,
+  .report-note {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border-color: #cccccc !important;
+    break-inside: avoid;
+  }
+
+  .report-summary-label,
+  .report-summary-value,
+  .report-summary-meta,
+  .report-title,
+  .report-subtitle,
+  .report-card-title,
+  .report-table th,
+  .report-table td {
+    color: #111111 !important;
+  }
+
+  .report-table-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+    border-color: #cccccc !important;
+  }
+
+  .report-table-scroll .report-table thead th,
+  .report-table-scroll .report-table tfoot td {
+    position: static !important;
+    background: #ffffff !important;
+  }
+}
