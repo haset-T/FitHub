@@ -13,6 +13,7 @@ import { AdminDiscounts } from './admin/admin-discounts';
 import { AdminLayout } from './admin/admin-layout';
 import { AdminPackages } from './admin/admin-packages';
 import { AdminMachines } from './admin/admin-machines';
+import { AdminEvents } from './admin/admin-events';
 import { AdminStaff } from './admin/admin-staff';
 import { AdminPlaceholder } from './admin/admin-placeholder';
 import { AdminTrainers } from './admin/admin-trainers';
@@ -73,7 +74,7 @@ export const routes: Routes = [
       { path: 'discounts', component: AdminDiscounts },
       { path: 'daily-price', component: AdminDailyPrice },
       { path: 'machines', component: AdminMachines },
-      { path: 'events', component: AdminPlaceholder, data: { title: 'Events' } },
+      { path: 'events', component: AdminEvents },
       { path: 'payments', component: AdminPlaceholder, data: { title: 'Payments' } },
       { path: 'reports/revenue', component: AdminPlaceholder, data: { title: 'Revenue Report' } },
       { path: 'reports/membership', component: AdminPlaceholder, data: { title: 'Membership Report' } },

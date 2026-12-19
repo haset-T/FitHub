@@ -26,6 +26,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TrainerShift> TrainerShifts => Set<TrainerShift>();
     public DbSet<TrainerFeeSetting> TrainerFeeSettings => Set<TrainerFeeSetting>();
     public DbSet<Machine> Machines => Set<Machine>();
+    public DbSet<Event> Events => Set<Event>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -258,6 +259,16 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
             entity.Property(m => m.IsActive).HasDefaultValue(true);
 
             entity.HasIndex(m => m.NormalizedName).IsUnique();
+        });
+
+        modelBuilder.Entity<Event>(entity =>
+        {
+            entity.Property(e => e.Title).HasMaxLength(120);
+            entity.Property(e => e.Description).HasMaxLength(2000);
+            entity.Property(e => e.Place).HasMaxLength(120);
+            entity.Property(e => e.IsCancelled).HasDefaultValue(false);
+
+            entity.HasIndex(e => e.StartsAt);
         });
     }
 }

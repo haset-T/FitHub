@@ -1,0 +1,256 @@
+<div class="events-page">
+  <header class="page-header">
+    <div class="header-text">
+      <h1 class="page-title">Events</h1>
+      <p class="page-subtitle">Create and manage gym events and schedules.</p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="loadEvents()"
+        [disabled]="loading()"
+      >
+        Refresh
+      </button>
+      <button
+        type="button"
+        class="primary-btn"
+        (click)="openCreate()"
+      >
+        Add event
+      </button>
+    </div>
+  </header>
+
+  <section class="toolbar" aria-label="Filter events">
+    <div class="filter-group">
+      <label class="filter-label" for="event-status-filter">Status</label>
+      <select
+        id="event-status-filter"
+        class="status-select"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="statusFilter.set($event)"
+      >
+        <option value="all">All</option>
+        <option value="Upcoming">Upcoming</option>
+        <option value="Ongoing">Ongoing</option>
+        <option value="Ended">Ended</option>
+        <option value="Cancelled">Cancelled</option>
+      </select>
+    </div>
+
+    <span class="total-count">
+      {{ filteredEvents().length }} {{ filteredEvents().length === 1 ? 'event' : 'events' }}
+    </span>
+  </section>
+
+  @if (loading()) {
+    <div class="state-panel" role="status" aria-live="polite">
+      Loading events...
+    </div>
+  } @else if (listError(); as err) {
+    <div class="error-panel" role="alert">
+      <span class="error-text">{{ err }}</span>
+      <button type="button" class="secondary-btn" (click)="loadEvents()">Try again</button>
+    </div>
+  } @else if (filteredEvents().length === 0) {
+    <div class="state-panel">
+      No events yet. Add your first event to get started.
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table class="events-table">
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>When</th>
+            <th>Status</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (ev of filteredEvents(); track ev.id) {
+            <tr>
+              <td>
+                <div class="name-cell">{{ ev.title }}</div>
+                @if (ev.place) {
+                  <div class="place-hint">{{ ev.place }}</div>
+                }
+              </td>
+              <td class="when-cell">
+                <div>{{ formatDateText(ev.startDate) }} · {{ ev.startTime }}</div>
+                <div class="place-hint">to {{ formatDateText(ev.endDate) }} · {{ ev.endTime }}</div>
+              </td>
+              <td>
+                <span
+                  class="status-badge"
+                  [class.is-upcoming]="ev.status === 'Upcoming'"
+                  [class.is-ongoing]="ev.status === 'Ongoing'"
+                  [class.is-ended]="ev.status === 'Ended'"
+                  [class.is-cancelled]="ev.status === 'Cancelled'"
+                >
+                  {{ ev.status }}
+                </span>
+              </td>
+              <td class="actions-cell">
+                <div class="actions-wrap">
+                  @if (ev.canEdit) {
+                    <button type="button" class="table-btn" (click)="openEdit(ev)">Edit</button>
+                  }
+                  @if (ev.canCancel) {
+                    <button type="button" class="table-btn warn-btn" (click)="openConfirm(ev, 'cancel')">Cancel</button>
+                  }
+                  @if (ev.canDelete) {
+                    <button type="button" class="table-btn warn-btn" (click)="openConfirm(ev, 'delete')">Delete</button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cards-list">
+      @for (ev of filteredEvents(); track ev.id) {
+        <article class="event-card">
+          <div class="card-top">
+            <h3 class="card-name">{{ ev.title }}</h3>
+            <span
+              class="status-badge"
+              [class.is-upcoming]="ev.status === 'Upcoming'"
+              [class.is-ongoing]="ev.status === 'Ongoing'"
+              [class.is-ended]="ev.status === 'Ended'"
+              [class.is-cancelled]="ev.status === 'Cancelled'"
+            >
+              {{ ev.status }}
+            </span>
+          </div>
+          @if (ev.place) {
+            <div class="place-hint">{{ ev.place }}</div>
+          }
+          <div class="card-when">
+            {{ formatDateText(ev.startDate) }} {{ ev.startTime }} &ndash; {{ formatDateText(ev.endDate) }} {{ ev.endTime }}
+          </div>
+          <div class="card-actions">
+            @if (ev.canEdit) {
+              <button type="button" class="table-btn" (click)="openEdit(ev)">Edit</button>
+            }
+            @if (ev.canCancel) {
+              <button type="button" class="table-btn warn-btn" (click)="openConfirm(ev, 'cancel')">Cancel</button>
+            }
+            @if (ev.canDelete) {
+              <button type="button" class="table-btn warn-btn" (click)="openConfirm(ev, 'delete')">Delete</button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (dialogOpen()) {
+  <div class="modal-backdrop" (click)="closeDialog()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <h2 class="modal-title">{{ editingEvent() ? 'Edit event' : 'Add event' }}</h2>
+        <button type="button" class="close-btn" aria-label="Close" (click)="closeDialog()">×</button>
+      </header>
+
+      <form class="modal-form" (ngSubmit)="saveEvent()" (input)="clearFormErrors()" (change)="clearFormErrors()">
+        <div class="modal-scroll-body" #modalScrollBody>
+          @if (formErrors().length > 0) {
+            <div class="modal-error" role="alert">
+              @if (formErrors().length === 1) {
+                <div>{{ formErrors()[0] }}</div>
+              } @else {
+                <ul style="margin: 0; padding-left: 18px;">
+                  @for (err of formErrors(); track $index) {
+                    <li>{{ err }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+
+          <label class="field">
+            <span class="field-label">Title</span>
+            <input class="field-input" type="text" [(ngModel)]="formTitle" name="title" maxlength="120" required />
+          </label>
+
+          <label class="field">
+            <span class="field-label">Description</span>
+            <textarea class="field-input" [(ngModel)]="formDescription" name="description" maxlength="2000" rows="4" required></textarea>
+          </label>
+
+          <label class="field">
+            <span class="field-label">Place (optional)</span>
+            <input class="field-input" type="text" [(ngModel)]="formPlace" name="place" maxlength="120" />
+          </label>
+
+          <div class="dates-grid">
+            <label class="field">
+              <span class="field-label">Start date</span>
+              <input class="field-input date-input" type="date" [(ngModel)]="formStartDate" name="startDate" required />
+            </label>
+            <label class="field">
+              <span class="field-label">Start time</span>
+              <input class="field-input date-input" type="time" [(ngModel)]="formStartTime" name="startTime" required />
+            </label>
+          </div>
+
+          <div class="dates-grid">
+            <label class="field">
+              <span class="field-label">End date</span>
+              <input class="field-input date-input" type="date" [(ngModel)]="formEndDate" name="endDate" required />
+            </label>
+            <label class="field">
+              <span class="field-label">End time</span>
+              <input class="field-input date-input" type="time" [(ngModel)]="formEndTime" name="endTime" required />
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" (click)="closeDialog()" [disabled]="saving()">Cancel</button>
+          <button type="submit" class="primary-btn" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : 'Save' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (confirmAction(); as action) {
+  @if (confirmTarget(); as target) {
+    <div class="modal-backdrop" (click)="closeConfirm()">
+      <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="modal-header">
+          <h2 class="modal-title">{{ action === 'cancel' ? 'Cancel event' : 'Delete event' }}</h2>
+          <button type="button" class="close-btn" aria-label="Close" (click)="closeConfirm()">×</button>
+        </header>
+        <div class="modal-scroll-body">
+          @if (confirmError(); as err) {
+            <div class="modal-error" role="alert">{{ err }}</div>
+          }
+          <p style="margin: 0;">
+            @if (action === 'cancel') {
+              Are you sure you want to cancel "{{ target.title }}"?
+            } @else {
+              Are you sure you want to delete "{{ target.title }}"?
+            }
+          </p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" (click)="closeConfirm()" [disabled]="confirming()">Back</button>
+          <button type="button" class="danger-btn" (click)="runConfirm()" [disabled]="confirming()">
+            {{ confirming() ? 'Please wait...' : (action === 'cancel' ? 'Cancel event' : 'Delete') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+}
