@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using FitHub.Api.Identity;
+using FitHub.Application.Admin;
 using FitHub.Application.CustomerRecords;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +17,18 @@ public class CustomerRecordsController(CustomerRecordService service) : Controll
         CreateCustomerRecordRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await service.CreateAsync(request, cancellationToken);
+        var actorId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(actorId))
+        {
+            return Unauthorized();
+        }
+
+        var actorName = User.FindFirstValue(ClaimTypes.Name)
+            ?? User.Identity?.Name
+            ?? "Receptionist";
+        var actor = new AuditActor(actorId, actorName, Roles.Receptionist);
+
+        var result = await service.CreateAsync(request, cancellationToken, actor);
 
         if (result.Status == CreateCustomerRecordStatus.InvalidPhone)
         {

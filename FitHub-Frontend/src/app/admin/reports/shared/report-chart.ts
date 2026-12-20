@@ -91,7 +91,7 @@ const OTHER_PERIODS_COLOR = '#94a3b8';
           </svg>
           <div class="donut-center">
             <span class="donut-center-label">{{ hoveredSlice()?.label ?? centerLabel }}</span>
-            <span class="donut-center-value">{{ hoveredSlice()?.formattedValue ?? centerValue }}</span>
+            <span class="donut-center-value">{{ hoveredSlice()?.formattedValue ?? (centerDisplayValue ?? centerValue) }}</span>
           </div>
           @if (hoveredSlice(); as active) {
             <div class="donut-tooltip">
@@ -534,6 +534,7 @@ export class ReportChartComponent {
   @Input() emptyMessage = 'No data for this period.';
   @Input() centerLabel = 'Total';
   @Input() centerValue = '';
+  @Input() centerDisplayValue: string | null = null;
   @Input() totalCount: number | null = null;
   @Input() maxSlices: number | null = null;
   @Input() showTableHeader = false;

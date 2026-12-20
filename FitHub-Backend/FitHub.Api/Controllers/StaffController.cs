@@ -1,13 +1,14 @@
 using System.Security.Cryptography;
 using FitHub.Api.Identity;
+using FitHub.Application.Admin;
 using FitHub.Application.CustomerRecords;
-using FitHub.Domain.Entities;
 using FitHub.Persistence;
 using FitHub.Persistence.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace FitHub.Api.Controllers;
 
@@ -18,6 +19,7 @@ public class StaffController(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole> roleManager,
     ICustomerRecordRepository customerRecordRepository,
+    IAuditLogger auditLogger,
     FitHubDbContext dbContext) : ControllerBase
 {
     private static readonly string[] StaffRoles = [Roles.Admin, Roles.Trainer, Roles.Receptionist];
@@ -311,16 +313,15 @@ public class StaffController(
         CancellationToken cancellationToken)
     {
         var adminUserId = userManager.GetUserId(User) ?? string.Empty;
-        dbContext.StaffAuditLogs.Add(new StaffAuditLog
-        {
-            AdminUserId = adminUserId,
-            TargetUserId = targetUserId,
-            TargetUserName = targetUserName,
-            TargetRole = targetRole,
-            Action = action,
-            CreatedAtUtc = DateTime.UtcNow
-        });
+        var adminName = User.FindFirstValue(ClaimTypes.Name)
+            ?? User.Identity?.Name
+            ?? "Admin";
+        var actor = new AuditActor(adminUserId, adminName, Roles.Admin);
+        var details = !string.IsNullOrWhiteSpace(targetUserName) && !string.IsNullOrWhiteSpace(targetRole)
+            ? $"{targetUserName} ({targetRole})"
+            : targetUserName;
 
+        auditLogger.Add(actor, action, "Staff account", targetUserId, targetUserName, targetRole, details);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 

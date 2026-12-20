@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FitHub.Api.Identity;
+using FitHub.Application.Admin;
 using FitHub.Application.CustomerMemberships;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +23,12 @@ public class CustomerMembershipsController(CustomerMembershipService service) : 
             return Unauthorized();
         }
 
-        var result = await service.AssignAsync(request, receivedByUserId, cancellationToken);
+        var actorName = User.FindFirstValue(ClaimTypes.Name)
+            ?? User.Identity?.Name
+            ?? "Receptionist";
+        var actor = new AuditActor(receivedByUserId, actorName, Roles.Receptionist);
+
+        var result = await service.AssignAsync(request, receivedByUserId, cancellationToken, actor);
 
         return result.Status switch
         {

@@ -6,6 +6,8 @@ public interface ICustomerMembershipRepository
 {
     Task<bool> CustomerExistsAsync(int customerRecordId, CancellationToken cancellationToken);
 
+    Task<string?> GetCustomerNameByIdAsync(int customerRecordId, CancellationToken cancellationToken);
+
     Task<MembershipPackage?> GetPackageByIdAsync(int membershipPackageId, CancellationToken cancellationToken);
 
     Task<bool> HasActiveOrOverlappingMembershipAsync(
@@ -19,13 +21,14 @@ public interface ICustomerMembershipRepository
         int discountOfferId,
         CancellationToken cancellationToken);
 
-    Task AddAsync(CustomerMembership membership, Payment payment, CancellationToken cancellationToken);
+    Task AddAsync(CustomerMembership membership, Payment payment, CancellationToken cancellationToken, StaffAuditLog? auditLog = null);
 
     Task<bool> TryAddDiscountedAsync(
         CustomerMembership membership,
         Payment payment,
         int discountOfferId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        StaffAuditLog? auditLog = null);
 
     Task<IReadOnlyList<CustomerMembership>> GetByUserIdAsync(string userId, CancellationToken cancellationToken);
 

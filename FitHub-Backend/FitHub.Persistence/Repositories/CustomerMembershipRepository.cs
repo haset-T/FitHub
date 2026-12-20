@@ -12,6 +12,16 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
             .AnyAsync(c => c.Id == customerRecordId, cancellationToken);
     }
 
+    public Task<string?> GetCustomerNameByIdAsync(int customerRecordId, CancellationToken cancellationToken)
+    {
+        return context.CustomerRecords
+            .AsNoTracking()
+            .Where(c => c.Id == customerRecordId)
+            .OrderBy(c => c.Id)
+            .Select(c => c.FullName)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public Task<MembershipPackage?> GetPackageByIdAsync(int membershipPackageId, CancellationToken cancellationToken)
     {
         return context.MembershipPackages
@@ -46,11 +56,19 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
             cancellationToken);
     }
 
-    public async Task AddAsync(CustomerMembership membership, Payment payment, CancellationToken cancellationToken)
+    public async Task AddAsync(
+        CustomerMembership membership,
+        Payment payment,
+        CancellationToken cancellationToken,
+        StaffAuditLog? auditLog = null)
     {
         context.CustomerMemberships.Add(membership);
         payment.CustomerMembership = membership;
         context.Payments.Add(payment);
+        if (auditLog is not null)
+        {
+            context.StaffAuditLogs.Add(auditLog);
+        }
         await context.SaveChangesAsync(cancellationToken);
     }
 
@@ -58,7 +76,8 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
         CustomerMembership membership,
         Payment payment,
         int discountOfferId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        StaffAuditLog? auditLog = null)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -87,6 +106,10 @@ public class CustomerMembershipRepository(FitHubDbContext context) : ICustomerMe
 
         payment.CustomerMembership = membership;
         context.Payments.Add(payment);
+        if (auditLog is not null)
+        {
+            context.StaffAuditLogs.Add(auditLog);
+        }
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;

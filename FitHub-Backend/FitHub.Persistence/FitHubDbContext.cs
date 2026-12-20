@@ -45,10 +45,14 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<StaffAuditLog>(entity =>
         {
             entity.Property(l => l.AdminUserId).HasMaxLength(450);
+            entity.Property(l => l.ActorName).HasMaxLength(256);
+            entity.Property(l => l.ActorRole).HasMaxLength(50);
             entity.Property(l => l.TargetUserId).HasMaxLength(450);
             entity.Property(l => l.TargetUserName).HasMaxLength(256);
             entity.Property(l => l.TargetRole).HasMaxLength(50);
+            entity.Property(l => l.TargetType).HasMaxLength(50);
             entity.Property(l => l.Action).HasMaxLength(50);
+            entity.Property(l => l.Details).HasMaxLength(500);
             entity.HasIndex(l => l.CreatedAtUtc);
         });
 

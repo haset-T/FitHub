@@ -1,3 +1,4 @@
+using FitHub.Application.Admin;
 using FitHub.Domain.Entities;
 
 namespace FitHub.Application.CustomerRecords;
@@ -13,11 +14,14 @@ public record CreateCustomerRecordResult(
     CreateCustomerRecordStatus Status,
     CustomerRecordDto? Customer = null);
 
-public class CustomerRecordService(ICustomerRecordRepository repository)
+public class CustomerRecordService(
+    ICustomerRecordRepository repository,
+    IAuditLogger auditLogger)
 {
     public async Task<CreateCustomerRecordResult> CreateAsync(
         CreateCustomerRecordRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AuditActor? actor = null)
     {
         var normalizedPhone = NormalizeEthiopianPhone(request.Phone);
         if (normalizedPhone is null)
@@ -30,15 +34,26 @@ public class CustomerRecordService(ICustomerRecordRepository repository)
             return new(CreateCustomerRecordStatus.PhoneTaken);
         }
 
+        var fullName = request.FullName.Trim();
         var customer = new CustomerRecord
         {
-            FullName = request.FullName.Trim(),
+            FullName = fullName,
             Phone = normalizedPhone,
             Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
             UserId = null
         };
 
-        if (!await repository.AddAsync(customer, cancellationToken))
+        var auditLog = actor is null
+            ? null
+            : auditLogger.CreateEntry(
+                actor,
+                action: "RegisterCustomer",
+                targetType: "Customer",
+                targetId: string.Empty,
+                targetLabel: fullName,
+                details: fullName);
+
+        if (!await repository.AddAsync(customer, cancellationToken, auditLog))
         {
             return new(CreateCustomerRecordStatus.PhoneTaken);
         }

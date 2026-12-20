@@ -133,9 +133,10 @@ export class ReportDateFilterComponent implements OnChanges {
   @Input() todayEthiopia: string | null = null;
   @Input() fromDate = '';
   @Input() toDate = '';
+  @Input() initialPreset: QuickRangeKey | '' = 'this-month';
   @Output() rangeChange = new EventEmitter<DateRangeSelection>();
 
-  activePreset: QuickRangeKey = 'this-month';
+  activePreset: QuickRangeKey | '' = 'this-month';
   customFrom = '';
   customTo = '';
   validationError: string | null = null;
@@ -150,6 +151,9 @@ export class ReportDateFilterComponent implements OnChanges {
   ];
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['initialPreset'] && changes['initialPreset'].firstChange) {
+      this.activePreset = this.initialPreset;
+    }
     if ((changes['fromDate'] || changes['toDate']) && this.activePreset !== 'custom') {
       this.customFrom = this.fromDate;
       this.customTo = this.toDate;

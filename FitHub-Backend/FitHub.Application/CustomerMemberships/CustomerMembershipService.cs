@@ -1,3 +1,5 @@
+using System.Globalization;
+using FitHub.Application.Admin;
 using FitHub.Application.DiscountOffers;
 using FitHub.Domain.Entities;
 
@@ -40,12 +42,14 @@ internal record EvaluatedDiscount(
 
 public class CustomerMembershipService(
     ICustomerMembershipRepository repository,
-    IDiscountOfferRepository discountOfferRepository)
+    IDiscountOfferRepository discountOfferRepository,
+    IAuditLogger auditLogger)
 {
     public async Task<AssignMembershipResult> AssignAsync(
         AssignMembershipRequest request,
         string receivedByUserId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AuditActor? actor = null)
     {
         if (!await repository.CustomerExistsAsync(request.CustomerRecordId, cancellationToken))
         {
@@ -143,10 +147,18 @@ public class CustomerMembershipService(
             Items = [item]
         };
 
+        var customerName = actor is null
+            ? null
+            : await repository.GetCustomerNameByIdAsync(request.CustomerRecordId, cancellationToken);
+
         if (item.DiscountOfferId.HasValue)
         {
+            var discountedAudit = actor is null
+                ? null
+                : BuildSellMembershipAudit(actor, request.CustomerRecordId, customerName, package.Name, payment.AmountPaid, payment.PaymentMethod, discountOfferName);
+
             var saved = await repository.TryAddDiscountedAsync(
-                membership, payment, item.DiscountOfferId.Value, cancellationToken);
+                membership, payment, item.DiscountOfferId.Value, cancellationToken, discountedAudit);
 
             if (!saved)
             {
@@ -164,12 +176,20 @@ public class CustomerMembershipService(
                 discountOfferName = null;
                 discountMessage = "You already used this offer. The regular price applies.";
 
-                await repository.AddAsync(membership, payment, cancellationToken);
+                var regularAudit = actor is null
+                    ? null
+                    : BuildSellMembershipAudit(actor, request.CustomerRecordId, customerName, package.Name, payment.AmountPaid, payment.PaymentMethod, null);
+
+                await repository.AddAsync(membership, payment, cancellationToken, regularAudit);
             }
         }
         else
         {
-            await repository.AddAsync(membership, payment, cancellationToken);
+            var regularAudit = actor is null
+                ? null
+                : BuildSellMembershipAudit(actor, request.CustomerRecordId, customerName, package.Name, payment.AmountPaid, payment.PaymentMethod, null);
+
+            await repository.AddAsync(membership, payment, cancellationToken, regularAudit);
         }
 
         return new(
@@ -188,6 +208,38 @@ public class CustomerMembershipService(
                 finalPrice,
                 discountOfferName,
                 discountMessage));
+    }
+
+    private StaffAuditLog BuildSellMembershipAudit(
+        AuditActor actor,
+        int customerRecordId,
+        string? customerName,
+        string packageName,
+        decimal amountPaid,
+        PaymentMethod paymentMethod,
+        string? discountOfferName)
+    {
+        var methodWord = paymentMethod switch
+        {
+            PaymentMethod.BankTransfer => "Bank transfer",
+            PaymentMethod.Cash => "Cash",
+            _ => paymentMethod.ToString()
+        };
+
+        var label = string.IsNullOrWhiteSpace(customerName) ? "Customer" : customerName.Trim();
+        var details = $"{label} - {packageName} membership, {amountPaid.ToString("0.00", CultureInfo.InvariantCulture)} ETB, {methodWord}";
+        if (!string.IsNullOrWhiteSpace(discountOfferName))
+        {
+            details += $", offer {discountOfferName.Trim()}";
+        }
+
+        return auditLogger.CreateEntry(
+            actor,
+            action: "SellMembership",
+            targetType: "Customer",
+            targetId: customerRecordId.ToString(CultureInfo.InvariantCulture),
+            targetLabel: label,
+            details: details);
     }
 
     public async Task<QuoteMembershipResult> GetQuoteAsync(
