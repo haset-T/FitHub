@@ -68,8 +68,10 @@ export class SellMembership implements OnInit {
   protected readonly searchControl = this.fb.nonNullable.control('');
   protected readonly searchResults = signal<CustomerSearchResult[]>([]);
   protected readonly isSearching = signal(false);
+  protected readonly searchNotFound = signal(false);
   protected readonly searchError = signal('');
   protected readonly selectedCustomer = signal<CustomerSearchResult | null>(null);
+  private searchRequestId = 0;
 
   protected readonly packages = signal<MembershipPackage[]>([]);
   protected readonly isLoadingPackages = signal(true);
@@ -142,22 +144,38 @@ export class SellMembership implements OnInit {
   }
 
   searchCustomer() {
-    const phone = this.searchControl.value.trim();
-    if (!phone) {
+    const query = this.searchControl.value.trim();
+    if (!query) {
       return;
     }
 
+    const requestId = ++this.searchRequestId;
     this.isSearching.set(true);
     this.searchError.set('');
+    this.searchNotFound.set(false);
     this.searchResults.set([]);
 
-    this.receptionistService.searchCustomersByPhone(phone).subscribe({
+    this.receptionistService.searchCustomers(query).subscribe({
       next: results => {
+        if (requestId !== this.searchRequestId) {
+          return;
+        }
         this.searchResults.set(results);
+        this.searchNotFound.set(results.length === 0);
         this.isSearching.set(false);
       },
-      error: () => {
-        this.searchError.set('Could not search customers.');
+      error: (err: unknown) => {
+        if (requestId !== this.searchRequestId) {
+          return;
+        }
+        if (err instanceof HttpErrorResponse && err.status === 400) {
+          this.searchError.set(
+            err.error?.detail ??
+              'Type at least 4 digits of the phone number or at least 1 letter of the name.'
+          );
+        } else {
+          this.searchError.set('Could not search customers.');
+        }
         this.isSearching.set(false);
       }
     });

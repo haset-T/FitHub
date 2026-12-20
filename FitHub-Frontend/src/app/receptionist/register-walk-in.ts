@@ -110,7 +110,7 @@ export class RegisterWalkIn implements OnDestroy {
     this.searchSub?.unsubscribe();
     this.isSearching.set(true);
 
-    this.searchSub = this.service.searchCustomersByPhone(query).subscribe({
+    this.searchSub = this.service.searchCustomers(query).subscribe({
       next: results => {
         if (token !== this.searchToken) {
           return;
@@ -125,7 +125,8 @@ export class RegisterWalkIn implements OnDestroy {
         }
         if (response.status === 400) {
           this.searchError.set(
-            response.error?.detail ?? 'Please enter at least 4 phone digits to search.'
+            response.error?.detail ??
+              'Type at least 4 digits of the phone number or at least 1 letter of the name.'
           );
         } else {
           this.searchError.set("We couldn't search customers. Please try again.");

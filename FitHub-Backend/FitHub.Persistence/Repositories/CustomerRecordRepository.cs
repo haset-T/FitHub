@@ -64,4 +64,28 @@ public class CustomerRecordRepository(FitHubDbContext context) : ICustomerRecord
             .Take(10)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<CustomerRecord>> SearchByNameAsync(
+        string name,
+        CancellationToken cancellationToken)
+    {
+        var lowerName = name.ToLower();
+        var wordPrefix = " " + lowerName;
+        var includeAnywhere = lowerName.Length >= 2;
+
+        return await context.CustomerRecords
+            .AsNoTracking()
+            .Where(c =>
+                c.FullName.ToLower().StartsWith(lowerName) ||
+                c.FullName.ToLower().Contains(wordPrefix) ||
+                (includeAnywhere && c.FullName.ToLower().Contains(lowerName)))
+            .OrderBy(c =>
+                c.FullName.ToLower().StartsWith(lowerName) ? 0 :
+                c.FullName.ToLower().Contains(wordPrefix) ? 1 :
+                2)
+            .ThenBy(c => c.FullName)
+            .ThenBy(c => c.Id)
+            .Take(10)
+            .ToListAsync(cancellationToken);
+    }
 }

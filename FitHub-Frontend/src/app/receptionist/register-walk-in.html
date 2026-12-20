@@ -1,7 +1,7 @@
 <div class="customers-page">
   <header class="page-header">
     <h1>Customers</h1>
-    <p>Look up existing customers by phone or register a walk-in.</p>
+    <p>Look up existing customers by phone or name, or register a walk-in.</p>
   </header>
 
   <div class="page-tabs" role="tablist" aria-label="Customer actions">
@@ -31,13 +31,13 @@
   <section class="panel form-card" role="tabpanel">
     <form class="search-form" [formGroup]="searchForm" (ngSubmit)="searchCustomer()" novalidate>
       <div class="field">
-        <label for="search-phone">Phone number</label>
+        <label for="search-phone">Phone number or name</label>
         <div class="search-row">
           <input
             id="search-phone"
             type="text"
             formControlName="phone"
-            placeholder="09..., 9..., or +251..."
+            placeholder="09..., +251... or a name"
           />
           <button type="submit" class="primary-btn" [disabled]="isSearching()">
             {{ isSearching() ? 'Searching...' : 'Search' }}
@@ -52,7 +52,7 @@
     <p class="error-text" role="alert">{{ searchError() }}</p>
     } @else if (searchNotFound()) {
     <div class="not-found">
-      <p class="status-text">No customer found with that phone number.</p>
+      <p class="status-text">No customers found.</p>
       <button type="button" (click)="registerFromSearch()">Register this customer</button>
     </div>
     } @else if (searchResults().length > 0) {
@@ -66,6 +66,9 @@
       </article>
       }
     </div>
+    @if (searchResults().length === 10) {
+    <p class="status-text">Showing the first 10. Type more to narrow the search.</p>
+    }
     }
   </section>
   } @else {

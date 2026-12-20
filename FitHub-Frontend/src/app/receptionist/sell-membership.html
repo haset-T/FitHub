@@ -65,8 +65,9 @@
             <div class="search-row">
               <input
                 type="text"
+                aria-label="Phone number or name"
                 [formControl]="searchControl"
-                placeholder="Search by phone number..."
+                placeholder="09..., +251... or a name"
                 (keyup.enter)="searchCustomer()"
               />
               <button type="button" class="btn-secondary" (click)="searchCustomer()" [disabled]="isSearching()">
@@ -75,7 +76,9 @@
             </div>
 
             @if (searchError()) {
-              <p class="error-text">{{ searchError() }}</p>
+              <p class="error-text" role="alert">{{ searchError() }}</p>
+            } @else if (searchNotFound()) {
+              <p class="muted">No customers found.</p>
             }
 
             @if (searchResults().length > 0) {
@@ -89,6 +92,9 @@
                   </li>
                 }
               </ul>
+              @if (searchResults().length === 10) {
+                <p class="muted">Showing the first 10. Type more to narrow the search.</p>
+              }
             }
           }
         </section>

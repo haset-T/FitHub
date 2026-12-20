@@ -51,8 +51,40 @@ public class CustomerRecordsController(CustomerRecordService service) : Controll
     [HttpGet("search")]
     public async Task<ActionResult<IReadOnlyList<CustomerSearchResultDto>>> Search(
         [FromQuery] string? phone,
+        [FromQuery] string? name,
         CancellationToken cancellationToken)
     {
+        var hasPhone = !string.IsNullOrWhiteSpace(phone);
+        var hasName = !string.IsNullOrWhiteSpace(name);
+
+        if (hasPhone && hasName)
+        {
+            return Problem(
+                detail: "Search by phone or by name, not both.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (hasName)
+        {
+            var trimmedName = name!.Trim();
+            if (trimmedName.Length < 1)
+            {
+                return Problem(
+                    detail: "Type at least 1 letter of the name.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (trimmedName.Length > 50)
+            {
+                return Problem(
+                    detail: "Name search must be 50 characters or fewer.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            var nameResults = await service.SearchByNameAsync(trimmedName, cancellationToken);
+            return Ok(nameResults);
+        }
+
         var results = await service.SearchByPhoneAsync(phone, cancellationToken);
         if (results is null)
         {

@@ -10,4 +10,6 @@ public interface ICustomerRecordRepository
     Task<bool> AddAsync(CustomerRecord customer, CancellationToken cancellationToken, StaffAuditLog? auditLog = null);
 
     Task<IReadOnlyList<CustomerRecord>> SearchByPhoneAsync(string phoneDigits, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CustomerRecord>> SearchByNameAsync(string name, CancellationToken cancellationToken);
 }

@@ -122,6 +122,20 @@ public class CustomerRecordService(
             c.UserId is not null)).ToList();
     }
 
+    public async Task<IReadOnlyList<CustomerSearchResultDto>> SearchByNameAsync(
+        string name,
+        CancellationToken cancellationToken)
+    {
+        var customers = await repository.SearchByNameAsync(name.Trim(), cancellationToken);
+
+        return customers.Select(c => new CustomerSearchResultDto(
+            c.Id,
+            c.FullName,
+            c.Phone,
+            c.Email,
+            c.UserId is not null)).ToList();
+    }
+
     private static string? NormalizePhoneSearchDigits(string? input)
     {
         if (string.IsNullOrWhiteSpace(input))

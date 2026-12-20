@@ -81,6 +81,15 @@ export class ReceptionistService {
     return this.http.get<CustomerSearchResult[]>('/api/customer-records/search', { params });
   }
 
+  searchCustomers(query: string) {
+    const trimmed = query.trim();
+    const isPhone = /^[\d\s+\-()]+$/.test(trimmed);
+    const params = isPhone
+      ? new HttpParams().set('phone', trimmed)
+      : new HttpParams().set('name', trimmed);
+    return this.http.get<CustomerSearchResult[]>('/api/customer-records/search', { params });
+  }
+
   getRecent(page: number, pageSize: number) {
     const params = new HttpParams().set('page', page).set('pageSize', pageSize);
     return this.http.get<RecentMembership[]>('/api/customer-memberships/recent', { params });
