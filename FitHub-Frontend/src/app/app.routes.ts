@@ -22,6 +22,7 @@ import { AdminDailyPassReport } from './admin/reports/dailypass/admin-daily-pass
 import { AdminDiscountReport } from './admin/reports/discounts/admin-discount-report';
 import { AdminAuditLog } from './admin/audit-log/admin-audit-log';
 import { AdminStaff } from './admin/admin-staff';
+import { AdminAccount } from './admin/admin-account';
 import { AdminPlaceholder } from './admin/admin-placeholder';
 import { AdminPolicySettings } from './admin/admin-policy-settings';
 import { AdminTrainers } from './admin/admin-trainers';
@@ -91,7 +92,7 @@ export const routes: Routes = [
       { path: 'reports/daily-pass', component: AdminDailyPassReport },
       { path: 'audit-log', component: AdminAuditLog },
       { path: 'settings', component: AdminPolicySettings },
-      { path: 'account', component: AdminPlaceholder, data: { title: 'My Account' } }
+      { path: 'account', component: AdminAccount }
     ]
   }
 ];
