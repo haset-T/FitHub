@@ -79,19 +79,33 @@ public sealed class PolicySettingService(
             }
         }
 
-        // 3. Cross-field validation: freeze min <= freeze max
+        // 3. Cross-field validation: freeze tiers and min_days
         var touchesFreezeRange = normalized.Keys.Any(k =>
             k is PolicySettingDefaults.FreezeMinDays
-              or PolicySettingDefaults.FreezeMaxDaysPerMembership);
+              or PolicySettingDefaults.FreezeDays1Month
+              or PolicySettingDefaults.FreezeDays3MonthsPlus);
 
         if (touchesFreezeRange)
         {
             var minDays = ParseIntOrDefault(effectiveValues[PolicySettingDefaults.FreezeMinDays], 3);
-            var maxDays = ParseIntOrDefault(effectiveValues[PolicySettingDefaults.FreezeMaxDaysPerMembership], 30);
-            if (minDays > maxDays)
+            var tier1Days = ParseIntOrDefault(effectiveValues[PolicySettingDefaults.FreezeDays1Month], 7);
+            var tier3Days = ParseIntOrDefault(effectiveValues[PolicySettingDefaults.FreezeDays3MonthsPlus], 30);
+
+            if (tier3Days < tier1Days)
+            {
+                fieldErrors[PolicySettingDefaults.FreezeDays3MonthsPlus] =
+                    "Memberships of 3 months or longer must allow at least as many freeze days as memberships of 1 or 2 months.";
+            }
+
+            if (tier1Days > 0 && minDays > tier1Days)
             {
                 fieldErrors[PolicySettingDefaults.FreezeMinDays] =
-                    "Minimum freeze length cannot be greater than maximum freeze days.";
+                    "Minimum freeze length cannot be greater than the allowance for memberships of 1 or 2 months.";
+            }
+            else if (tier3Days > 0 && minDays > tier3Days)
+            {
+                fieldErrors[PolicySettingDefaults.FreezeMinDays] =
+                    "Minimum freeze length cannot be greater than the allowance for memberships of 3 months or longer.";
             }
         }
 
@@ -265,6 +279,25 @@ public sealed class PolicySettingService(
                 }
                 return null;
 
+            case "roles":
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return null;
+                }
+                if (string.Equals(value, "admin_and_receptionist", StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+                var allowed = def.AllowedValues ?? [];
+                foreach (var rawPart in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (!allowed.Contains(rawPart, StringComparer.OrdinalIgnoreCase))
+                    {
+                        return $"Unknown role '{rawPart}'. Allowed roles are: admin, receptionist, customer.";
+                    }
+                }
+                return null;
+
             default:
                 return "Invalid setting type.";
         }
@@ -277,8 +310,29 @@ public sealed class PolicySettingService(
             "int" => int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture)
                 .ToString(CultureInfo.InvariantCulture),
             "enum" => value.ToLowerInvariant(),
+            "roles" => NormalizeRoles(def, value),
             _ => value
         };
+
+    private static string NormalizeRoles(PolicySettingDefinition def, string value)
+    {
+        if (string.Equals(value, "admin_and_receptionist", StringComparison.OrdinalIgnoreCase))
+        {
+            return "admin,receptionist";
+        }
+
+        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "admin" };
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            foreach (var part in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                selected.Add(part.ToLowerInvariant());
+            }
+        }
+
+        var order = def.AllowedValues ?? ["admin", "receptionist", "customer"];
+        return string.Join(',', order.Where(r => selected.Contains(r)));
+    }
 
     private static string SanitizeStoredValue(PolicySettingDefinition def, string? storedValue)
     {

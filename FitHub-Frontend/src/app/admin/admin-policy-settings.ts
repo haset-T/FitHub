@@ -112,10 +112,17 @@ export const POLICY_GROUPS: PolicyGroupConfig[] = [
     fields: [
       { key: 'freeze.allowed', label: 'Freezing allowed', type: 'checkbox' },
       {
-        key: 'freeze.max_days_per_membership',
-        label: 'Maximum freeze days per membership',
+        key: 'freeze.days_1_month',
+        label: 'Memberships of 1 or 2 months',
         type: 'number',
-        min: 1,
+        min: 0,
+        max: 180
+      },
+      {
+        key: 'freeze.days_3_months_plus',
+        label: 'Memberships of 3 months or longer',
+        type: 'number',
+        min: 0,
         max: 180
       },
       {
@@ -139,12 +146,9 @@ export const POLICY_GROUPS: PolicyGroupConfig[] = [
       },
       {
         key: 'freeze.allowed_roles',
-        label: 'Who can freeze',
+        label: 'Who can freeze a membership',
         type: 'select',
-        options: [
-          { value: 'admin', label: 'Admin only' },
-          { value: 'admin_and_receptionist', label: 'Admin and Receptionist' }
-        ]
+        helpText: 'Customers freezing their own membership is controlled by the allowance, minimum length and maximum number of freezes above.'
       }
     ]
   }
@@ -244,6 +248,32 @@ export class AdminPolicySettings implements OnInit, OnDestroy {
     this.clearFieldError(key);
   }
 
+  protected hasFreezeRole(role: 'admin' | 'receptionist' | 'customer'): boolean {
+    if (role === 'admin') {
+      return true;
+    }
+    const raw = (this.getValue('freeze.allowed_roles') || 'admin').toLowerCase();
+    if (raw === 'admin_and_receptionist') {
+      return role === 'receptionist';
+    }
+    return raw.split(',').map(r => r.trim()).includes(role);
+  }
+
+  protected toggleFreezeRole(role: 'receptionist' | 'customer', checked: boolean) {
+    const selected = new Set<string>(['admin']);
+    if (this.hasFreezeRole('receptionist')) selected.add('receptionist');
+    if (this.hasFreezeRole('customer')) selected.add('customer');
+    if (checked) {
+      selected.add(role);
+    } else {
+      selected.delete(role);
+    }
+    const order = ['admin', 'receptionist', 'customer'];
+    const value = order.filter(r => selected.has(r)).join(',');
+    this.formValues.update(prev => ({ ...prev, ['freeze.allowed_roles']: value }));
+    this.clearFieldError('freeze.allowed_roles');
+  }
+
   protected getFieldError(key: string): string | null {
     return this.fieldErrors()[key] ?? null;
   }
@@ -336,9 +366,25 @@ export class AdminPolicySettings implements OnInit, OnDestroy {
 
     if (group.groupKey === 'freeze_policy') {
       const minRaw = (form['freeze.min_days'] ?? '').trim();
-      const maxRaw = (form['freeze.max_days_per_membership'] ?? '').trim();
-      if (/^\d+$/.test(minRaw) && /^\d+$/.test(maxRaw) && Number(minRaw) > Number(maxRaw)) {
-        errors['freeze.min_days'] = 'Minimum freeze length cannot be greater than maximum freeze days.';
+      const tier1Raw = (form['freeze.days_1_month'] ?? '').trim();
+      const tier3Raw = (form['freeze.days_3_months_plus'] ?? '').trim();
+      const minDays = /^\d+$/.test(minRaw) ? Number(minRaw) : null;
+      const tier1 = /^\d+$/.test(tier1Raw) ? Number(tier1Raw) : null;
+      const tier3 = /^\d+$/.test(tier3Raw) ? Number(tier3Raw) : null;
+
+      if (tier1 !== null && tier3 !== null && tier3 < tier1) {
+        errors['freeze.days_3_months_plus'] =
+          'Memberships of 3 months or longer must allow at least as many freeze days as memberships of 1 or 2 months.';
+      }
+
+      if (minDays !== null) {
+        if (tier1 !== null && tier1 > 0 && minDays > tier1) {
+          errors['freeze.min_days'] =
+            'Minimum freeze length cannot be greater than the allowance for memberships of 1 or 2 months.';
+        } else if (tier3 !== null && tier3 > 0 && minDays > tier3) {
+          errors['freeze.min_days'] =
+            'Minimum freeze length cannot be greater than the allowance for memberships of 3 months or longer.';
+        }
       }
     }
 

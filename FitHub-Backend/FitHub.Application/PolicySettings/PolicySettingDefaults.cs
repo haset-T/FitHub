@@ -41,14 +41,15 @@ public static class PolicySettingDefaults
 
     // Group E: Freeze policy
     public const string FreezeAllowed = "freeze.allowed";
-    public const string FreezeMaxDaysPerMembership = "freeze.max_days_per_membership";
+    public const string FreezeDays1Month = "freeze.days_1_month";
+    public const string FreezeDays3MonthsPlus = "freeze.days_3_months_plus";
     public const string FreezeMinDays = "freeze.min_days";
     public const string FreezeMaxCountPerMembership = "freeze.max_count_per_membership";
     public const string FreezeExtendEndDate = "freeze.extend_end_date";
     public const string FreezeAllowedRoles = "freeze.allowed_roles";
 
     public static readonly IReadOnlyList<string> AllowedFreezeRoles =
-        ["admin", "admin_and_receptionist"];
+        ["admin", "receptionist", "customer"];
 
     public static readonly IReadOnlyList<PolicySettingDefinition> All =
     [
@@ -73,11 +74,12 @@ public static class PolicySettingDefaults
 
         // Group E
         new(FreezeAllowed, GroupFreezePolicy, "Freezing allowed", "false", "bool", IsActive: false),
-        new(FreezeMaxDaysPerMembership, GroupFreezePolicy, "Maximum freeze days per membership", "30", "int", IsActive: false, MinInt: 1, MaxInt: 180),
+        new(FreezeDays1Month, GroupFreezePolicy, "Memberships of 1 or 2 months", "7", "int", IsActive: false, MinInt: 0, MaxInt: 180),
+        new(FreezeDays3MonthsPlus, GroupFreezePolicy, "Memberships of 3 months or longer", "30", "int", IsActive: false, MinInt: 0, MaxInt: 180),
         new(FreezeMinDays, GroupFreezePolicy, "Minimum freeze length (days)", "3", "int", IsActive: false, MinInt: 1, MaxInt: 90),
         new(FreezeMaxCountPerMembership, GroupFreezePolicy, "Maximum number of freezes per membership", "1", "int", IsActive: false, MinInt: 0, MaxInt: 12),
         new(FreezeExtendEndDate, GroupFreezePolicy, "End date moves forward by frozen days", "true", "bool", IsActive: false),
-        new(FreezeAllowedRoles, GroupFreezePolicy, "Who can freeze", "admin", "enum", IsActive: false, AllowedValues: AllowedFreezeRoles)
+        new(FreezeAllowedRoles, GroupFreezePolicy, "Who can freeze", "admin", "roles", IsActive: false, AllowedValues: AllowedFreezeRoles)
     ];
 
     public static readonly IReadOnlyDictionary<string, PolicySettingDefinition> ByKey =

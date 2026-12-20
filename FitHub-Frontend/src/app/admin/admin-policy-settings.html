@@ -53,8 +53,69 @@
           }
 
           <form class="group-form" (ngSubmit)="saveGroup(group)" novalidate>
+            @if (group.groupKey === 'freeze_policy') {
+              <div class="tier-table" role="region" aria-label="Freeze days by membership length">
+                <div class="tier-row">
+                  <div class="tier-info">
+                    <label class="field-label" for="freeze.days_1_month">Memberships of 1 or 2 months</label>
+                  </div>
+                  <div class="tier-value">
+                    <div class="tier-input-wrap">
+                      <input
+                        id="freeze.days_1_month"
+                        name="freeze.days_1_month"
+                        type="number"
+                        class="field-input tier-input"
+                        [class.field-invalid]="!!getFieldError('freeze.days_1_month')"
+                        min="0"
+                        max="180"
+                        step="1"
+                        [ngModel]="getValue('freeze.days_1_month')"
+                        (ngModelChange)="setValue('freeze.days_1_month', $event)"
+                        [disabled]="savingGroup() === group.groupKey"
+                      />
+                      <span class="tier-unit">days</span>
+                    </div>
+                    @if (getFieldError('freeze.days_1_month'); as ferr) {
+                      <p class="field-error">{{ ferr }}</p>
+                    }
+                  </div>
+                </div>
+                <div class="tier-row">
+                  <div class="tier-info">
+                    <label class="field-label" for="freeze.days_3_months_plus">Memberships of 3 months or longer</label>
+                  </div>
+                  <div class="tier-value">
+                    <div class="tier-input-wrap">
+                      <input
+                        id="freeze.days_3_months_plus"
+                        name="freeze.days_3_months_plus"
+                        type="number"
+                        class="field-input tier-input"
+                        [class.field-invalid]="!!getFieldError('freeze.days_3_months_plus')"
+                        min="0"
+                        max="180"
+                        step="1"
+                        [ngModel]="getValue('freeze.days_3_months_plus')"
+                        (ngModelChange)="setValue('freeze.days_3_months_plus', $event)"
+                        [disabled]="savingGroup() === group.groupKey"
+                      />
+                      <span class="tier-unit">days</span>
+                    </div>
+                    @if (getFieldError('freeze.days_3_months_plus'); as ferr) {
+                      <p class="field-error">{{ ferr }}</p>
+                    }
+                  </div>
+                </div>
+              </div>
+              <p class="field-hint" style="margin: -0.5rem 0 1rem;">
+                Total freeze days allowed for one membership, across all its freezes. The tier is chosen by the membership package length in months.
+              </p>
+            }
+
             <div class="fields-grid">
               @for (field of group.fields; track field.key) {
+                @if (field.key !== 'freeze.days_1_month' && field.key !== 'freeze.days_3_months_plus') {
                 <div class="field" [class.field-full]="field.type === 'textarea'">
                   @if (field.type === 'checkbox') {
                     <label class="checkbox-row" [for]="field.key">
@@ -97,6 +158,39 @@
                           {{ getValue(field.key).length }} / {{ field.maxLength }}
                         </div>
                       }
+                    } @else if (field.key === 'freeze.allowed_roles') {
+                      <div class="roles-group" role="group" [attr.aria-label]="field.label">
+                        <label class="checkbox-row">
+                          <input
+                            type="checkbox"
+                            class="checkbox-input"
+                            [checked]="true"
+                            [disabled]="true"
+                          />
+                          <span class="field-label">Admin</span>
+                          <span class="role-note">Always allowed</span>
+                        </label>
+                        <label class="checkbox-row">
+                          <input
+                            type="checkbox"
+                            class="checkbox-input"
+                            [checked]="hasFreezeRole('receptionist')"
+                            (change)="toggleFreezeRole('receptionist', $any($event.target).checked)"
+                            [disabled]="savingGroup() === group.groupKey"
+                          />
+                          <span class="field-label">Receptionist</span>
+                        </label>
+                        <label class="checkbox-row">
+                          <input
+                            type="checkbox"
+                            class="checkbox-input"
+                            [checked]="hasFreezeRole('customer')"
+                            (change)="toggleFreezeRole('customer', $any($event.target).checked)"
+                            [disabled]="savingGroup() === group.groupKey"
+                          />
+                          <span class="field-label">Customer</span>
+                        </label>
+                      </div>
                     } @else if (field.type === 'select') {
                       <select
                         [id]="field.key"
@@ -135,6 +229,7 @@
                     <p class="field-hint">{{ field.helpText }}</p>
                   }
                 </div>
+                }
               }
             </div>
 
