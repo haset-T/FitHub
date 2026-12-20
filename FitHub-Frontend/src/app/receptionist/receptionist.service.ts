@@ -33,6 +33,7 @@ export interface CustomerSearchResult {
 }
 
 export type PaymentMethod = 0 | 1;
+export type CustomerMembershipStatus = 0 | 1 | 2 | 3;
 
 export interface AssignMembershipRequest {
   customerRecordId: number;
@@ -47,7 +48,7 @@ export interface CustomerMembershipResponse {
   membershipPackageId: number;
   startDate: string;
   endDate: string;
-  status: string;
+  status: CustomerMembershipStatus | string;
   amountPaid: number;
   paymentMethod: PaymentMethod;
   originalPrice?: number | null;

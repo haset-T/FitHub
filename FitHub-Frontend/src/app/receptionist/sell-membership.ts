@@ -8,6 +8,7 @@ import { MembershipPackage } from '../membership-packages/membership-package';
 import { MembershipPackageService } from '../membership-packages/membership-package.service';
 import {
   CustomerMembershipResponse,
+  CustomerMembershipStatus,
   CustomerSearchResult,
   MembershipQuote,
   PaymentMethod,
@@ -305,6 +306,25 @@ export class SellMembership implements OnInit {
 
   formatPaymentMethod(method: PaymentMethod): string {
     return method === 1 ? 'Bank transfer' : 'Cash';
+  }
+
+  formatMembershipStatus(status: CustomerMembershipStatus | string): string {
+    switch (status) {
+      case 0:
+      case 'Active':
+        return 'Active';
+      case 1:
+      case 'Expired':
+        return 'Expired';
+      case 2:
+      case 'Cancelled':
+        return 'Cancelled';
+      case 3:
+      case 'Scheduled':
+        return 'Scheduled';
+      default:
+        return String(status);
+    }
   }
 
   private isNetworkOrTimeoutError(err: unknown): boolean {
