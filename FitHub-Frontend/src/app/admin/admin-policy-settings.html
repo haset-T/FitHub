@@ -1,0 +1,167 @@
+<div class="policy-settings-page">
+  <header class="page-header">
+    <div class="header-text">
+      <h1 class="page-title">Policy Settings</h1>
+      <p class="page-subtitle">
+        Manage gym information and system rules. Changes are saved per group and recorded in the Audit Log.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="loadSettings()"
+        [disabled]="loading() || savingGroup() !== null"
+      >
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="state-panel" role="status" aria-live="polite">
+      Loading policy settings...
+    </div>
+  } @else if (loadError(); as err) {
+    <div class="error-panel" role="alert">
+      <span class="error-text">{{ err }}</span>
+      <button type="button" class="secondary-btn" (click)="loadSettings()">Retry</button>
+    </div>
+  } @else {
+    <div class="groups-stack">
+      @for (group of groups; track group.groupKey) {
+        <section class="group-card" [attr.aria-label]="group.title">
+          <div class="group-header">
+            <div>
+              <div class="group-title-row">
+                <h2 class="group-title">{{ group.title }}</h2>
+                @if (isGroupDirty(group)) {
+                  <span class="unsaved-pill">Unsaved changes</span>
+                }
+              </div>
+              <p class="group-description">{{ group.description }}</p>
+            </div>
+          </div>
+
+          @if (groupSuccess()[group.groupKey]; as msg) {
+            <div class="success-banner" role="status" aria-live="polite">{{ msg }}</div>
+          }
+
+          @if (groupError()[group.groupKey]; as err) {
+            <div class="form-error-banner" role="alert">{{ err }}</div>
+          }
+
+          <form class="group-form" (ngSubmit)="saveGroup(group)" novalidate>
+            <div class="fields-grid">
+              @for (field of group.fields; track field.key) {
+                <div class="field" [class.field-full]="field.type === 'textarea'">
+                  @if (field.type === 'checkbox') {
+                    <label class="checkbox-row" [for]="field.key">
+                      <input
+                        [id]="field.key"
+                        [name]="field.key"
+                        type="checkbox"
+                        class="checkbox-input"
+                        [ngModel]="getBool(field.key)"
+                        (ngModelChange)="setBool(field.key, $event)"
+                        [disabled]="savingGroup() === group.groupKey"
+                      />
+                      <span class="field-label">{{ field.label }}</span>
+                      @if (!isFieldActive(field.key)) {
+                        <span class="inactive-pill">Not active yet</span>
+                      }
+                    </label>
+                  } @else {
+                    <div class="label-row">
+                      <label class="field-label" [for]="field.key">{{ field.label }}</label>
+                      @if (!isFieldActive(field.key)) {
+                        <span class="inactive-pill">Not active yet</span>
+                      }
+                    </div>
+
+                    @if (field.type === 'textarea') {
+                      <textarea
+                        [id]="field.key"
+                        [name]="field.key"
+                        rows="3"
+                        class="field-input field-textarea"
+                        [class.field-invalid]="!!getFieldError(field.key)"
+                        [attr.maxlength]="field.maxLength ?? null"
+                        [ngModel]="getValue(field.key)"
+                        (ngModelChange)="setValue(field.key, $event)"
+                        [disabled]="savingGroup() === group.groupKey"
+                      ></textarea>
+                      @if (field.maxLength) {
+                        <div class="char-counter">
+                          {{ getValue(field.key).length }} / {{ field.maxLength }}
+                        </div>
+                      }
+                    } @else if (field.type === 'select') {
+                      <select
+                        [id]="field.key"
+                        [name]="field.key"
+                        class="field-input"
+                        [class.field-invalid]="!!getFieldError(field.key)"
+                        [ngModel]="getValue(field.key)"
+                        (ngModelChange)="setValue(field.key, $event)"
+                        [disabled]="savingGroup() === group.groupKey"
+                      >
+                        @for (opt of field.options ?? []; track opt.value) {
+                          <option [value]="opt.value">{{ opt.label }}</option>
+                        }
+                      </select>
+                    } @else {
+                      <input
+                        [id]="field.key"
+                        [name]="field.key"
+                        [type]="field.type"
+                        class="field-input"
+                        [class.field-invalid]="!!getFieldError(field.key)"
+                        [attr.min]="field.min ?? null"
+                        [attr.max]="field.max ?? null"
+                        [attr.maxlength]="field.maxLength ?? null"
+                        [attr.step]="field.type === 'number' ? '1' : null"
+                        [ngModel]="getValue(field.key)"
+                        (ngModelChange)="setValue(field.key, $event)"
+                        [disabled]="savingGroup() === group.groupKey"
+                      />
+                    }
+                  }
+
+                  @if (getFieldError(field.key); as ferr) {
+                    <p class="field-error">{{ ferr }}</p>
+                  } @else if (field.helpText) {
+                    <p class="field-hint">{{ field.helpText }}</p>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="group-footer">
+              <div class="meta-caption">
+                @if (getGroupMeta(group.groupKey); as meta) {
+                  @if (meta.lastChangedAtEthiopia) {
+                    Last changed by {{ meta.lastChangedBy || 'Admin' }} on {{ meta.lastChangedAtEthiopia }} (Ethiopia time)
+                  } @else {
+                    Using default values
+                  }
+                } @else {
+                  Using default values
+                }
+              </div>
+
+              <button
+                type="submit"
+                class="primary-btn save-btn"
+                [disabled]="savingGroup() !== null || !isGroupDirty(group)"
+              >
+                {{ savingGroup() === group.groupKey ? 'Saving...' : 'Save ' + group.title }}
+              </button>
+            </div>
+          </form>
+        </section>
+      }
+    </div>
+  }
+</div>

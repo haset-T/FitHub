@@ -181,6 +181,8 @@ builder.Services.AddScoped<FitHub.Application.Admin.AdminCustomersService>();
 builder.Services.AddScoped<FitHub.Application.Admin.IAdminAuditLogRepository, AdminAuditLogRepository>();
 builder.Services.AddScoped<FitHub.Application.Admin.AdminAuditLogService>();
 builder.Services.AddScoped<FitHub.Application.Admin.IAuditLogger, AuditLogger>();
+builder.Services.AddScoped<FitHub.Application.PolicySettings.IPolicySettingRepository, PolicySettingRepository>();
+builder.Services.AddScoped<FitHub.Application.PolicySettings.PolicySettingService>();
 builder.Services.AddScoped<FitHub.Application.Reports.IReportRepository, ReportRepository>();
 builder.Services.AddScoped<FitHub.Application.Reports.ReportService>();
 builder.Services.AddScoped<IEmailSender, MailKitEmailSender>();

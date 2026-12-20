@@ -474,6 +474,33 @@ namespace FitHub.Persistence.Migrations
                     b.ToTable("PaymentItems");
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.PolicySetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("PolicySettings");
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.StaffAuditLog", b =>
                 {
                     b.Property<int>("Id")
