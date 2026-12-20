@@ -27,6 +27,7 @@ export class App implements OnInit {
       path === '/faq' ||
       path === '/contact' ||
       path === '/register' ||
+      path === '/login' ||
       path === '/forgot-password' ||
       path === '/reset-password'
     );
