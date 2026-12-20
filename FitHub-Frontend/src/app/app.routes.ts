@@ -52,12 +52,12 @@ export const routes: Routes = [
       { path: 'faq', component: FaqPage },
       { path: 'contact', component: ContactPage },
       { path: 'register', component: Register },
+      { path: 'login', component: Login },
       { path: 'forgot-password', component: ForgotPassword },
       { path: 'reset-password', component: ResetPassword }
     ]
   },
   { path: 'packages', component: MembershipPackageList },
-  { path: 'login', component: Login },
   {
     path: 'reception',
     component: StaffLayout,

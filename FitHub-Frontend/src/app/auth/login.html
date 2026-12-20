@@ -1,29 +1,95 @@
-<h1>Log in</h1>
+<main class="login-page">
+  <div class="login-shell panel">
+    <aside class="login-hero" aria-label="Welcome to FitHubEthiopia">
+      <img src="/hero.jpg" alt="FitHubEthiopia gym floor" class="hero-image" />
+      <div class="hero-overlay">
+        <p class="hero-eyebrow">FITHUBETHIOPIA</p>
+        <h2>Welcome back.</h2>
+        <p class="hero-copy">
+          Sign in to manage your membership and plans.
+        </p>
+      </div>
+    </aside>
 
-@if (successMessage()) {
-  <p role="status">{{ successMessage() }}</p>
-}
+    <section class="login-card">
+      <header class="login-header">
+        <h1>Sign in</h1>
+        <p class="subtitle">Welcome back to FitHubEthiopia.</p>
+      </header>
 
-<form [formGroup]="form" (ngSubmit)="logIn()">
-  <p>
-    <label>Email or username <input type="text" formControlName="userName" autocomplete="username" /></label>
-    @if (submitted() && form.controls.userName.invalid) {
-    <span>Please enter your email or username.</span>
-    }
-  </p>
+      <form [formGroup]="form" (ngSubmit)="logIn()" novalidate class="login-form">
+        @if (successMessage()) {
+          <div class="status-banner success-banner" role="status" aria-live="polite">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>{{ successMessage() }}</span>
+          </div>
+        }
 
-  <p>
-    <label>Password <input type="password" formControlName="password" autocomplete="current-password" /></label>
-    @if (submitted() && form.controls.password.invalid) {
-    <span>Please enter your password.</span>
-    }
-  </p>
+        @if (errorMessage()) {
+          <div class="status-banner error-banner" role="alert">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
 
-  <button type="submit" [disabled]="isSaving()">
-    {{ isSaving() ? 'Logging in...' : 'Log in' }}
-  </button>
+        <div class="field">
+          <label for="userName">Email or username</label>
+          <input
+            id="userName"
+            type="text"
+            formControlName="userName"
+            autocomplete="username"
+            [class.field-invalid]="submitted() && form.controls.userName.invalid"
+            [attr.aria-invalid]="submitted() && form.controls.userName.invalid"
+          />
+          @if (submitted() && form.controls.userName.invalid) {
+            <p class="field-error">Please enter your email or username.</p>
+          }
+        </div>
 
-  <p><a routerLink="/forgot-password">Forgot password?</a></p>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password-input">
+            <input
+              id="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="current-password"
+              [class.field-invalid]="submitted() && form.controls.password.invalid"
+              [attr.aria-invalid]="submitted() && form.controls.password.invalid"
+            />
+            <button
+              type="button"
+              class="toggle-password"
+              (click)="showPassword.set(!showPassword())"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            >
+              {{ showPassword() ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+          <div class="forgot-row">
+            <a routerLink="/forgot-password" class="secondary-link">Forgot password?</a>
+          </div>
+          @if (submitted() && form.controls.password.invalid) {
+            <p class="field-error">Please enter your password.</p>
+          }
+        </div>
 
-  <p>{{ errorMessage() }}</p>
-</form>
+        <button type="submit" class="btn-primary submit-btn" [disabled]="isSaving()">
+          {{ isSaving() ? 'Signing in...' : 'Sign in' }}
+        </button>
+
+        <p class="signup-link">
+          Don't have an account?
+          <a routerLink="/register" class="secondary-link">Sign up</a>
+        </p>
+      </form>
+    </section>
+  </div>
+</main>

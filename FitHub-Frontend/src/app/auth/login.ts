@@ -8,13 +8,15 @@ import { AuthService } from './auth.service';
 @Component({
   selector: 'app-login',
   imports: [ReactiveFormsModule, RouterLink],
-  templateUrl: './login.html'
+  templateUrl: './login.html',
+  styleUrl: './login.css'
 })
 export class Login implements OnInit {
   private auth = inject(AuthService);
   private router = inject(Router);
   private fb = inject(FormBuilder);
 
+  protected readonly showPassword = signal(false);
   protected readonly isSaving = signal(false);
   protected readonly submitted = signal(false);
   protected readonly errorMessage = signal('');
