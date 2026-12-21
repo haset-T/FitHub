@@ -1,8 +1,11 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { EMPTY, Subject, merge } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 
 import { MembershipPackage } from '../membership-packages/membership-package';
 import { MembershipPackageService } from '../membership-packages/membership-package.service';
@@ -12,7 +15,8 @@ import {
   CustomerSearchResult,
   MembershipQuote,
   PaymentMethod,
-  ReceptionistService
+  ReceptionistService,
+  classifyCustomerSearch
 } from './receptionist.service';
 
 function todayIsoDate(): string {
@@ -59,7 +63,9 @@ export class SellMembership implements OnInit {
   private fb = inject(FormBuilder);
   private receptionistService = inject(ReceptionistService);
   private packageService = inject(MembershipPackageService);
+  private destroyRef = inject(DestroyRef);
 
+  readonly initialCustomer = input<CustomerSearchResult | null>(null);
   readonly closed = output<void>();
   readonly sold = output<void>();
 
@@ -69,9 +75,11 @@ export class SellMembership implements OnInit {
   protected readonly searchResults = signal<CustomerSearchResult[]>([]);
   protected readonly isSearching = signal(false);
   protected readonly searchNotFound = signal(false);
+  protected readonly searchHint = signal('');
   protected readonly searchError = signal('');
   protected readonly selectedCustomer = signal<CustomerSearchResult | null>(null);
-  private searchRequestId = 0;
+  private readonly submitSearch$ = new Subject<string>();
+  private lastSearchedQuery = '';
 
   protected readonly packages = signal<MembershipPackage[]>([]);
   protected readonly isLoadingPackages = signal(true);
@@ -112,6 +120,11 @@ export class SellMembership implements OnInit {
   });
 
   ngOnInit() {
+    const initial = this.initialCustomer();
+    if (initial) {
+      this.selectCustomer(initial);
+    }
+
     this.packageService.getActive().subscribe({
       next: list => {
         this.packages.set(list);
@@ -123,10 +136,63 @@ export class SellMembership implements OnInit {
       }
     });
 
-    this.form.controls.startDate.valueChanges.subscribe(val => {
-      this.startDateValue.set(val);
-      this.refreshQuote();
-    });
+    this.form.controls.startDate.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(val => {
+        this.startDateValue.set(val);
+        this.refreshQuote();
+      });
+
+    const typed$ = this.searchControl.valueChanges.pipe(
+      map(value => value.trim()),
+      debounceTime(300)
+    );
+
+    merge(typed$, this.submitSearch$)
+      .pipe(
+        distinctUntilChanged(),
+        switchMap(query => {
+          this.lastSearchedQuery = query;
+          this.searchResults.set([]);
+          this.searchNotFound.set(false);
+          this.searchHint.set('');
+          this.searchError.set('');
+
+          const parsed = classifyCustomerSearch(query);
+          if (parsed.kind === 'empty') {
+            this.isSearching.set(false);
+            return EMPTY;
+          }
+
+          if (parsed.kind === 'short-phone') {
+            this.searchHint.set(parsed.hint);
+            this.isSearching.set(false);
+            return EMPTY;
+          }
+
+          this.isSearching.set(true);
+          return this.receptionistService.searchCustomers(parsed.value).pipe(
+            catchError((err: unknown) => {
+              if (err instanceof HttpErrorResponse && err.status === 400) {
+                this.searchError.set(
+                  err.error?.detail ??
+                    'Type at least 4 digits of the phone number or at least 1 letter of the name.'
+                );
+              } else {
+                this.searchError.set('Could not search customers.');
+              }
+              this.isSearching.set(false);
+              return EMPTY;
+            })
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(results => {
+        this.searchResults.set(results);
+        this.searchNotFound.set(results.length === 0);
+        this.isSearching.set(false);
+      });
   }
 
   close() {
@@ -145,40 +211,10 @@ export class SellMembership implements OnInit {
 
   searchCustomer() {
     const query = this.searchControl.value.trim();
-    if (!query) {
+    if (query === this.lastSearchedQuery) {
       return;
     }
-
-    const requestId = ++this.searchRequestId;
-    this.isSearching.set(true);
-    this.searchError.set('');
-    this.searchNotFound.set(false);
-    this.searchResults.set([]);
-
-    this.receptionistService.searchCustomers(query).subscribe({
-      next: results => {
-        if (requestId !== this.searchRequestId) {
-          return;
-        }
-        this.searchResults.set(results);
-        this.searchNotFound.set(results.length === 0);
-        this.isSearching.set(false);
-      },
-      error: (err: unknown) => {
-        if (requestId !== this.searchRequestId) {
-          return;
-        }
-        if (err instanceof HttpErrorResponse && err.status === 400) {
-          this.searchError.set(
-            err.error?.detail ??
-              'Type at least 4 digits of the phone number or at least 1 letter of the name.'
-          );
-        } else {
-          this.searchError.set('Could not search customers.');
-        }
-        this.isSearching.set(false);
-      }
-    });
+    this.submitSearch$.next(query);
   }
 
   selectCustomer(customer: CustomerSearchResult) {

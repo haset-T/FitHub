@@ -32,6 +32,43 @@ export interface CustomerSearchResult {
   hasAccount: boolean;
 }
 
+export const SHORT_PHONE_HINT =
+  'Type at least 4 digits of the phone number, or type a name.';
+
+export type CustomerSearchQuery =
+  | { kind: 'empty' }
+  | { kind: 'short-phone'; hint: string }
+  | { kind: 'phone'; value: string }
+  | { kind: 'name'; value: string };
+
+export function classifyCustomerSearch(raw: string): CustomerSearchQuery {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { kind: 'empty' };
+  }
+
+  const isPhone = /^[\d\s+\-()]+$/.test(trimmed);
+  if (isPhone) {
+    const cleaned = trimmed.replace(/[\s\-()]/g, '');
+    let digits = cleaned;
+    if (cleaned.startsWith('+251')) {
+      digits = cleaned.slice(4);
+    } else if (cleaned.startsWith('251')) {
+      digits = cleaned.slice(3);
+    } else if (cleaned.startsWith('0')) {
+      digits = cleaned.slice(1);
+    }
+
+    if (digits.length < 4 || !/^\d+$/.test(digits)) {
+      return { kind: 'short-phone', hint: SHORT_PHONE_HINT };
+    }
+
+    return { kind: 'phone', value: trimmed };
+  }
+
+  return { kind: 'name', value: trimmed };
+}
+
 export type PaymentMethod = 0 | 1;
 export type CustomerMembershipStatus = 0 | 1 | 2 | 3;
 

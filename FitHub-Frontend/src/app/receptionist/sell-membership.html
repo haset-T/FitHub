@@ -75,27 +75,33 @@
               </button>
             </div>
 
-            @if (searchError()) {
-              <p class="error-text" role="alert">{{ searchError() }}</p>
-            } @else if (searchNotFound()) {
-              <p class="muted">No customers found.</p>
-            }
-
-            @if (searchResults().length > 0) {
-              <ul class="result-list">
-                @for (c of searchResults(); track c.id) {
-                  <li>
-                    <button type="button" class="result-item" (click)="selectCustomer(c)">
-                      <span>{{ c.fullName }}</span>
-                      <span class="muted">{{ c.phone }}</span>
-                    </button>
-                  </li>
-                }
-              </ul>
-              @if (searchResults().length === 10) {
-                <p class="muted">Showing the first 10. Type more to narrow the search.</p>
+            <div aria-live="polite">
+              @if (isSearching()) {
+                <p class="muted">Searching...</p>
+              } @else if (searchHint()) {
+                <p class="muted">{{ searchHint() }}</p>
+              } @else if (searchError()) {
+                <p class="error-text" role="alert">{{ searchError() }}</p>
+              } @else if (searchNotFound()) {
+                <p class="muted">No customers found.</p>
               }
-            }
+
+              @if (searchResults().length > 0) {
+                <ul class="result-list">
+                  @for (c of searchResults(); track c.id) {
+                    <li>
+                      <button type="button" class="result-item" (click)="selectCustomer(c)">
+                        <span>{{ c.fullName }}</span>
+                        <span class="muted">{{ c.phone }}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+                @if (searchResults().length === 10) {
+                  <p class="muted">Showing the first 10. Type more to narrow the search.</p>
+                }
+              }
+            </div>
           }
         </section>
 

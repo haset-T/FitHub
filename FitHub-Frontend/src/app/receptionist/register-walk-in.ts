@@ -1,16 +1,23 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { EMPTY, Subject, Subscription, merge } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 
-import { CustomerSearchResult, ReceptionistService } from './receptionist.service';
+import {
+  CustomerSearchResult,
+  ReceptionistService,
+  classifyCustomerSearch
+} from './receptionist.service';
+import { SellMembership } from './sell-membership';
 
 const FULL_PHONE_PATTERN = /^(\+?251|0)?[79]\d{8}$/;
 
 @Component({
   selector: 'app-register-walk-in',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, SellMembership],
   templateUrl: './register-walk-in.html',
   styleUrl: './register-walk-in.css'
 })
@@ -19,13 +26,14 @@ export class RegisterWalkIn implements OnDestroy {
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
 
-  private searchSub?: Subscription;
-  private searchInputSub: Subscription;
   private queryParamSub: Subscription;
-  private searchToken = 0;
+  private readonly submitSearch$ = new Subject<string>();
+  private lastSearchedQuery = '';
 
   protected readonly activeTab = signal<'find' | 'register'>('find');
+  protected readonly sellTarget = signal<CustomerSearchResult | null>(null);
 
   protected readonly searchControl = this.fb.nonNullable.control('');
   protected readonly searchForm = this.fb.group({
@@ -34,6 +42,7 @@ export class RegisterWalkIn implements OnDestroy {
   protected readonly searchResults = signal<CustomerSearchResult[]>([]);
   protected readonly isSearching = signal(false);
   protected readonly searchNotFound = signal(false);
+  protected readonly searchHint = signal('');
   protected readonly searchError = signal('');
 
   protected readonly isSaving = signal(false);
@@ -62,19 +71,59 @@ export class RegisterWalkIn implements OnDestroy {
       this.activeTab.set(params.get('tab') === 'register' ? 'register' : 'find');
     });
 
-    this.searchInputSub = this.searchControl.valueChanges.subscribe(() => {
-      this.searchToken++;
-      this.searchSub?.unsubscribe();
-      this.isSearching.set(false);
-      this.searchResults.set([]);
-      this.searchNotFound.set(false);
-      this.searchError.set('');
-    });
+    const typed$ = this.searchControl.valueChanges.pipe(
+      map(value => value.trim()),
+      debounceTime(300)
+    );
+
+    merge(typed$, this.submitSearch$)
+      .pipe(
+        distinctUntilChanged(),
+        switchMap(query => {
+          this.lastSearchedQuery = query;
+          this.searchResults.set([]);
+          this.searchNotFound.set(false);
+          this.searchHint.set('');
+          this.searchError.set('');
+
+          const parsed = classifyCustomerSearch(query);
+          if (parsed.kind === 'empty') {
+            this.isSearching.set(false);
+            return EMPTY;
+          }
+
+          if (parsed.kind === 'short-phone') {
+            this.searchHint.set(parsed.hint);
+            this.isSearching.set(false);
+            return EMPTY;
+          }
+
+          this.isSearching.set(true);
+          return this.service.searchCustomers(parsed.value).pipe(
+            catchError((response: HttpErrorResponse) => {
+              if (response.status === 400) {
+                this.searchError.set(
+                  response.error?.detail ??
+                    'Type at least 4 digits of the phone number or at least 1 letter of the name.'
+                );
+              } else {
+                this.searchError.set("We couldn't search customers. Please try again.");
+              }
+              this.isSearching.set(false);
+              return EMPTY;
+            })
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(results => {
+        this.searchResults.set(results);
+        this.searchNotFound.set(results.length === 0);
+        this.isSearching.set(false);
+      });
   }
 
   ngOnDestroy() {
-    this.searchSub?.unsubscribe();
-    this.searchInputSub.unsubscribe();
     this.queryParamSub.unsubscribe();
   }
 
@@ -84,6 +133,29 @@ export class RegisterWalkIn implements OnDestroy {
       relativeTo: this.route,
       queryParams: tab === 'register' ? { tab: 'register' } : {}
     });
+  }
+
+  protected openSellModal(customer: CustomerSearchResult) {
+    this.sellTarget.set(customer);
+  }
+
+  protected closeSellModal() {
+    this.sellTarget.set(null);
+  }
+
+  protected clearSearch() {
+    this.searchControl.setValue('');
+  }
+
+  protected getInitials(fullName: string): string {
+    const parts = fullName.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) {
+      return '?';
+    }
+    if (parts.length === 1) {
+      return parts[0].slice(0, 2).toUpperCase();
+    }
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
   protected registerFromSearch() {
@@ -97,43 +169,10 @@ export class RegisterWalkIn implements OnDestroy {
 
   protected searchCustomer() {
     const query = this.searchControl.getRawValue().trim();
-
-    this.searchResults.set([]);
-    this.searchNotFound.set(false);
-    this.searchError.set('');
-
-    if (!query) {
+    if (query === this.lastSearchedQuery) {
       return;
     }
-
-    const token = ++this.searchToken;
-    this.searchSub?.unsubscribe();
-    this.isSearching.set(true);
-
-    this.searchSub = this.service.searchCustomers(query).subscribe({
-      next: results => {
-        if (token !== this.searchToken) {
-          return;
-        }
-        this.searchResults.set(results);
-        this.searchNotFound.set(results.length === 0);
-        this.isSearching.set(false);
-      },
-      error: (response: HttpErrorResponse) => {
-        if (token !== this.searchToken) {
-          return;
-        }
-        if (response.status === 400) {
-          this.searchError.set(
-            response.error?.detail ??
-              'Type at least 4 digits of the phone number or at least 1 letter of the name.'
-          );
-        } else {
-          this.searchError.set("We couldn't search customers. Please try again.");
-        }
-        this.isSearching.set(false);
-      }
-    });
+    this.submitSearch$.next(query);
   }
 
   protected registerWalkIn() {
