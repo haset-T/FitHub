@@ -35,6 +35,7 @@ import { ContactPage } from './public/contact-page';
 import { FaqPage } from './public/faq-page';
 import { PricingPage } from './public/pricing-page';
 import { PublicLayout } from './public/public-layout';
+import { DailyPassPage } from './receptionist/daily-pass-page';
 import { RecentMemberships } from './receptionist/recent-memberships';
 import { ReceptionistOverview } from './receptionist/receptionist-overview';
 import { RegisterWalkIn } from './receptionist/register-walk-in';
@@ -65,7 +66,8 @@ export const routes: Routes = [
     children: [
       { path: '', component: ReceptionistOverview, pathMatch: 'full' },
       { path: 'register', component: RegisterWalkIn },
-      { path: 'memberships', component: RecentMemberships }
+      { path: 'memberships', component: RecentMemberships },
+      { path: 'daily-pass', component: DailyPassPage }
     ]
   },
   {

@@ -1,0 +1,470 @@
+<div class="daily-pass-page">
+  <header class="page-header page-banner">
+    <div>
+      <h1>Daily pass</h1>
+      <p>Sell walk-in passes for one or more days.</p>
+    </div>
+    <button
+      type="button"
+      class="secondary-btn"
+      (click)="refreshAll()"
+      [disabled]="isLoadingList() || isLoadingSummary()"
+    >
+      Refresh
+    </button>
+  </header>
+
+  <section class="summary-grid" aria-label="Daily pass summary">
+    <article class="panel summary-card">
+      <div class="summary-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+          <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+      </div>
+      <div class="summary-content">
+        <span class="summary-value">{{ isLoadingSummary() ? '—' : (summary()?.passesToday ?? 0) }}</span>
+        <span class="summary-label">Today's passes</span>
+      </div>
+    </article>
+
+    <article class="panel summary-card">
+      <div class="summary-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      </div>
+      <div class="summary-content">
+        <span class="summary-value">{{ isLoadingSummary() ? '—' : (summary()?.upcomingPasses ?? 0) }}</span>
+        <span class="summary-label">Upcoming</span>
+      </div>
+    </article>
+
+    <article class="panel summary-card">
+      <div class="summary-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V9z" />
+        </svg>
+      </div>
+      <div class="summary-content">
+        <span class="summary-value">{{ isLoadingSummary() ? '—' : (summary()?.soldTodayCount ?? 0) }}</span>
+        <span class="summary-label">Sold today</span>
+      </div>
+    </article>
+
+    <article class="panel summary-card">
+      <div class="summary-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="1" x2="12" y2="23" />
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+      </div>
+      <div class="summary-content">
+        <span class="summary-value">
+          {{ isLoadingSummary() ? '—' : ((summary()?.revenueToday ?? 0) | number:'1.2-2') }}
+        </span>
+        <span class="summary-label">Revenue today (ETB)</span>
+      </div>
+    </article>
+  </section>
+
+  <section class="panel sell-card" aria-label="Sell daily pass">
+    @if (configError()) {
+      <div class="inline-alert" role="alert">
+        <span>{{ configError() }}</span>
+        <button type="button" class="secondary-btn" (click)="refreshAll()">Retry</button>
+      </div>
+    }
+
+    @if (saleResult(); as result) {
+      <div class="success-panel" role="status" aria-live="polite">
+        <div class="success-head">
+          <span class="badge status-badge" data-status="today">Sale complete</span>
+          <h2>Daily pass sold</h2>
+        </div>
+        <dl class="success-details">
+          <div>
+            <dt>Customer</dt>
+            <dd>{{ result.customerName }} ({{ result.customerPhone }})</dd>
+          </div>
+          <div>
+            <dt>Dates</dt>
+            <dd>
+              @for (d of result.dates; track d; let last = $last) {
+                <span>{{ formatDateShort(d) }}{{ last ? '' : ', ' }}</span>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Total paid</dt>
+            <dd>{{ result.totalAmount | number:'1.2-2' }} ETB</dd>
+          </div>
+          <div>
+            <dt>Payment method</dt>
+            <dd>{{ result.paymentMethod }}</dd>
+          </div>
+        </dl>
+        <div class="success-actions">
+          <button type="button" class="primary-btn" (click)="sellAnotherForSameCustomer()">
+            Sell another pass
+          </button>
+          <button type="button" class="secondary-btn" (click)="startNewCustomer()">
+            New customer
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="sell-step">
+        <div class="step-heading">
+          <span class="step-num">1</span>
+          <h2>Find customer</h2>
+        </div>
+
+        @if (selectedCustomer(); as customer) {
+          <div class="selected-customer">
+            <div class="selected-customer-info">
+              <strong>{{ customer.fullName }}</strong>
+              <span class="muted">{{ customer.phone }}</span>
+              @if (isLoadingExistingDates()) {
+                <span class="muted">Checking existing passes...</span>
+              } @else if (existingDates().length > 0) {
+                <span class="existing-note">
+                  Upcoming passes:
+                  @for (d of existingDates(); track d; let last = $last) {
+                    <span>{{ formatDateShort(d) }}{{ last ? '' : ', ' }}</span>
+                  }
+                </span>
+              } @else {
+                <span class="muted">No upcoming daily passes.</span>
+              }
+            </div>
+            <button type="button" class="secondary-btn" (click)="clearCustomer()">
+              Change
+            </button>
+          </div>
+        } @else {
+          <div class="search-row">
+            <input
+              type="search"
+              class="search-input"
+              placeholder="Search by name or phone"
+              [formControl]="searchControl"
+              (keydown.enter)="triggerCustomerSearch()"
+              aria-label="Search customer by name or phone"
+            />
+            <button type="button" class="secondary-btn" (click)="triggerCustomerSearch()">
+              Search
+            </button>
+          </div>
+
+          @if (searchHint()) {
+            <p class="field-hint">{{ searchHint() }}</p>
+          }
+          @if (isSearching()) {
+            <p class="field-hint" aria-live="polite">Searching customers...</p>
+          }
+          @if (searchError()) {
+            <p class="error-text" role="alert">{{ searchError() }}</p>
+          }
+          @if (searchNotFound()) {
+            <p class="field-hint">No matching customers found.</p>
+          }
+          @if (searchResults().length > 0) {
+            <ul class="search-results" role="listbox" aria-label="Matching customers">
+              @for (c of searchResults(); track c.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="result-item"
+                    (click)="selectCustomer(c)"
+                  >
+                    <strong>{{ c.fullName }}</strong>
+                    <span class="muted">{{ c.phone }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </div>
+
+      <div class="sell-step">
+        <div class="step-heading">
+          <span class="step-num">2</span>
+          <h2>Select dates</h2>
+          @if (config(); as cfg) {
+            <span class="step-meta">{{ cfg.unitPrice | number:'1.2-2' }} ETB / day · max {{ cfg.maxDatesPerSale }}</span>
+          }
+        </div>
+
+        <div class="week-nav" role="group" aria-label="Week navigation">
+          <button
+            type="button"
+            class="secondary-btn week-nav-btn"
+            aria-label="Previous week"
+            [disabled]="!canGoPrevWeek()"
+            (click)="previousWeek()"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+          <span class="week-label" aria-live="polite">{{ weekLabel() }}</span>
+          <button
+            type="button"
+            class="secondary-btn week-nav-btn"
+            aria-label="Next week"
+            [disabled]="!canGoNextWeek()"
+            (click)="nextWeek()"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+        </div>
+
+        @if (config(); as cfg) {
+          <p class="field-hint">
+            Up to {{ cfg.maxDatesPerSale }} days per pass. Dates can be chosen up to {{ cfg.windowDays }} days ahead.
+          </p>
+        }
+
+        <div class="date-strip" role="group" aria-label="Available daily pass dates">
+          @for (tile of dayTiles(); track tile.iso) {
+            @let alreadyHas = selectedCustomer() !== null && hasPassOnDate(tile.iso);
+            @let isUnavailable = tile.isPast || tile.isTooFar;
+            @let isSelected = isDateSelected(tile.iso);
+            @let blockedByLimit = !isSelected && isLimitReached();
+            @let isDisabled = isUnavailable || alreadyHas || !selectedCustomer() || blockedByLimit;
+            <button
+              type="button"
+              class="day-tile"
+              [class.is-selected]="isSelected"
+              [class.is-limit-locked]="blockedByLimit && !isUnavailable && !alreadyHas && selectedCustomer() !== null"
+              [class.is-disabled]="isDisabled"
+              [disabled]="isDisabled"
+              [attr.aria-pressed]="isSelected"
+              (click)="toggleDate(tile.iso)"
+            >
+              <span class="tile-weekday">{{ tile.isToday ? 'Today' : tile.weekday }}</span>
+              <span class="tile-day">{{ tile.dayNumber }}</span>
+              <span class="tile-month">{{ tile.monthShort }}</span>
+              @if (tile.isPast) {
+                <span class="tile-flag">Past</span>
+              } @else if (tile.isTooFar) {
+                <span class="tile-flag">Too far ahead</span>
+              } @else if (alreadyHas) {
+                <span class="tile-flag">Has pass</span>
+              }
+            </button>
+          }
+        </div>
+
+        @if (!selectedCustomer()) {
+          <p class="field-hint">Select a customer above to choose pass dates.</p>
+        }
+
+        @if (isLimitReached()) {
+          <p class="limit-info" role="status" aria-live="polite">
+            You have selected all {{ maxDatesPerSale() }} days allowed for one pass. Remove a day to choose another.
+          </p>
+        }
+
+        @if (orderedSelectedDates().length > 0) {
+          <div class="chosen-dates-wrap">
+            <span class="chosen-counter" aria-live="polite">
+              {{ orderedSelectedDates().length }} of {{ maxDatesPerSale() }} selected
+            </span>
+            <div class="chosen-dates" aria-label="Selected dates">
+              @for (d of orderedSelectedDates(); track d) {
+                <span class="date-chip">
+                  {{ formatDateChip(d) }}
+                  <button
+                    type="button"
+                    class="chip-remove"
+                    (click)="removeDate(d)"
+                    [attr.aria-label]="'Remove ' + formatDateLong(d)"
+                  >
+                    ×
+                  </button>
+                </span>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="quote-line" aria-live="polite">
+          @if (isLoadingQuote()) {
+            <span class="muted">Calculating total...</span>
+          } @else if (quoteError()) {
+            <span class="error-text">{{ quoteError() }}</span>
+          } @else if (quote(); as q) {
+            <strong>
+              {{ q.count }} {{ q.count === 1 ? 'day' : 'days' }} × {{ q.unitPrice | number:'1.2-2' }} ETB = {{ q.totalAmount | number:'1.2-2' }} ETB
+            </strong>
+          }
+        </div>
+      </div>
+
+      <div class="sell-step sell-step-final">
+        <div class="step-heading">
+          <span class="step-num">3</span>
+          <h2>Payment</h2>
+        </div>
+
+        <div class="payment-row">
+          <div class="chip-group" role="group" aria-label="Payment method">
+            <button
+              type="button"
+              class="filter-chip"
+              [class.is-active]="paymentMethod() === 0"
+              [attr.aria-pressed]="paymentMethod() === 0"
+              (click)="setPaymentMethod(0)"
+            >
+              Cash
+            </button>
+            <button
+              type="button"
+              class="filter-chip"
+              [class.is-active]="paymentMethod() === 1"
+              [attr.aria-pressed]="paymentMethod() === 1"
+              (click)="setPaymentMethod(1)"
+            >
+              Transfer
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="primary-btn sell-btn"
+            [disabled]="!canSell()"
+            (click)="submitSale()"
+          >
+            {{ isSelling() ? 'Selling...' : 'Sell daily pass' }}
+          </button>
+        </div>
+
+        @if (sellError()) {
+          <p class="error-text" role="alert" aria-live="polite">{{ sellError() }}</p>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="panel list-panel" aria-label="Daily passes list">
+    <div class="toolbar-row">
+      <div class="chip-group" role="group" aria-label="Filter passes by date">
+        @for (chip of filterChips; track chip.key) {
+          <button
+            type="button"
+            class="filter-chip"
+            [class.is-active]="listFilter() === chip.key"
+            [attr.aria-pressed]="listFilter() === chip.key"
+            (click)="setListFilter(chip.key)"
+          >
+            {{ chip.label }}
+          </button>
+        }
+      </div>
+
+      <input
+        type="search"
+        class="search-input list-search"
+        placeholder="Search by name or phone"
+        [formControl]="listSearchControl"
+        aria-label="Search passes by name or phone"
+      />
+    </div>
+
+    @if (isLoadingList()) {
+      <div class="skeleton-list" aria-label="Loading daily passes" aria-busy="true">
+        @for (row of skeletonRows; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton-block"></span>
+            <span class="skeleton-block"></span>
+            <span class="skeleton-block"></span>
+            <span class="skeleton-block sk-badge"></span>
+          </div>
+        }
+      </div>
+    } @else if (listError()) {
+      <div class="inline-alert" role="alert">
+        <span>{{ listError() }}</span>
+        <button type="button" class="primary-btn" (click)="loadList(page())">Retry</button>
+      </div>
+    } @else if (items().length === 0) {
+      <div class="empty-state">
+        <p class="state-title">No daily passes found</p>
+        <p class="muted">Try another tab or sell a pass above.</p>
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table passes-table">
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Phone</th>
+              <th>Pass date</th>
+              <th>Status</th>
+              <th>Payment</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr>
+                <td>
+                  <div class="mobile-top-row">
+                    <strong>{{ item.customerName }}</strong>
+                    <span class="badge status-badge mobile-only" [attr.data-status]="statusKey(item.status)">
+                      {{ item.status }}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <span class="mobile-label">Phone:</span>
+                  {{ item.customerPhone }}
+                </td>
+                <td>
+                  <span class="mobile-label">Date:</span>
+                  {{ formatDateLong(item.passDate) }}
+                </td>
+                <td class="desktop-only">
+                  <span class="badge status-badge" [attr.data-status]="statusKey(item.status)">
+                    {{ item.status }}
+                  </span>
+                </td>
+                <td>
+                  <span class="mobile-label">Payment:</span>
+                  {{ item.paymentMethod }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="previousPage()"
+          [disabled]="page() <= 1 || isLoadingList()"
+        >
+          Previous
+        </button>
+        <span class="page-indicator">Page {{ page() }} of {{ totalPages() }}</span>
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="nextPage()"
+          [disabled]="page() >= totalPages() || isLoadingList()"
+        >
+          Next
+        </button>
+      </div>
+    }
+  </section>
+</div>

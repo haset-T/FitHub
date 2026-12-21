@@ -57,13 +57,18 @@
         <span class="nav-label">Memberships</span>
       </a>
 
-      <span class="sidebar-link is-disabled" aria-disabled="true">
+      <a
+        class="sidebar-link"
+        routerLink="/reception/daily-pass"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="sidebar.closeMobile()"
+      >
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V9z" />
         </svg>
         <span class="nav-label">Daily pass</span>
-        <span class="soon-tag">Soon</span>
-      </span>
+      </a>
 
       <span class="sidebar-link is-disabled" aria-disabled="true">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

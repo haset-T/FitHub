@@ -259,7 +259,14 @@
 }
 
 .memberships-table {
-  font-size: 0.92rem;
+  width: 100%;
+  min-width: 0;
+  font-size: 0.87rem;
+}
+
+.memberships-table th,
+.memberships-table td {
+  padding: 9px 8px;
 }
 
 .memberships-table thead th {
@@ -291,8 +298,8 @@
 }
 
 .sell-again-btn {
-  padding: 6px 12px;
-  font-size: 0.85rem;
+  padding: 5px 10px;
+  font-size: 0.82rem;
 }
 
 .status-badge {
