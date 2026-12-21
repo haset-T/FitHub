@@ -1,65 +1,249 @@
-<header class="page-header">
-  <div>
-    <h1>Recent memberships</h1>
-    <p>View recently assigned customer memberships.</p>
-  </div>
-  <div class="header-actions">
-    <button type="button" (click)="showSellModal.set(true)">Sell membership</button>
-    <button type="button" (click)="refresh()" [disabled]="isLoading()">Refresh</button>
-  </div>
-</header>
+<div class="memberships-page">
+  <header class="page-header memberships-banner">
+    <div class="banner-copy">
+      <h1>Memberships</h1>
+      <p>Recent memberships and who is active now.</p>
+      @if (lastUpdatedLabel()) {
+        <span class="updated-meta">{{ lastUpdatedLabel() }}</span>
+      }
+    </div>
+    <div class="header-actions">
+      <button type="button" class="primary-btn" (click)="openSellModal()">
+        Sell membership
+      </button>
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="refresh()"
+        [disabled]="isLoading()"
+      >
+        {{ isLoading() ? 'Refreshing...' : 'Refresh' }}
+      </button>
+    </div>
+  </header>
 
-@if (showSellModal()) {
-  <app-sell-membership (closed)="showSellModal.set(false)" (sold)="refresh()" />
-}
-
-<section class="panel">
-
-  @if (isLoading()) {
-  <p>Loading recent memberships...</p>
-  } @else if (errorMessage()) {
-  <p class="error-text" role="alert">{{ errorMessage() }}</p>
-  } @else if (memberships().length === 0) {
-  <p>No memberships yet.</p>
-  } @else {
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Customer name</th>
-          <th>Phone</th>
-          <th>Package</th>
-          <th>Start date</th>
-          <th>End date</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of memberships(); track item.id) {
-        <tr>
-          <td>{{ item.customerFullName }}</td>
-          <td>{{ item.customerPhone }}</td>
-          <td>{{ item.packageName }}</td>
-          <td>{{ item.startDate }}</td>
-          <td>{{ item.endDate }}</td>
-          <td>{{ statusLabel(item.status) }}</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
+  @if (showSellModal()) {
+    <app-sell-membership
+      [initialCustomer]="selectedInitialCustomer()"
+      (closed)="closeSellModal()"
+      (sold)="refresh()"
+    />
   }
 
-  <div class="pagination">
-    <button type="button" (click)="previousPage()" [disabled]="page() === 1 || isLoading()">
-      Previous
-    </button>
-    <button
-      type="button"
-      (click)="nextPage()"
-      [disabled]="memberships().length < pageSize || isLoading()"
-    >
-      Next
-    </button>
-  </div>
-</section>
+  <section class="summary-grid" aria-label="Membership counts on this page">
+    <article class="panel summary-card" data-status="active">
+      <div class="summary-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+          <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+      </div>
+      <div class="summary-content">
+        <span class="summary-value">{{ isLoading() ? '—' : pageCounts().active }}</span>
+        <span class="summary-label">Active <span class="summary-scope">on this page</span></span>
+      </div>
+    </article>
+
+    <article class="panel summary-card" data-status="scheduled">
+      <div class="summary-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      </div>
+      <div class="summary-content">
+        <span class="summary-value">{{ isLoading() ? '—' : pageCounts().scheduled }}</span>
+        <span class="summary-label">Scheduled <span class="summary-scope">on this page</span></span>
+      </div>
+    </article>
+
+    <article class="panel summary-card" data-status="expired">
+      <div class="summary-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+      </div>
+      <div class="summary-content">
+        <span class="summary-value">{{ isLoading() ? '—' : pageCounts().expired }}</span>
+        <span class="summary-label">Expired <span class="summary-scope">on this page</span></span>
+      </div>
+    </article>
+
+    <article class="panel summary-card" data-status="cancelled">
+      <div class="summary-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="15" y1="9" x2="9" y2="15" />
+          <line x1="9" y1="9" x2="15" y2="15" />
+        </svg>
+      </div>
+      <div class="summary-content">
+        <span class="summary-value">{{ isLoading() ? '—' : pageCounts().cancelled }}</span>
+        <span class="summary-label">Cancelled <span class="summary-scope">on this page</span></span>
+      </div>
+    </article>
+  </section>
+
+  <section class="panel toolbar" aria-label="Search and filter memberships">
+    <div class="toolbar-row">
+      <input
+        type="search"
+        class="search-input"
+        placeholder="Search by name or phone"
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+        aria-label="Search by name or phone"
+      />
+
+      <div class="chip-group" role="group" aria-label="Filter by status">
+        @for (chip of statusChips; track chip.key) {
+          <button
+            type="button"
+            class="filter-chip"
+            [class.is-active]="statusFilter() === chip.key"
+            [attr.aria-pressed]="statusFilter() === chip.key"
+            (click)="setStatusFilter(chip.key)"
+          >
+            {{ chip.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="toolbar-note-row">
+      <span class="toolbar-hint">Filtering the rows on this page.</span>
+      <span class="results-count" aria-live="polite">{{ resultsSummary() }}</span>
+    </div>
+  </section>
+
+  @if (isLoading()) {
+    <section class="panel list-panel" aria-label="Loading memberships" aria-busy="true">
+      <div class="skeleton-list">
+        @for (row of skeletonRows; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton-block sk-name"></span>
+            <span class="skeleton-block sk-phone"></span>
+            <span class="skeleton-block sk-pkg"></span>
+            <span class="skeleton-block sk-date"></span>
+            <span class="skeleton-block sk-badge"></span>
+          </div>
+        }
+      </div>
+    </section>
+  } @else if (errorMessage()) {
+    <section class="panel error-panel" role="alert">
+      <p class="error-text">{{ errorMessage() }}</p>
+      <button type="button" class="primary-btn" (click)="refresh()">Retry</button>
+    </section>
+  } @else if (memberships().length === 0) {
+    <section class="panel state-panel">
+      <p class="state-title">No memberships yet</p>
+      <p class="state-subtitle">Sell a membership to see it listed here.</p>
+      <button type="button" class="primary-btn" (click)="openSellModal()">
+        Sell membership
+      </button>
+    </section>
+  } @else if (filteredMemberships().length === 0) {
+    <section class="panel state-panel">
+      <p class="state-title">No memberships match your filter</p>
+      <p class="state-subtitle">Try a different search term or status filter.</p>
+      <button type="button" class="secondary-btn" (click)="clearFilters()">
+        Clear filters
+      </button>
+    </section>
+  } @else {
+    <section class="panel list-panel" aria-label="Memberships list">
+      <div class="table-wrap">
+        <table class="data-table memberships-table">
+          <thead>
+            <tr>
+              <th>Customer name</th>
+              <th>Phone</th>
+              <th>Package</th>
+              <th>Start date</th>
+              <th>End date</th>
+              <th>Days left</th>
+              <th>Status</th>
+              <th class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of filteredMemberships(); track item.id) {
+              @let daysInfo = daysLeftInfo(item);
+              <tr>
+                <td class="col-name">
+                  <div class="mobile-top-row">
+                    <strong>{{ item.customerFullName }}</strong>
+                    <span
+                      class="badge status-badge mobile-only"
+                      [attr.data-status]="statusKey(item.status)"
+                    >
+                      {{ statusLabel(item.status) }}
+                    </span>
+                  </div>
+                </td>
+                <td class="col-phone">
+                  <span class="mobile-label">Phone:</span>
+                  {{ item.customerPhone }}
+                </td>
+                <td class="col-package">
+                  <span class="mobile-label">Package:</span>
+                  {{ item.packageName }}
+                </td>
+                <td class="col-date">
+                  <span class="mobile-label">Start:</span>
+                  {{ formatDate(item.startDate) }}
+                </td>
+                <td class="col-date">
+                  <span class="mobile-label">End:</span>
+                  {{ formatDate(item.endDate) }}
+                </td>
+                <td class="col-days" [class.is-warning]="daysInfo.isWarning">
+                  <span class="mobile-label">Days left:</span>
+                  {{ daysInfo.label }}
+                </td>
+                <td class="col-status desktop-only">
+                  <span class="badge status-badge" [attr.data-status]="statusKey(item.status)">
+                    {{ statusLabel(item.status) }}
+                  </span>
+                </td>
+                <td class="col-actions">
+                  <button
+                    type="button"
+                    class="secondary-btn sell-again-btn"
+                    (click)="sellAgain(item)"
+                  >
+                    Sell again
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="previousPage()"
+          [disabled]="page() === 1 || isLoading()"
+        >
+          Previous
+        </button>
+        <span class="page-indicator">Page {{ page() }}</span>
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="nextPage()"
+          [disabled]="memberships().length < pageSize || isLoading()"
+        >
+          Next
+        </button>
+      </div>
+    </section>
+  }
+</div>
