@@ -40,6 +40,7 @@ import { FollowUpsPage } from './receptionist/follow-ups-page';
 import { RecentMemberships } from './receptionist/recent-memberships';
 import { ReceptionistOverview } from './receptionist/receptionist-overview';
 import { RegisterWalkIn } from './receptionist/register-walk-in';
+import { TrainersPage } from './receptionist/trainers-page';
 import { StaffLayout } from './staff/staff-layout';
 
 export const routes: Routes = [
@@ -69,6 +70,7 @@ export const routes: Routes = [
       { path: 'register', component: RegisterWalkIn },
       { path: 'memberships', component: RecentMemberships },
       { path: 'daily-pass', component: DailyPassPage },
+      { path: 'trainers', component: TrainersPage },
       { path: 'follow-ups', component: FollowUpsPage }
     ]
   },

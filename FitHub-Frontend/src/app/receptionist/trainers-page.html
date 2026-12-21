@@ -1,0 +1,160 @@
+<div class="trainers-page">
+  <header class="page-header page-banner">
+    <div>
+      <h1>Trainers</h1>
+      <p>Our coaches and when they work.</p>
+    </div>
+    <button
+      type="button"
+      class="secondary-btn"
+      (click)="refresh()"
+      [disabled]="isLoading()"
+    >
+      Refresh
+    </button>
+  </header>
+
+  <section class="panel toolbar-card" aria-label="Search and filter trainers">
+    <div class="search-field">
+      <label class="sr-only" for="trainer-search">Search by name or specialty</label>
+      <svg
+        class="search-icon"
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="8" />
+        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </svg>
+      <input
+        id="trainer-search"
+        type="search"
+        placeholder="Search by name or specialty"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearchChange($event)"
+      />
+    </div>
+
+    @if (hasInactiveTrainers()) {
+      <div class="chip-group" role="group" aria-label="Filter by status">
+        <button
+          type="button"
+          class="chip-btn"
+          [class.is-active]="statusFilter() === 'all'"
+          [attr.aria-pressed]="statusFilter() === 'all'"
+          (click)="setFilter('all')"
+        >
+          All
+        </button>
+        <button
+          type="button"
+          class="chip-btn"
+          [class.is-active]="statusFilter() === 'active'"
+          [attr.aria-pressed]="statusFilter() === 'active'"
+          (click)="setFilter('active')"
+        >
+          Active
+        </button>
+        <button
+          type="button"
+          class="chip-btn"
+          [class.is-active]="statusFilter() === 'inactive'"
+          [attr.aria-pressed]="statusFilter() === 'inactive'"
+          (click)="setFilter('inactive')"
+        >
+          Inactive
+        </button>
+      </div>
+    }
+  </section>
+
+  @if (errorMessage()) {
+    <div class="inline-alert" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="secondary-btn" (click)="refresh()">Retry</button>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <section class="trainer-grid" aria-label="Loading trainers" aria-busy="true">
+      @for (item of skeletonItems; track item) {
+        <article class="panel trainer-card skeleton-card" aria-hidden="true">
+          <div class="card-top">
+            <div class="skeleton avatar-skeleton"></div>
+            <div class="skeleton-lines">
+              <div class="skeleton line-lg"></div>
+              <div class="skeleton line-sm"></div>
+            </div>
+          </div>
+          <div class="skeleton line-md"></div>
+          <div class="skeleton line-sm"></div>
+        </article>
+      }
+    </section>
+  } @else if (!errorMessage() && filteredTrainers().length === 0) {
+    <section class="panel empty-state">
+      <p>No trainers found.</p>
+    </section>
+  } @else if (filteredTrainers().length > 0) {
+    <section class="trainer-grid" aria-label="Trainers list">
+      @for (trainer of filteredTrainers(); track trainer.id) {
+        <article class="panel trainer-card">
+          <div class="card-top">
+            @if (showPhoto(trainer)) {
+              <img
+                class="trainer-avatar"
+                [src]="trainer.photoUrl!"
+                [alt]="trainer.fullName"
+                (error)="onPhotoError(trainer.id)"
+              />
+            } @else {
+              <div class="trainer-avatar avatar-initials" aria-hidden="true">
+                {{ initials(trainer.fullName) }}
+              </div>
+            }
+
+            <div class="trainer-heading">
+              <h2 class="trainer-name">{{ trainer.fullName }}</h2>
+              @if (trainer.certification) {
+                <p class="trainer-specialty">{{ trainer.certification }}</p>
+              }
+            </div>
+
+            <span
+              class="badge status-badge"
+              [class.status-active]="trainer.isActive"
+              [class.status-inactive]="!trainer.isActive"
+            >
+              {{ trainer.isActive ? 'Active' : 'Inactive' }}
+            </span>
+          </div>
+
+          @if (formatHours(trainer); as hours) {
+            <p class="trainer-hours">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+              <span>{{ hours }}</span>
+            </p>
+          }
+
+          @if (trainer.phoneNumber) {
+            <div class="card-actions">
+              <a class="call-link" [href]="'tel:' + trainer.phoneNumber">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                </svg>
+                <span>Call {{ trainer.phoneNumber }}</span>
+              </a>
+            </div>
+          }
+        </article>
+      }
+    </section>
+  }
+</div>
