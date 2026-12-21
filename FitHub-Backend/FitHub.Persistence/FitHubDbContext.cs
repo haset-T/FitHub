@@ -25,6 +25,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TrainerProfile> TrainerProfiles => Set<TrainerProfile>();
     public DbSet<TrainerShift> TrainerShifts => Set<TrainerShift>();
     public DbSet<TrainerFeeSetting> TrainerFeeSettings => Set<TrainerFeeSetting>();
+    public DbSet<TrainerAssignment> TrainerAssignments => Set<TrainerAssignment>();
     public DbSet<Machine> Machines => Set<Machine>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<PolicySetting> PolicySettings => Set<PolicySetting>();
@@ -95,6 +96,32 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
                 t.HasCheckConstraint("CK_TrainerFeeSettings_SingleRow", "[Id] = 1");
                 t.HasCheckConstraint("CK_TrainerFeeSettings_MonthlyFee", "[MonthlyFee] > 0");
             });
+        });
+
+        modelBuilder.Entity<TrainerAssignment>(entity =>
+        {
+            entity.Property(a => a.AssignedByUserId).HasMaxLength(450);
+            entity.Property(a => a.Note).HasMaxLength(300);
+
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_TrainerAssignments_Dates",
+                "[EndDate] IS NULL OR [EndDate] >= [StartDate]"));
+
+            entity.HasIndex(a => a.CustomerRecordId)
+                .IsUnique()
+                .HasFilter("[EndDate] IS NULL");
+
+            entity.HasIndex(a => new { a.TrainerProfileId, a.EndDate });
+
+            entity.HasOne(a => a.CustomerRecord)
+                .WithMany()
+                .HasForeignKey(a => a.CustomerRecordId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(a => a.TrainerProfile)
+                .WithMany()
+                .HasForeignKey(a => a.TrainerProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<DiscountOffer>(entity =>

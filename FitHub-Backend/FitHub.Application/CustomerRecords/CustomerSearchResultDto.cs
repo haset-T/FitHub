@@ -5,4 +5,7 @@ public record CustomerSearchResultDto(
     string FullName,
     string Phone,
     string? Email,
-    bool HasAccount);
+    bool HasAccount,
+    int? CurrentTrainerId = null,
+    string? CurrentTrainerName = null,
+    bool? CurrentTrainerIsActive = null);

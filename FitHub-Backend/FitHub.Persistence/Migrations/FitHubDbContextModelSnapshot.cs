@@ -560,6 +560,52 @@ namespace FitHub.Persistence.Migrations
                     b.ToTable("StaffAuditLogs");
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AssignedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CustomerRecordId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TrainerProfileId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerRecordId")
+                        .IsUnique()
+                        .HasFilter("[EndDate] IS NULL");
+
+                    b.HasIndex("TrainerProfileId", "EndDate");
+
+                    b.ToTable("TrainerAssignments", t =>
+                        {
+                            t.HasCheckConstraint("CK_TrainerAssignments_Dates", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
+                        });
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.TrainerFeeSetting", b =>
                 {
                     b.Property<int>("Id")
@@ -976,6 +1022,25 @@ namespace FitHub.Persistence.Migrations
                     b.Navigation("DiscountOffer");
 
                     b.Navigation("Payment");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerAssignment", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.CustomerRecord", "CustomerRecord")
+                        .WithMany()
+                        .HasForeignKey("CustomerRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FitHub.Domain.Entities.TrainerProfile", "TrainerProfile")
+                        .WithMany()
+                        .HasForeignKey("TrainerProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CustomerRecord");
+
+                    b.Navigation("TrainerProfile");
                 });
 
             modelBuilder.Entity("FitHub.Domain.Entities.TrainerProfile", b =>

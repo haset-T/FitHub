@@ -2,14 +2,18 @@ using System.Security.Claims;
 using FitHub.Api.Identity;
 using FitHub.Application.Admin;
 using FitHub.Application.CustomerRecords;
+using FitHub.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace FitHub.Api.Controllers;
 
 [ApiController]
 [Route("api/customer-records")]
-public class CustomerRecordsController(CustomerRecordService service) : ControllerBase
+public class CustomerRecordsController(
+    CustomerRecordService service,
+    FitHubDbContext dbContext) : ControllerBase
 {
     [Authorize(Roles = Roles.Receptionist)]
     [HttpPost]
@@ -82,7 +86,7 @@ public class CustomerRecordsController(CustomerRecordService service) : Controll
             }
 
             var nameResults = await service.SearchByNameAsync(trimmedName, cancellationToken);
-            return Ok(nameResults);
+            return Ok(await EnrichWithCurrentTrainerAsync(nameResults, cancellationToken));
         }
 
         var results = await service.SearchByPhoneAsync(phone, cancellationToken);
@@ -93,6 +97,42 @@ public class CustomerRecordsController(CustomerRecordService service) : Controll
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
-        return Ok(results);
+        return Ok(await EnrichWithCurrentTrainerAsync(results, cancellationToken));
+    }
+
+    private async Task<IReadOnlyList<CustomerSearchResultDto>> EnrichWithCurrentTrainerAsync(
+        IReadOnlyList<CustomerSearchResultDto> customers,
+        CancellationToken cancellationToken)
+    {
+        if (customers.Count == 0)
+        {
+            return customers;
+        }
+
+        var ids = customers.Select(c => c.Id).ToList();
+        var activeAssignments = await (
+            from a in dbContext.TrainerAssignments.AsNoTracking()
+            join t in dbContext.TrainerProfiles.AsNoTracking() on a.TrainerProfileId equals t.Id
+            join u in dbContext.Users.AsNoTracking() on t.UserId equals u.Id
+            where a.EndDate == null && ids.Contains(a.CustomerRecordId)
+            select new
+            {
+                a.CustomerRecordId,
+                TrainerId = t.Id,
+                TrainerName = u.FullName ?? string.Empty,
+                TrainerIsActive = t.IsActive && u.IsActive
+            })
+            .ToDictionaryAsync(x => x.CustomerRecordId, cancellationToken);
+
+        return customers
+            .Select(c => activeAssignments.TryGetValue(c.Id, out var a)
+                ? c with
+                {
+                    CurrentTrainerId = a.TrainerId,
+                    CurrentTrainerName = a.TrainerName,
+                    CurrentTrainerIsActive = a.TrainerIsActive
+                }
+                : c)
+            .ToList();
     }
 }
