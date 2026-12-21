@@ -176,6 +176,8 @@ builder.Services.AddScoped<IDeskDailyPassRepository, DeskDailyPassRepository>();
 builder.Services.AddScoped<DeskDailyPassService>();
 builder.Services.AddScoped<FitHub.Application.Reception.IReceptionDashboardRepository, ReceptionDashboardRepository>();
 builder.Services.AddScoped<FitHub.Application.Reception.ReceptionDashboardService>();
+builder.Services.AddScoped<FitHub.Application.Reception.IFollowUpsRepository, FollowUpsRepository>();
+builder.Services.AddScoped<FitHub.Application.Reception.FollowUpsService>();
 builder.Services.AddScoped<FitHub.Application.Admin.IAdminDashboardRepository, AdminDashboardRepository>();
 builder.Services.AddScoped<FitHub.Application.Admin.AdminDashboardService>();
 builder.Services.AddScoped<FitHub.Application.Admin.IAdminCustomersRepository, AdminCustomersRepository>();
