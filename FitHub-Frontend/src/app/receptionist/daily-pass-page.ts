@@ -22,6 +22,12 @@ import {
   classifyCustomerSearch
 } from './receptionist.service';
 
+interface DeskPassCustomer {
+  id: number;
+  fullName: string;
+  phone: string;
+}
+
 interface DayTile {
   iso: string;
   weekday: string;
@@ -118,7 +124,7 @@ export class DailyPassPage implements OnInit {
   protected readonly searchHint = signal('');
   protected readonly searchError = signal('');
   protected readonly searchNotFound = signal(false);
-  protected readonly selectedCustomer = signal<CustomerSearchResult | null>(null);
+  protected readonly selectedCustomer = signal<DeskPassCustomer | null>(null);
   protected readonly existingDates = signal<string[]>([]);
   protected readonly isLoadingExistingDates = signal(false);
 
@@ -239,6 +245,20 @@ export class DailyPassPage implements OnInit {
     this.loadSummary();
     this.loadList(1);
 
+    const stateCustomer = (history.state as { customer?: Partial<CustomerSearchResult> } | null)?.customer;
+    if (
+      stateCustomer &&
+      typeof stateCustomer.id === 'number' &&
+      typeof stateCustomer.fullName === 'string' &&
+      typeof stateCustomer.phone === 'string'
+    ) {
+      this.selectCustomer({
+        id: stateCustomer.id,
+        fullName: stateCustomer.fullName,
+        phone: stateCustomer.phone
+      });
+    }
+
     const typed$ = this.searchControl.valueChanges.pipe(
       map(v => v.trim()),
       debounceTime(300)
@@ -298,7 +318,7 @@ export class DailyPassPage implements OnInit {
     this.submitSearch$.next(this.searchControl.value.trim());
   }
 
-  protected selectCustomer(customer: CustomerSearchResult) {
+  protected selectCustomer(customer: DeskPassCustomer) {
     this.selectedCustomer.set(customer);
     this.searchResults.set([]);
     this.searchNotFound.set(false);

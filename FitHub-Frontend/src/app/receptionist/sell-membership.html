@@ -51,6 +51,24 @@
           </div>
         </div>
       } @else {
+        <div class="sale-type-toggle" role="group" aria-label="Sale type">
+          <button
+            type="button"
+            class="sale-type-btn is-active"
+            aria-pressed="true"
+          >
+            Membership
+          </button>
+          <button
+            type="button"
+            class="sale-type-btn"
+            aria-pressed="false"
+            (click)="switchToDailyPass()"
+          >
+            Daily pass
+          </button>
+        </div>
+
         <section class="section">
           <span class="section-label">CUSTOMER</span>
           @if (selectedCustomer(); as customer) {

@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { EMPTY, Subject, merge } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 
@@ -61,6 +61,7 @@ function calculateEndDate(startIso: string, durationInMonths: number): string {
 })
 export class SellMembership implements OnInit {
   private fb = inject(FormBuilder);
+  private router = inject(Router);
   private receptionistService = inject(ReceptionistService);
   private packageService = inject(MembershipPackageService);
   private destroyRef = inject(DestroyRef);
@@ -360,6 +361,24 @@ export class SellMembership implements OnInit {
 
   formatPaymentMethod(method: PaymentMethod): string {
     return method === 1 ? 'Bank transfer' : 'Cash';
+  }
+
+  protected switchToDailyPass() {
+    const customer = this.selectedCustomer();
+    this.closed.emit();
+    if (customer) {
+      this.router.navigate(['/reception/daily-pass'], {
+        state: {
+          customer: {
+            id: customer.id,
+            fullName: customer.fullName,
+            phone: customer.phone
+          }
+        }
+      });
+    } else {
+      this.router.navigate(['/reception/daily-pass']);
+    }
   }
 
   formatMembershipStatus(status: CustomerMembershipStatus | string): string {
