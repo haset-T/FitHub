@@ -50,6 +50,7 @@ public class ReceptionController(
         [FromQuery] string? search,
         [FromQuery] string? specialty,
         [FromQuery] string? dayOfWeek,
+        [FromQuery] string? gender,
         [FromQuery] string? sort,
         [FromQuery] bool includeInactive = false,
         [FromQuery] int limit = 50,
@@ -68,6 +69,19 @@ public class ReceptionController(
             parsedDay = d;
         }
 
+        Gender? parsedGender = null;
+        if (!string.IsNullOrWhiteSpace(gender))
+        {
+            if (!Enum.TryParse<Gender>(gender, ignoreCase: true, out var g) || !Enum.IsDefined(typeof(Gender), g))
+            {
+                return Problem(
+                    detail: "Invalid gender value.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            parsedGender = g;
+        }
+
         var safeLimit = Math.Clamp(limit, 1, 100);
         var trimmedSearch = search?.Trim().ToLowerInvariant();
         var trimmedSpecialty = specialty?.Trim().ToLowerInvariant();
@@ -80,6 +94,7 @@ public class ReceptionController(
             {
                 t.Id,
                 FullName = u.FullName ?? string.Empty,
+                t.Gender,
                 t.Certification,
                 t.YearsOfExperience,
                 t.PhotoUrl,
@@ -116,12 +131,20 @@ public class ReceptionController(
             query = query.Where(x => x.HasDayShift);
         }
 
+        if (parsedGender.HasValue)
+        {
+            query = query.Where(x => x.Gender == parsedGender.Value);
+        }
+
         var ordered = sortByFewest
             ? query.OrderBy(x => x.ActiveClientCount).ThenBy(x => x.FullName).ThenBy(x => x.Id)
             : query.OrderBy(x => x.FullName).ThenBy(x => x.Id);
 
-        var trainers = await ordered
+        var rows = await ordered
             .Take(safeLimit)
+            .ToListAsync(cancellationToken);
+
+        var trainers = rows
             .Select(x => new ReceptionTrainerDto(
                 x.Id,
                 x.FullName,
@@ -131,8 +154,9 @@ public class ReceptionController(
                 x.IsActive,
                 x.PhoneNumber,
                 x.Shifts,
-                x.ActiveClientCount))
-            .ToListAsync(cancellationToken);
+                x.ActiveClientCount,
+                Enum.IsDefined(typeof(Gender), x.Gender) ? x.Gender.ToString() : null))
+            .ToList();
 
         return Ok(trainers);
     }
@@ -212,6 +236,7 @@ public class ReceptionController(
             {
                 t.Id,
                 FullName = u.FullName ?? string.Empty,
+                t.Gender,
                 t.Certification,
                 IsActive = t.IsActive && u.IsActive
             })
@@ -334,6 +359,7 @@ public class ReceptionController(
             {
                 t.Id,
                 FullName = u.FullName ?? string.Empty,
+                t.Gender,
                 t.Certification,
                 IsActive = t.IsActive && u.IsActive
             })

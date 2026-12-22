@@ -18,7 +18,8 @@ public record ReceptionTrainerDto(
     bool IsActive,
     string? PhoneNumber,
     IReadOnlyList<ReceptionTrainerShiftDto> Shifts,
-    int ActiveClientCount = 0);
+    int ActiveClientCount = 0,
+    string? Gender = null);
 
 public record AssignTrainerRequest(
     int CustomerRecordId,

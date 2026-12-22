@@ -332,6 +332,20 @@
                 (ngModelChange)="onTrainerSearchChange($event)"
               />
             </div>
+            <div class="field">
+              <label for="picker-trainer-gender">Gender</label>
+              <select
+                id="picker-trainer-gender"
+                aria-label="Filter by gender"
+                [ngModel]="trainerPickerGender()"
+                (ngModelChange)="onTrainerGenderChange($event)"
+              >
+                <option value="">All</option>
+                @for (gender of genderOptions; track gender) {
+                  <option [value]="gender">{{ gender }}</option>
+                }
+              </select>
+            </div>
             <button
               type="button"
               class="chip-btn"
@@ -358,8 +372,10 @@
                   <li class="picker-item">
                     <div class="picker-info">
                       <strong>{{ trainer.fullName }}</strong>
-                      @if (trainer.certification) {
-                        <span class="picker-meta">{{ trainer.certification }}</span>
+                      @if (trainer.certification || trainer.gender) {
+                        <span class="picker-meta">
+                          {{ trainer.certification }}@if (trainer.certification && trainer.gender) { · }{{ trainer.gender || '' }}
+                        </span>
                       }
                       @if (formatTrainerHours(trainer); as hours) {
                         <span class="picker-meta">{{ hours }}</span>

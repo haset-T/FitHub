@@ -32,6 +32,7 @@
           <line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
         <input
+          #searchInput
           id="trainer-search"
           type="search"
           placeholder="Search by name or specialty"
@@ -74,6 +75,21 @@
           }
         </select>
       </div>
+
+      <div class="filter-field">
+        <label class="sr-only" for="trainer-gender">Filter by gender</label>
+        <select
+          id="trainer-gender"
+          aria-label="Filter by gender"
+          [ngModel]="genderFilter()"
+          (ngModelChange)="onGenderChange($event)"
+        >
+          <option value="">All</option>
+          @for (gender of genderOptions; track gender) {
+            <option [value]="gender">{{ gender }}</option>
+          }
+        </select>
+      </div>
     </div>
 
     <div class="filters-secondary">
@@ -107,15 +123,27 @@
         </button>
       </div>
 
-      <button
-        type="button"
-        class="chip-btn"
-        [class.is-active]="fewestFirst()"
-        [attr.aria-pressed]="fewestFirst()"
-        (click)="toggleFewestFirst()"
-      >
-        Fewest clients first
-      </button>
+      <div class="filters-secondary-right">
+        <button
+          type="button"
+          class="chip-btn"
+          [class.is-active]="fewestFirst()"
+          [attr.aria-pressed]="fewestFirst()"
+          (click)="toggleFewestFirst()"
+        >
+          Fewest clients first
+        </button>
+
+        @if (hasActiveFilters()) {
+          <button
+            type="button"
+            class="secondary-btn reset-filters-btn"
+            (click)="resetFilters()"
+          >
+            Reset filters
+          </button>
+        }
+      </div>
     </div>
   </section>
 
@@ -174,8 +202,10 @@
 
               <div class="trainer-heading">
                 <h2 class="trainer-name">{{ trainer.fullName }}</h2>
-                @if (trainer.certification) {
-                  <p class="trainer-specialty">{{ trainer.certification }}</p>
+                @if (trainer.certification || trainer.gender) {
+                  <p class="trainer-specialty">
+                    {{ trainer.certification }}@if (trainer.certification && trainer.gender) { · }{{ trainer.gender || '' }}
+                  </p>
                 }
               </div>
 

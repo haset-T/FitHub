@@ -1,8 +1,29 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  debounce,
+  debounceTime,
+  distinctUntilChanged,
+  of,
+  switchMap,
+  tap,
+  timer
+} from 'rxjs';
 
 import {
   CustomerSearchResult,
@@ -40,6 +61,7 @@ export class TrainersPage implements OnInit {
   private destroyRef = inject(DestroyRef);
 
   protected readonly daysOfWeek = DAY_ORDER;
+  protected readonly genderOptions = ['Male', 'Female'];
 
   protected readonly trainers = signal<ReceptionTrainer[]>([]);
   protected readonly specialties = signal<string[]>([]);
@@ -50,6 +72,7 @@ export class TrainersPage implements OnInit {
   protected readonly searchQuery = signal('');
   protected readonly specialtyFilter = signal('');
   protected readonly dayFilter = signal('');
+  protected readonly genderFilter = signal('');
   protected readonly statusFilter = signal<TrainerStatusFilter>('all');
   protected readonly fewestFirst = signal(false);
   protected readonly failedPhotos = signal<Record<number, boolean>>({});
@@ -67,9 +90,21 @@ export class TrainersPage implements OnInit {
   protected readonly isSubmitting = signal(false);
   protected readonly assignError = signal('');
 
+  protected readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+
   private lastTriggerEl: HTMLElement | null = null;
-  private readonly filter$ = new Subject<ReceptionTrainerQuery>();
+  private readonly filter$ = new Subject<{ query: ReceptionTrainerQuery; immediate?: boolean }>();
   private readonly customerSearch$ = new Subject<string>();
+
+  protected readonly hasActiveFilters = computed(
+    () =>
+      this.searchQuery().trim().length > 0 ||
+      this.specialtyFilter() !== '' ||
+      this.dayFilter() !== '' ||
+      this.genderFilter() !== '' ||
+      this.statusFilter() !== 'all' ||
+      this.fewestFirst()
+  );
 
   protected readonly filteredTrainers = computed(() => {
     const filter = this.statusFilter();
@@ -99,20 +134,22 @@ export class TrainersPage implements OnInit {
   ngOnInit() {
     this.filter$
       .pipe(
-        debounceTime(300),
+        debounce(event => (event.immediate ? of(0) : timer(300))),
         distinctUntilChanged(
           (a, b) =>
-            a.search === b.search &&
-            a.specialty === b.specialty &&
-            a.dayOfWeek === b.dayOfWeek &&
-            a.sort === b.sort &&
-            a.includeInactive === b.includeInactive
+            !b.immediate &&
+            a.query.search === b.query.search &&
+            a.query.specialty === b.query.specialty &&
+            a.query.dayOfWeek === b.query.dayOfWeek &&
+            a.query.gender === b.query.gender &&
+            a.query.sort === b.query.sort &&
+            a.query.includeInactive === b.query.includeInactive
         ),
         tap(() => {
           this.isLoading.set(true);
           this.errorMessage.set('');
         }),
-        switchMap(query =>
+        switchMap(({ query }) =>
           this.service.getTrainers(query).pipe(
             catchError(() => {
               this.errorMessage.set("We couldn't load trainers. Please try again.");
@@ -196,6 +233,11 @@ export class TrainersPage implements OnInit {
     this.emitFilters();
   }
 
+  protected onGenderChange(value: string) {
+    this.genderFilter.set(value);
+    this.emitFilters();
+  }
+
   protected setFilter(filter: TrainerStatusFilter) {
     this.statusFilter.set(filter);
     this.emitFilters();
@@ -204,6 +246,17 @@ export class TrainersPage implements OnInit {
   protected toggleFewestFirst() {
     this.fewestFirst.update(v => !v);
     this.emitFilters();
+  }
+
+  protected resetFilters() {
+    this.searchQuery.set('');
+    this.specialtyFilter.set('');
+    this.dayFilter.set('');
+    this.genderFilter.set('');
+    this.statusFilter.set('all');
+    this.fewestFirst.set(false);
+    this.filter$.next({ query: this.currentQuery(), immediate: true });
+    setTimeout(() => this.searchInput()?.nativeElement.focus(), 0);
   }
 
   protected refresh() {
@@ -337,13 +390,14 @@ export class TrainersPage implements OnInit {
       search: this.searchQuery().trim(),
       specialty: this.specialtyFilter().trim(),
       dayOfWeek: this.dayFilter(),
+      gender: this.genderFilter(),
       sort: this.fewestFirst() ? 'fewestClients' : '',
       includeInactive: this.statusFilter() !== 'active'
     };
   }
 
   private emitFilters() {
-    this.filter$.next(this.currentQuery());
+    this.filter$.next({ query: this.currentQuery() });
   }
 
   private loadSpecialties() {

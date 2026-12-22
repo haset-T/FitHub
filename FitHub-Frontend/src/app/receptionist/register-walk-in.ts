@@ -45,7 +45,11 @@ export class RegisterWalkIn implements OnDestroy {
 
   private queryParamSub: Subscription;
   private readonly submitSearch$ = new Subject<string>();
-  private readonly trainerFilter$ = new Subject<{ search: string; fewestFirst: boolean }>();
+  private readonly trainerFilter$ = new Subject<{
+    search: string;
+    gender: string;
+    fewestFirst: boolean;
+  }>();
   private lastSearchedQuery = '';
   private lastTrainerTriggerEl: HTMLElement | null = null;
 
@@ -64,8 +68,10 @@ export class RegisterWalkIn implements OnDestroy {
   protected readonly trainerSuccessMessage = signal('');
 
   // Assign / Change trainer modal state
+  protected readonly genderOptions = ['Male', 'Female'];
   protected readonly trainerTargetCustomer = signal<CustomerSearchResult | null>(null);
   protected readonly trainerPickerSearch = signal('');
+  protected readonly trainerPickerGender = signal('');
   protected readonly trainerPickerFewestFirst = signal(false);
   protected readonly availableTrainers = signal<ReceptionTrainer[]>([]);
   protected readonly isLoadingTrainers = signal(false);
@@ -160,15 +166,21 @@ export class RegisterWalkIn implements OnDestroy {
     this.trainerFilter$
       .pipe(
         debounceTime(300),
-        distinctUntilChanged((a, b) => a.search === b.search && a.fewestFirst === b.fewestFirst),
+        distinctUntilChanged(
+          (a, b) =>
+            a.search === b.search &&
+            a.gender === b.gender &&
+            a.fewestFirst === b.fewestFirst
+        ),
         tap(() => {
           this.isLoadingTrainers.set(true);
           this.trainerPickerError.set('');
         }),
-        switchMap(({ search, fewestFirst }) =>
+        switchMap(({ search, gender, fewestFirst }) =>
           this.trainersService
             .getTrainers({
               search: search.trim(),
+              gender,
               sort: fewestFirst ? 'fewestClients' : '',
               includeInactive: false
             })
@@ -223,6 +235,7 @@ export class RegisterWalkIn implements OnDestroy {
     this.lastTrainerTriggerEl = event.currentTarget as HTMLElement | null;
     this.trainerTargetCustomer.set(customer);
     this.trainerPickerSearch.set('');
+    this.trainerPickerGender.set('');
     this.trainerPickerFewestFirst.set(false);
     this.selectedTrainer.set(null);
     this.trainerNote.set('');
@@ -247,6 +260,16 @@ export class RegisterWalkIn implements OnDestroy {
     this.trainerPickerSearch.set(value);
     this.trainerFilter$.next({
       search: value,
+      gender: this.trainerPickerGender(),
+      fewestFirst: this.trainerPickerFewestFirst()
+    });
+  }
+
+  protected onTrainerGenderChange(value: string) {
+    this.trainerPickerGender.set(value);
+    this.trainerFilter$.next({
+      search: this.trainerPickerSearch(),
+      gender: value,
       fewestFirst: this.trainerPickerFewestFirst()
     });
   }
@@ -256,6 +279,7 @@ export class RegisterWalkIn implements OnDestroy {
     this.trainerPickerFewestFirst.set(next);
     this.trainerFilter$.next({
       search: this.trainerPickerSearch(),
+      gender: this.trainerPickerGender(),
       fewestFirst: next
     });
   }
@@ -405,6 +429,7 @@ export class RegisterWalkIn implements OnDestroy {
     this.trainersService
       .getTrainers({
         search: this.trainerPickerSearch().trim(),
+        gender: this.trainerPickerGender(),
         sort: this.trainerPickerFewestFirst() ? 'fewestClients' : '',
         includeInactive: false
       })

@@ -20,6 +20,7 @@ export interface ReceptionTrainer {
   phoneNumber: string | null;
   shifts: ReceptionTrainerShift[];
   activeClientCount: number;
+  gender?: string | null;
 }
 
 export interface ReceptionTrainerAssignment {
@@ -50,6 +51,7 @@ export interface ReceptionTrainerQuery {
   search?: string;
   specialty?: string;
   dayOfWeek?: string;
+  gender?: string;
   sort?: 'fewestClients' | '';
   includeInactive?: boolean;
   limit?: number;
@@ -77,6 +79,9 @@ export class ReceptionistTrainersService {
     }
     if (options.dayOfWeek) {
       params = params.set('dayOfWeek', options.dayOfWeek);
+    }
+    if (options.gender) {
+      params = params.set('gender', options.gender);
     }
     if (options.sort) {
       params = params.set('sort', options.sort);
