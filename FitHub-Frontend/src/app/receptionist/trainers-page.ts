@@ -42,6 +42,8 @@ export class TrainersPage implements OnInit {
   protected readonly daysOfWeek = DAY_ORDER;
 
   protected readonly trainers = signal<ReceptionTrainer[]>([]);
+  protected readonly specialties = signal<string[]>([]);
+  protected readonly specialtiesError = signal(false);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal('');
   protected readonly successMessage = signal('');
@@ -168,6 +170,7 @@ export class TrainersPage implements OnInit {
         this.isSearchingCustomers.set(false);
       });
 
+    this.loadSpecialties();
     this.loadImmediate();
   }
 
@@ -204,7 +207,12 @@ export class TrainersPage implements OnInit {
   }
 
   protected refresh() {
+    this.loadSpecialties();
     this.loadImmediate();
+  }
+
+  protected retrySpecialties() {
+    this.loadSpecialties();
   }
 
   protected clientCountLabel(count: number): string {
@@ -336,6 +344,21 @@ export class TrainersPage implements OnInit {
 
   private emitFilters() {
     this.filter$.next(this.currentQuery());
+  }
+
+  private loadSpecialties() {
+    this.specialtiesError.set(false);
+    this.service
+      .getSpecialties()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: items => {
+          this.specialties.set(items);
+        },
+        error: () => {
+          this.specialtiesError.set(true);
+        }
+      });
   }
 
   private loadImmediate() {

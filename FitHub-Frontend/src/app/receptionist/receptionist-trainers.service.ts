@@ -61,6 +61,10 @@ export class ReceptionistTrainersService {
   private auth = inject(AuthService);
   private readonly baseUrl = '/api/reception/trainers';
 
+  getSpecialties(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.baseUrl}/specialties`);
+  }
+
   getTrainers(options: ReceptionTrainerQuery = {}): Observable<ReceptionTrainer[]> {
     let params = new HttpParams();
     const search = options.search?.trim();

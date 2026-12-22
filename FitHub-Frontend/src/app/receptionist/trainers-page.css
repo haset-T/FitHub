@@ -131,7 +131,6 @@
   min-width: 140px;
 }
 
-.filter-field input,
 .filter-field select {
   width: 100%;
   box-sizing: border-box;
@@ -142,6 +141,26 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
+}
+
+.specialty-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--danger, var(--text));
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .chip-group {

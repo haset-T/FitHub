@@ -24,6 +24,27 @@ public class ReceptionController(
     }
 
     [Authorize(Roles = Roles.Receptionist)]
+    [HttpGet("trainers/specialties")]
+    public async Task<ActionResult<IReadOnlyList<string>>> GetTrainerSpecialties(
+        CancellationToken cancellationToken)
+    {
+        var raw = await dbContext.TrainerProfiles
+            .AsNoTracking()
+            .Select(t => t.Certification)
+            .ToListAsync(cancellationToken);
+
+        var specialties = raw
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim())
+            .GroupBy(s => s, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderBy(s => s, StringComparer.Ordinal).First())
+            .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return Ok(specialties);
+    }
+
+    [Authorize(Roles = Roles.Receptionist)]
     [HttpGet("trainers")]
     public async Task<ActionResult<IReadOnlyList<ReceptionTrainerDto>>> GetTrainers(
         [FromQuery] string? search,
@@ -87,7 +108,7 @@ public class ReceptionController(
 
         if (!string.IsNullOrEmpty(trimmedSpecialty))
         {
-            query = query.Where(x => x.Certification.ToLower().Contains(trimmedSpecialty));
+            query = query.Where(x => x.Certification.Trim().ToLower() == trimmedSpecialty);
         }
 
         if (parsedDay.HasValue)

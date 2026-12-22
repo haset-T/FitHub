@@ -42,13 +42,23 @@
 
       <div class="filter-field">
         <label class="sr-only" for="trainer-specialty">Filter by specialty</label>
-        <input
+        <select
           id="trainer-specialty"
-          type="text"
-          placeholder="Specialty"
+          aria-label="Filter by specialty"
           [ngModel]="specialtyFilter()"
           (ngModelChange)="onSpecialtyChange($event)"
-        />
+        >
+          <option value="">All specialties ({{ specialties().length }})</option>
+          @for (specialty of specialties(); track specialty) {
+            <option [value]="specialty">{{ specialty }}</option>
+          }
+        </select>
+        @if (specialtiesError()) {
+          <div class="specialty-error" role="alert">
+            <span>Couldn't load specialties.</span>
+            <button type="button" class="link-btn" (click)="retrySpecialties()">Retry</button>
+          </div>
+        }
       </div>
 
       <div class="filter-field">
