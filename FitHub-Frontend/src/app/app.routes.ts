@@ -37,6 +37,7 @@ import { PricingPage } from './public/pricing-page';
 import { PublicLayout } from './public/public-layout';
 import { DailyPassPage } from './receptionist/daily-pass-page';
 import { FollowUpsPage } from './receptionist/follow-ups-page';
+import { FreezingPage } from './receptionist/freezing-page';
 import { RecentMemberships } from './receptionist/recent-memberships';
 import { ReceptionistOverview } from './receptionist/receptionist-overview';
 import { RegisterWalkIn } from './receptionist/register-walk-in';
@@ -71,6 +72,7 @@ export const routes: Routes = [
       { path: 'memberships', component: RecentMemberships },
       { path: 'daily-pass', component: DailyPassPage },
       { path: 'trainers', component: TrainersPage },
+      { path: 'freezing', component: FreezingPage },
       { path: 'follow-ups', component: FollowUpsPage }
     ]
   },

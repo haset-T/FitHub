@@ -4,4 +4,5 @@ public record MembershipPackageDto(
     int Id,
     string Name,
     int DurationInMonths,
-    decimal Price);
+    decimal Price,
+    int FreezeDaysAllowed = 0);

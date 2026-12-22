@@ -73,13 +73,13 @@ public static class PolicySettingDefaults
         new(PaymentBankTransferInstructions, GroupPaymentMethods, "Bank transfer instructions", "", "string", IsActive: false, MaxLength: 500),
 
         // Group E
-        new(FreezeAllowed, GroupFreezePolicy, "Freezing allowed", "false", "bool", IsActive: false),
-        new(FreezeDays1Month, GroupFreezePolicy, "Memberships of 1 or 2 months", "7", "int", IsActive: false, MinInt: 0, MaxInt: 180),
-        new(FreezeDays3MonthsPlus, GroupFreezePolicy, "Memberships of 3 months or longer", "30", "int", IsActive: false, MinInt: 0, MaxInt: 180),
-        new(FreezeMinDays, GroupFreezePolicy, "Minimum freeze length (days)", "3", "int", IsActive: false, MinInt: 1, MaxInt: 90),
-        new(FreezeMaxCountPerMembership, GroupFreezePolicy, "Maximum number of freezes per membership", "1", "int", IsActive: false, MinInt: 0, MaxInt: 12),
-        new(FreezeExtendEndDate, GroupFreezePolicy, "End date moves forward by frozen days", "true", "bool", IsActive: false),
-        new(FreezeAllowedRoles, GroupFreezePolicy, "Who can freeze", "admin", "roles", IsActive: false, AllowedValues: AllowedFreezeRoles)
+        new(FreezeAllowed, GroupFreezePolicy, "Freezing allowed", "false", "bool", IsActive: true),
+        new(FreezeDays1Month, GroupFreezePolicy, "Memberships of 1 or 2 months", "7", "int", IsActive: true, MinInt: 0, MaxInt: 180),
+        new(FreezeDays3MonthsPlus, GroupFreezePolicy, "Memberships of 3 months or longer", "30", "int", IsActive: true, MinInt: 0, MaxInt: 180),
+        new(FreezeMinDays, GroupFreezePolicy, "Minimum freeze length (days)", "3", "int", IsActive: true, MinInt: 3, MaxInt: 90),
+        new(FreezeMaxCountPerMembership, GroupFreezePolicy, "Maximum number of freezes per membership", "1", "int", IsActive: true, MinInt: 0, MaxInt: 12),
+        new(FreezeExtendEndDate, GroupFreezePolicy, "End date moves forward by frozen days (always on)", "true", "bool", IsActive: true),
+        new(FreezeAllowedRoles, GroupFreezePolicy, "Who can freeze", "admin", "roles", IsActive: true, AllowedValues: AllowedFreezeRoles)
     ];
 
     public static readonly IReadOnlyDictionary<string, PolicySettingDefinition> ByKey =

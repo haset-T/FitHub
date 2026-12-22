@@ -9,7 +9,7 @@ public class MembershipPackageService(IMembershipPackageRepository repository)
         var packages = await repository.GetActiveAsync(cancellationToken);
 
         return packages
-            .Select(p => new MembershipPackageDto(p.Id, p.Name, p.DurationInMonths, p.Price))
+            .Select(p => new MembershipPackageDto(p.Id, p.Name, p.DurationInMonths, p.Price, p.FreezeDaysAllowed))
             .ToList();
     }
 
@@ -37,7 +37,8 @@ public class MembershipPackageService(IMembershipPackageRepository repository)
         {
             Name = name,
             DurationInMonths = request.DurationInMonths,
-            Price = request.Price
+            Price = request.Price,
+            FreezeDaysAllowed = request.FreezeDaysAllowed
         };
 
         if (!await repository.AddAsync(package, cancellationToken))
@@ -46,7 +47,7 @@ public class MembershipPackageService(IMembershipPackageRepository repository)
         }
 
         return new MembershipPackageDto(
-            package.Id, package.Name, package.DurationInMonths, package.Price);
+            package.Id, package.Name, package.DurationInMonths, package.Price, package.FreezeDaysAllowed);
     }
 
     public async Task<UpdateMembershipPackageResult> UpdateAsync(
@@ -71,6 +72,7 @@ public class MembershipPackageService(IMembershipPackageRepository repository)
         package.Name = name;
         package.DurationInMonths = request.DurationInMonths;
         package.Price = request.Price;
+        package.FreezeDaysAllowed = request.FreezeDaysAllowed;
 
         if (!await repository.SaveAsync(cancellationToken))
         {
@@ -80,7 +82,7 @@ public class MembershipPackageService(IMembershipPackageRepository repository)
         return new(
             UpdatePackageStatus.Updated,
             new MembershipPackageDto(
-                package.Id, package.Name, package.DurationInMonths, package.Price));
+                package.Id, package.Name, package.DurationInMonths, package.Price, package.FreezeDaysAllowed));
     }
 
     // Returns null when the package doesn't exist
@@ -103,5 +105,5 @@ public class MembershipPackageService(IMembershipPackageRepository repository)
     }
 
     private static AdminMembershipPackageDto ToAdminDto(MembershipPackage p) =>
-        new(p.Id, p.Name, p.DurationInMonths, p.Price, p.IsActive);
+        new(p.Id, p.Name, p.DurationInMonths, p.Price, p.IsActive, p.FreezeDaysAllowed);
 }

@@ -39,8 +39,20 @@ namespace FitHub.Persistence.Migrations
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
 
+                    b.Property<int>("FreezeDaysAllowed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FreezeDaysUsed")
+                        .HasColumnType("int");
+
                     b.Property<int>("MembershipPackageId")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
@@ -329,6 +341,62 @@ namespace FitHub.Persistence.Migrations
                     b.ToTable("Machines");
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.MembershipFreeze", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ActualDaysUsed")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CustomerMembershipId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FrozenByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("PlannedDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UnfrozenAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UnfrozenByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartDate");
+
+                    b.HasIndex("CustomerMembershipId", "UnfrozenAtUtc");
+
+                    b.ToTable("MembershipFreezes", t =>
+                        {
+                            t.HasCheckConstraint("CK_MembershipFreezes_Dates", "[EndDate] > [StartDate]");
+
+                            t.HasCheckConstraint("CK_MembershipFreezes_PlannedDays", "[PlannedDays] >= 3");
+                        });
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.MembershipPackage", b =>
                 {
                     b.Property<int>("Id")
@@ -338,6 +406,9 @@ namespace FitHub.Persistence.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("DurationInMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FreezeDaysAllowed")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsActive")
@@ -981,6 +1052,17 @@ namespace FitHub.Persistence.Migrations
                     b.Navigation("DiscountOffer");
 
                     b.Navigation("MembershipPackage");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.MembershipFreeze", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.CustomerMembership", "CustomerMembership")
+                        .WithMany()
+                        .HasForeignKey("CustomerMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CustomerMembership");
                 });
 
             modelBuilder.Entity("FitHub.Domain.Entities.Payment", b =>

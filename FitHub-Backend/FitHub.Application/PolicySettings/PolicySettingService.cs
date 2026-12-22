@@ -48,6 +48,11 @@ public sealed class PolicySettingService(
             }
         }
 
+        if (normalized.ContainsKey(PolicySettingDefaults.FreezeExtendEndDate))
+        {
+            normalized[PolicySettingDefaults.FreezeExtendEndDate] = "true";
+        }
+
         if (fieldErrors.Count > 0)
         {
             return new(false, ErrorMessage: "Please fix the highlighted errors.", FieldErrors: fieldErrors);
@@ -91,6 +96,12 @@ public sealed class PolicySettingService(
             var tier1Days = ParseIntOrDefault(effectiveValues[PolicySettingDefaults.FreezeDays1Month], 7);
             var tier3Days = ParseIntOrDefault(effectiveValues[PolicySettingDefaults.FreezeDays3MonthsPlus], 30);
 
+            if (minDays < 3)
+            {
+                fieldErrors[PolicySettingDefaults.FreezeMinDays] =
+                    "Minimum freeze length must be at least 3 days.";
+            }
+
             if (tier3Days < tier1Days)
             {
                 fieldErrors[PolicySettingDefaults.FreezeDays3MonthsPlus] =
@@ -107,6 +118,11 @@ public sealed class PolicySettingService(
                 fieldErrors[PolicySettingDefaults.FreezeMinDays] =
                     "Minimum freeze length cannot be greater than the allowance for memberships of 3 months or longer.";
             }
+        }
+
+        if (normalized.ContainsKey(PolicySettingDefaults.FreezeExtendEndDate))
+        {
+            normalized[PolicySettingDefaults.FreezeExtendEndDate] = "true";
         }
 
         if (fieldErrors.Count > 0)

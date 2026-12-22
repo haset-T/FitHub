@@ -18,6 +18,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<DailyPassSetting> DailyPassSettings => Set<DailyPassSetting>();
     public DbSet<CustomerRecord> CustomerRecords => Set<CustomerRecord>();
     public DbSet<CustomerMembership> CustomerMemberships => Set<CustomerMembership>();
+    public DbSet<MembershipFreeze> MembershipFreezes => Set<MembershipFreeze>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentItem> PaymentItems => Set<PaymentItem>();
     public DbSet<DailyPass> DailyPasses => Set<DailyPass>();
@@ -193,6 +194,8 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
 
         modelBuilder.Entity<CustomerMembership>(entity =>
         {
+            entity.Property(m => m.RowVersion).IsRowVersion();
+
             entity.ToTable(t => t.HasCheckConstraint(
                 "CK_CustomerMemberships_Dates",
                 "[EndDate] >= [StartDate]"));
@@ -208,6 +211,27 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(m => m.CustomerRecordId);
+        });
+
+        modelBuilder.Entity<MembershipFreeze>(entity =>
+        {
+            entity.Property(f => f.Reason).HasMaxLength(300);
+            entity.Property(f => f.FrozenByUserId).HasMaxLength(450);
+            entity.Property(f => f.UnfrozenByUserId).HasMaxLength(450);
+
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_MembershipFreezes_Dates", "[EndDate] > [StartDate]");
+                t.HasCheckConstraint("CK_MembershipFreezes_PlannedDays", "[PlannedDays] >= 3");
+            });
+
+            entity.HasOne(f => f.CustomerMembership)
+                .WithMany()
+                .HasForeignKey(f => f.CustomerMembershipId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(f => new { f.CustomerMembershipId, f.UnfrozenAtUtc });
+            entity.HasIndex(f => f.StartDate);
         });
 
         modelBuilder.Entity<Payment>(entity =>

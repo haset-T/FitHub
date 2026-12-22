@@ -206,6 +206,19 @@ public class OnlinePaymentRepository(FitHubDbContext context) : IOnlinePaymentRe
                 return AtomicCompleteStatus.PaidNeedsReview;
             }
 
+            var freezePolicyKey = package.DurationInMonths >= 3
+                ? "freeze.days_3_months_plus"
+                : "freeze.days_1_month";
+            var defaultFreezeDays = package.DurationInMonths >= 3 ? 30 : 7;
+            var rawFreezeDays = await context.PolicySettings
+                .AsNoTracking()
+                .Where(s => s.Key == freezePolicyKey)
+                .Select(s => s.Value)
+                .FirstOrDefaultAsync(cancellationToken);
+            var freezeDaysAllowed = int.TryParse(rawFreezeDays, out var parsedFreezeDays) && parsedFreezeDays >= 0
+                ? parsedFreezeDays
+                : defaultFreezeDays;
+
             var membership = new CustomerMembership
             {
                 CustomerRecordId = payment.CustomerRecordId,
@@ -215,6 +228,8 @@ public class OnlinePaymentRepository(FitHubDbContext context) : IOnlinePaymentRe
                 Status = startDate > todayEthiopia
                     ? CustomerMembershipStatus.Scheduled
                     : CustomerMembershipStatus.Active,
+                FreezeDaysAllowed = freezeDaysAllowed,
+                FreezeDaysUsed = 0,
                 CreatedAtUtc = DateTime.UtcNow
             };
 

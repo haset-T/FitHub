@@ -13,4 +13,7 @@ public record UpdateMembershipPackageRequest(
     [Range(typeof(decimal), "0.01", "1000000",
         ParseLimitsInInvariantCulture = true,
         ErrorMessage = "Price must be from 0.01 to 1,000,000.")]
-    decimal Price);
+    decimal Price,
+
+    [Range(0, 180, ErrorMessage = "Freeze days must be from 0 to 180.")]
+    int FreezeDaysAllowed = 0);

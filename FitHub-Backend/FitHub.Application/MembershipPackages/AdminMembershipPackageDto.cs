@@ -5,4 +5,5 @@ public record AdminMembershipPackageDto(
     string Name,
     int DurationInMonths,
     decimal Price,
-    bool IsActive);
+    bool IsActive,
+    int FreezeDaysAllowed = 0);

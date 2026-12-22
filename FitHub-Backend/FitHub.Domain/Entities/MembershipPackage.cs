@@ -7,4 +7,5 @@ public class MembershipPackage
     public int DurationInMonths { get; set; }
     public decimal Price { get; set; }
     public bool IsActive { get; set; } = true;
+    public int FreezeDaysAllowed { get; set; } = 0;
 }

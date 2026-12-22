@@ -1,6 +1,7 @@
 using System.Globalization;
 using FitHub.Application.Admin;
 using FitHub.Application.DiscountOffers;
+using FitHub.Application.PolicySettings;
 using FitHub.Domain.Entities;
 
 namespace FitHub.Application.CustomerMemberships;
@@ -43,6 +44,7 @@ internal record EvaluatedDiscount(
 public class CustomerMembershipService(
     ICustomerMembershipRepository repository,
     IDiscountOfferRepository discountOfferRepository,
+    IPolicySettingRepository policySettingRepository,
     IAuditLogger auditLogger)
 {
     public async Task<AssignMembershipResult> AssignAsync(
@@ -91,6 +93,17 @@ public class CustomerMembershipService(
             ? CustomerMembershipStatus.Scheduled
             : CustomerMembershipStatus.Active;
 
+        var freezePolicyKey = package.DurationInMonths >= 3
+            ? PolicySettingDefaults.FreezeDays3MonthsPlus
+            : PolicySettingDefaults.FreezeDays1Month;
+        var defaultFreezeDays = package.DurationInMonths >= 3 ? 30 : 7;
+        var storedPolicy = await policySettingRepository.GetAllAsync(cancellationToken);
+        var rawFreezeDays = storedPolicy
+            .FirstOrDefault(s => s.Key == freezePolicyKey)?.Value;
+        var freezeDaysAllowed = int.TryParse(rawFreezeDays, out var parsedFreezeDays) && parsedFreezeDays >= 0
+            ? parsedFreezeDays
+            : defaultFreezeDays;
+
         var membership = new CustomerMembership
         {
             CustomerRecordId = request.CustomerRecordId,
@@ -98,6 +111,8 @@ public class CustomerMembershipService(
             StartDate = startDate,
             EndDate = endDate,
             Status = status,
+            FreezeDaysAllowed = freezeDaysAllowed,
+            FreezeDaysUsed = 0,
             CreatedAtUtc = DateTime.UtcNow
         };
 
