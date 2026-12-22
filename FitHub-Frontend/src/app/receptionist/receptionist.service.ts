@@ -30,6 +30,9 @@ export interface CustomerSearchResult {
   phone: string;
   email: string | null;
   hasAccount: boolean;
+  currentTrainerId?: number | null;
+  currentTrainerName?: string | null;
+  currentTrainerIsActive?: boolean | null;
 }
 
 export const SHORT_PHONE_HINT =

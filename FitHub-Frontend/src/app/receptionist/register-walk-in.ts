@@ -1,28 +1,43 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnDestroy, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { EMPTY, Subject, Subscription, merge } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
+import { EMPTY, Subject, Subscription, merge, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 
 import {
   CustomerSearchResult,
   ReceptionistService,
   classifyCustomerSearch
 } from './receptionist.service';
+import {
+  ReceptionTrainer,
+  ReceptionistTrainersService
+} from './receptionist-trainers.service';
 import { SellMembership } from './sell-membership';
 
 const FULL_PHONE_PATTERN = /^(\+?251|0)?[79]\d{8}$/;
+const DAY_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAY_SHORT: Record<string, string> = {
+  Monday: 'Mon',
+  Tuesday: 'Tue',
+  Wednesday: 'Wed',
+  Thursday: 'Thu',
+  Friday: 'Fri',
+  Saturday: 'Sat',
+  Sunday: 'Sun'
+};
 
 @Component({
   selector: 'app-register-walk-in',
-  imports: [ReactiveFormsModule, SellMembership],
+  imports: [ReactiveFormsModule, FormsModule, SellMembership],
   templateUrl: './register-walk-in.html',
   styleUrl: './register-walk-in.css'
 })
 export class RegisterWalkIn implements OnDestroy {
   private service = inject(ReceptionistService);
+  private trainersService = inject(ReceptionistTrainersService);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -30,7 +45,9 @@ export class RegisterWalkIn implements OnDestroy {
 
   private queryParamSub: Subscription;
   private readonly submitSearch$ = new Subject<string>();
+  private readonly trainerFilter$ = new Subject<{ search: string; fewestFirst: boolean }>();
   private lastSearchedQuery = '';
+  private lastTrainerTriggerEl: HTMLElement | null = null;
 
   protected readonly activeTab = signal<'find' | 'register'>('find');
   protected readonly sellTarget = signal<CustomerSearchResult | null>(null);
@@ -44,6 +61,24 @@ export class RegisterWalkIn implements OnDestroy {
   protected readonly searchNotFound = signal(false);
   protected readonly searchHint = signal('');
   protected readonly searchError = signal('');
+  protected readonly trainerSuccessMessage = signal('');
+
+  // Assign / Change trainer modal state
+  protected readonly trainerTargetCustomer = signal<CustomerSearchResult | null>(null);
+  protected readonly trainerPickerSearch = signal('');
+  protected readonly trainerPickerFewestFirst = signal(false);
+  protected readonly availableTrainers = signal<ReceptionTrainer[]>([]);
+  protected readonly isLoadingTrainers = signal(false);
+  protected readonly trainerPickerError = signal('');
+  protected readonly selectedTrainer = signal<ReceptionTrainer | null>(null);
+  protected readonly trainerNote = signal('');
+  protected readonly isSavingTrainer = signal(false);
+  protected readonly trainerActionError = signal('');
+
+  // End trainer confirmation modal state
+  protected readonly endTrainerCustomer = signal<CustomerSearchResult | null>(null);
+  protected readonly isEndingTrainer = signal(false);
+  protected readonly endTrainerError = signal('');
 
   protected readonly isSaving = signal(false);
   protected readonly submitted = signal(false);
@@ -121,6 +156,47 @@ export class RegisterWalkIn implements OnDestroy {
         this.searchNotFound.set(results.length === 0);
         this.isSearching.set(false);
       });
+
+    this.trainerFilter$
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged((a, b) => a.search === b.search && a.fewestFirst === b.fewestFirst),
+        tap(() => {
+          this.isLoadingTrainers.set(true);
+          this.trainerPickerError.set('');
+        }),
+        switchMap(({ search, fewestFirst }) =>
+          this.trainersService
+            .getTrainers({
+              search: search.trim(),
+              sort: fewestFirst ? 'fewestClients' : '',
+              includeInactive: false
+            })
+            .pipe(
+              catchError(() => {
+                this.trainerPickerError.set("We couldn't load trainers. Please try again.");
+                this.isLoadingTrainers.set(false);
+                return of(null);
+              })
+            )
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(items => {
+        if (items !== null) {
+          this.availableTrainers.set(items);
+          this.isLoadingTrainers.set(false);
+        }
+      });
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscape() {
+    if (this.trainerTargetCustomer() && !this.isSavingTrainer()) {
+      this.closeTrainerModal();
+    } else if (this.endTrainerCustomer() && !this.isEndingTrainer()) {
+      this.closeEndTrainerModal();
+    }
   }
 
   ngOnDestroy() {
@@ -141,6 +217,208 @@ export class RegisterWalkIn implements OnDestroy {
 
   protected closeSellModal() {
     this.sellTarget.set(null);
+  }
+
+  protected openTrainerModal(customer: CustomerSearchResult, event: Event) {
+    this.lastTrainerTriggerEl = event.currentTarget as HTMLElement | null;
+    this.trainerTargetCustomer.set(customer);
+    this.trainerPickerSearch.set('');
+    this.trainerPickerFewestFirst.set(false);
+    this.selectedTrainer.set(null);
+    this.trainerNote.set('');
+    this.trainerActionError.set('');
+    this.trainerPickerError.set('');
+    this.trainerSuccessMessage.set('');
+    this.loadActiveTrainers();
+  }
+
+  protected closeTrainerModal() {
+    this.trainerTargetCustomer.set(null);
+    this.trainerActionError.set('');
+    this.isSavingTrainer.set(false);
+    const el = this.lastTrainerTriggerEl;
+    this.lastTrainerTriggerEl = null;
+    if (el) {
+      setTimeout(() => el.focus(), 0);
+    }
+  }
+
+  protected onTrainerSearchChange(value: string) {
+    this.trainerPickerSearch.set(value);
+    this.trainerFilter$.next({
+      search: value,
+      fewestFirst: this.trainerPickerFewestFirst()
+    });
+  }
+
+  protected toggleTrainerFewestFirst() {
+    const next = !this.trainerPickerFewestFirst();
+    this.trainerPickerFewestFirst.set(next);
+    this.trainerFilter$.next({
+      search: this.trainerPickerSearch(),
+      fewestFirst: next
+    });
+  }
+
+  protected selectTrainer(trainer: ReceptionTrainer) {
+    this.selectedTrainer.set(trainer);
+    this.trainerActionError.set('');
+  }
+
+  protected clearSelectedTrainer() {
+    this.selectedTrainer.set(null);
+    this.trainerActionError.set('');
+  }
+
+  protected clientCountLabel(count: number): string {
+    return count === 1 ? '1 client' : `${count} clients`;
+  }
+
+  protected formatTrainerHours(trainer: ReceptionTrainer): string {
+    if (!trainer.shifts || trainer.shifts.length === 0) {
+      return '';
+    }
+    const sorted = [...trainer.shifts].sort(
+      (a, b) => DAY_ORDER.indexOf(a.dayOfWeek) - DAY_ORDER.indexOf(b.dayOfWeek)
+    );
+    return sorted
+      .map(s => `${DAY_SHORT[s.dayOfWeek] ?? s.dayOfWeek} ${s.startTime.slice(0, 5)}–${s.endTime.slice(0, 5)}`)
+      .join(', ');
+  }
+
+  protected confirmTrainerAssignment() {
+    const customer = this.trainerTargetCustomer();
+    const trainer = this.selectedTrainer();
+    if (!customer || !trainer || this.isSavingTrainer()) {
+      return;
+    }
+
+    const note = this.trainerNote().trim() || null;
+    if (note && note.length > 300) {
+      this.trainerActionError.set('Note must be at most 300 characters.');
+      return;
+    }
+
+    this.isSavingTrainer.set(true);
+    this.trainerActionError.set('');
+
+    const isChange = !!customer.currentTrainerId;
+    const req$ = isChange
+      ? this.trainersService.changeTrainer(customer.id, { trainerProfileId: trainer.id, note })
+      : this.trainersService.assignTrainer({
+          customerRecordId: customer.id,
+          trainerProfileId: trainer.id,
+          note
+        });
+
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: assignment => {
+        this.isSavingTrainer.set(false);
+        this.searchResults.update(list =>
+          list.map(c =>
+            c.id === customer.id
+              ? {
+                  ...c,
+                  currentTrainerId: assignment.trainerProfileId,
+                  currentTrainerName: assignment.trainerFullName,
+                  currentTrainerIsActive: assignment.trainerIsActive
+                }
+              : c
+          )
+        );
+        this.trainerSuccessMessage.set(
+          isChange
+            ? `Changed ${customer.fullName}'s trainer to ${trainer.fullName}.`
+            : `Assigned ${trainer.fullName} to ${customer.fullName}.`
+        );
+        this.closeTrainerModal();
+      },
+      error: (response: HttpErrorResponse) => {
+        this.isSavingTrainer.set(false);
+        this.trainerActionError.set(
+          response.error?.detail ?? "We couldn't save the trainer assignment. Please try again."
+        );
+      }
+    });
+  }
+
+  protected openEndTrainerModal(customer: CustomerSearchResult, event: Event) {
+    this.lastTrainerTriggerEl = event.currentTarget as HTMLElement | null;
+    this.endTrainerCustomer.set(customer);
+    this.endTrainerError.set('');
+    this.trainerSuccessMessage.set('');
+  }
+
+  protected closeEndTrainerModal() {
+    this.endTrainerCustomer.set(null);
+    this.endTrainerError.set('');
+    this.isEndingTrainer.set(false);
+    const el = this.lastTrainerTriggerEl;
+    this.lastTrainerTriggerEl = null;
+    if (el) {
+      setTimeout(() => el.focus(), 0);
+    }
+  }
+
+  protected confirmEndTrainer() {
+    const customer = this.endTrainerCustomer();
+    if (!customer || this.isEndingTrainer()) {
+      return;
+    }
+
+    this.isEndingTrainer.set(true);
+    this.endTrainerError.set('');
+
+    this.trainersService
+      .endTrainer(customer.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isEndingTrainer.set(false);
+          this.searchResults.update(list =>
+            list.map(c =>
+              c.id === customer.id
+                ? {
+                    ...c,
+                    currentTrainerId: null,
+                    currentTrainerName: null,
+                    currentTrainerIsActive: null
+                  }
+                : c
+            )
+          );
+          this.trainerSuccessMessage.set(`Ended trainer assignment for ${customer.fullName}.`);
+          this.closeEndTrainerModal();
+        },
+        error: (response: HttpErrorResponse) => {
+          this.isEndingTrainer.set(false);
+          this.endTrainerError.set(
+            response.error?.detail ?? "We couldn't end the trainer assignment. Please try again."
+          );
+        }
+      });
+  }
+
+  private loadActiveTrainers() {
+    this.isLoadingTrainers.set(true);
+    this.trainerPickerError.set('');
+    this.trainersService
+      .getTrainers({
+        search: this.trainerPickerSearch().trim(),
+        sort: this.trainerPickerFewestFirst() ? 'fewestClients' : '',
+        includeInactive: false
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: items => {
+          this.availableTrainers.set(items);
+          this.isLoadingTrainers.set(false);
+        },
+        error: () => {
+          this.trainerPickerError.set("We couldn't load trainers. Please try again.");
+          this.isLoadingTrainers.set(false);
+        }
+      });
   }
 
   protected clearSearch() {

@@ -15,31 +15,58 @@
   </header>
 
   <section class="panel toolbar-card" aria-label="Search and filter trainers">
-    <div class="search-field">
-      <label class="sr-only" for="trainer-search">Search by name or specialty</label>
-      <svg
-        class="search-icon"
-        viewBox="0 0 24 24"
-        width="16"
-        height="16"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
-        <circle cx="11" cy="11" r="8" />
-        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      </svg>
-      <input
-        id="trainer-search"
-        type="search"
-        placeholder="Search by name or specialty"
-        [ngModel]="searchQuery()"
-        (ngModelChange)="onSearchChange($event)"
-      />
+    <div class="filters-row">
+      <div class="search-field">
+        <label class="sr-only" for="trainer-search">Search by name or specialty</label>
+        <svg
+          class="search-icon"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          id="trainer-search"
+          type="search"
+          placeholder="Search by name or specialty"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="onSearchChange($event)"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label class="sr-only" for="trainer-specialty">Filter by specialty</label>
+        <input
+          id="trainer-specialty"
+          type="text"
+          placeholder="Specialty"
+          [ngModel]="specialtyFilter()"
+          (ngModelChange)="onSpecialtyChange($event)"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label class="sr-only" for="trainer-day">Filter by working day</label>
+        <select
+          id="trainer-day"
+          [ngModel]="dayFilter()"
+          (ngModelChange)="onDayChange($event)"
+        >
+          <option value="">Any day</option>
+          @for (day of daysOfWeek; track day) {
+            <option [value]="day">{{ day }}</option>
+          }
+        </select>
+      </div>
     </div>
 
-    @if (hasInactiveTrainers()) {
+    <div class="filters-secondary">
       <div class="chip-group" role="group" aria-label="Filter by status">
         <button
           type="button"
@@ -69,8 +96,25 @@
           Inactive
         </button>
       </div>
-    }
+
+      <button
+        type="button"
+        class="chip-btn"
+        [class.is-active]="fewestFirst()"
+        [attr.aria-pressed]="fewestFirst()"
+        (click)="toggleFewestFirst()"
+      >
+        Fewest clients first
+      </button>
+    </div>
   </section>
+
+  @if (successMessage()) {
+    <div class="success-banner" role="status">
+      <span>{{ successMessage() }}</span>
+      <button type="button" class="secondary-btn" (click)="successMessage.set('')">Dismiss</button>
+    </div>
+  }
 
   @if (errorMessage()) {
     <div class="inline-alert" role="alert">
@@ -79,82 +123,259 @@
     </div>
   }
 
-  @if (isLoading()) {
-    <section class="trainer-grid" aria-label="Loading trainers" aria-busy="true">
-      @for (item of skeletonItems; track item) {
-        <article class="panel trainer-card skeleton-card" aria-hidden="true">
-          <div class="card-top">
-            <div class="skeleton avatar-skeleton"></div>
-            <div class="skeleton-lines">
-              <div class="skeleton line-lg"></div>
-              <div class="skeleton line-sm"></div>
-            </div>
-          </div>
-          <div class="skeleton line-md"></div>
-          <div class="skeleton line-sm"></div>
-        </article>
-      }
-    </section>
-  } @else if (!errorMessage() && filteredTrainers().length === 0) {
-    <section class="panel empty-state">
-      <p>No trainers found.</p>
-    </section>
-  } @else if (filteredTrainers().length > 0) {
-    <section class="trainer-grid" aria-label="Trainers list">
-      @for (trainer of filteredTrainers(); track trainer.id) {
-        <article class="panel trainer-card">
-          <div class="card-top">
-            @if (showPhoto(trainer)) {
-              <img
-                class="trainer-avatar"
-                [src]="trainer.photoUrl!"
-                [alt]="trainer.fullName"
-                (error)="onPhotoError(trainer.id)"
-              />
-            } @else {
-              <div class="trainer-avatar avatar-initials" aria-hidden="true">
-                {{ initials(trainer.fullName) }}
+  <div aria-live="polite">
+    @if (isLoading()) {
+      <section class="trainer-grid" aria-label="Loading trainers" aria-busy="true">
+        @for (item of skeletonItems; track item) {
+          <article class="panel trainer-card skeleton-card" aria-hidden="true">
+            <div class="card-top">
+              <div class="skeleton avatar-skeleton"></div>
+              <div class="skeleton-lines">
+                <div class="skeleton line-lg"></div>
+                <div class="skeleton line-sm"></div>
               </div>
+            </div>
+            <div class="skeleton line-md"></div>
+            <div class="skeleton line-sm"></div>
+          </article>
+        }
+      </section>
+    } @else if (!errorMessage() && filteredTrainers().length === 0) {
+      <section class="panel empty-state">
+        <p>No trainers found.</p>
+      </section>
+    } @else if (filteredTrainers().length > 0) {
+      <section class="trainer-grid" aria-label="Trainers list">
+        @for (trainer of filteredTrainers(); track trainer.id) {
+          <article class="panel trainer-card">
+            <div class="card-top">
+              @if (showPhoto(trainer)) {
+                <img
+                  class="trainer-avatar"
+                  [src]="trainer.photoUrl!"
+                  [alt]="trainer.fullName"
+                  (error)="onPhotoError(trainer.id)"
+                />
+              } @else {
+                <div class="trainer-avatar avatar-initials" aria-hidden="true">
+                  {{ initials(trainer.fullName) }}
+                </div>
+              }
+
+              <div class="trainer-heading">
+                <h2 class="trainer-name">{{ trainer.fullName }}</h2>
+                @if (trainer.certification) {
+                  <p class="trainer-specialty">{{ trainer.certification }}</p>
+                }
+              </div>
+
+              <div class="card-badges">
+                <span
+                  class="badge status-badge"
+                  [class.status-active]="trainer.isActive"
+                  [class.status-inactive]="!trainer.isActive"
+                >
+                  {{ trainer.isActive ? 'Active' : 'Inactive' }}
+                </span>
+                <span class="badge client-count-badge">
+                  {{ clientCountLabel(trainer.activeClientCount) }}
+                </span>
+              </div>
+            </div>
+
+            @if (formatHours(trainer); as hours) {
+              <p class="trainer-hours">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>{{ hours }}</span>
+              </p>
             }
 
-            <div class="trainer-heading">
-              <h2 class="trainer-name">{{ trainer.fullName }}</h2>
-              @if (trainer.certification) {
-                <p class="trainer-specialty">{{ trainer.certification }}</p>
+            <div class="card-actions">
+              @if (trainer.phoneNumber) {
+                <a class="call-link" [href]="'tel:' + trainer.phoneNumber">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                  </svg>
+                  <span>Call {{ trainer.phoneNumber }}</span>
+                </a>
+              }
+              @if (trainer.isActive) {
+                <button
+                  type="button"
+                  class="primary-btn assign-btn"
+                  (click)="openAssignModal(trainer, $event)"
+                >
+                  Assign trainer
+                </button>
               }
             </div>
+          </article>
+        }
+      </section>
+    }
+  </div>
+</div>
 
-            <span
-              class="badge status-badge"
-              [class.status-active]="trainer.isActive"
-              [class.status-inactive]="!trainer.isActive"
-            >
-              {{ trainer.isActive ? 'Active' : 'Inactive' }}
-            </span>
+@if (assignTarget(); as trainer) {
+  <div class="modal-backdrop" (click)="!isSubmitting() && closeAssignModal()">
+    <div
+      class="panel modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="assign-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <h2 id="assign-modal-title">Assign {{ trainer.fullName }}</h2>
+          <p class="modal-subtitle">Pick a customer and confirm the assignment.</p>
+        </div>
+        <button
+          type="button"
+          class="secondary-btn close-btn"
+          aria-label="Close modal"
+          [disabled]="isSubmitting()"
+          (click)="closeAssignModal()"
+        >
+          Close
+        </button>
+      </div>
+
+      @if (assignError()) {
+        <div class="inline-alert" role="alert">
+          <span>{{ assignError() }}</span>
+        </div>
+      }
+
+      @if (!selectedCustomer()) {
+        <div class="modal-body">
+          <div class="search-field modal-search">
+            <label for="assign-customer-search">Find customer by phone or name</label>
+            <input
+              id="assign-customer-search"
+              type="search"
+              placeholder="09..., +251... or a name"
+              [ngModel]="customerSearchQuery()"
+              (ngModelChange)="onCustomerSearchChange($event)"
+            />
           </div>
 
-          @if (formatHours(trainer); as hours) {
-            <p class="trainer-hours">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-              <span>{{ hours }}</span>
-            </p>
-          }
+          <div aria-live="polite">
+            @if (isSearchingCustomers()) {
+              <p class="modal-status">Searching customers...</p>
+            } @else if (customerSearchHint()) {
+              <p class="modal-status">{{ customerSearchHint() }}</p>
+            } @else if (customerSearchError()) {
+              <div class="inline-alert" role="alert">
+                <span>{{ customerSearchError() }}</span>
+              </div>
+            } @else if (customerNotFound()) {
+              <p class="modal-status">No customers found.</p>
+            } @else if (customerResults().length > 0) {
+              <ul class="picker-list">
+                @for (customer of customerResults(); track customer.id) {
+                  <li class="picker-item">
+                    <div class="picker-info">
+                      <strong>{{ customer.fullName }}</strong>
+                      <span class="picker-meta">{{ customer.phone }}</span>
+                      @if (customer.currentTrainerName) {
+                        <span class="picker-meta">
+                          Current trainer: {{ customer.currentTrainerName }}
+                          @if (customer.currentTrainerIsActive === false) {
+                            (inactive)
+                          }
+                        </span>
+                      } @else {
+                        <span class="picker-meta">No trainer assigned</span>
+                      }
+                    </div>
+                    <button
+                      type="button"
+                      class="secondary-btn"
+                      (click)="selectCustomer(customer)"
+                    >
+                      Select
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+      } @else {
+        @let customer = selectedCustomer()!;
+        <div class="modal-body">
+          <div class="selected-summary">
+            <div>
+              <strong>{{ customer.fullName }}</strong>
+              <p class="picker-meta">{{ customer.phone }}</p>
+              @if (customer.currentTrainerName) {
+                <p class="picker-meta">
+                  Current trainer: {{ customer.currentTrainerName }}
+                  @if (customer.currentTrainerIsActive === false) {
+                    <span class="badge warning-badge">Inactive</span>
+                  }
+                </p>
+              } @else {
+                <p class="picker-meta">No trainer assigned yet.</p>
+              }
+            </div>
+            <button
+              type="button"
+              class="secondary-btn"
+              [disabled]="isSubmitting()"
+              (click)="clearSelectedCustomer()"
+            >
+              Change customer
+            </button>
+          </div>
 
-          @if (trainer.phoneNumber) {
-            <div class="card-actions">
-              <a class="call-link" [href]="'tel:' + trainer.phoneNumber">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
-                </svg>
-                <span>Call {{ trainer.phoneNumber }}</span>
-              </a>
+          @if (isSameTrainer()) {
+            <div class="inline-alert" role="alert">
+              <span>This customer already has this trainer.</span>
             </div>
           }
-        </article>
+
+          <div class="note-field">
+            <label for="assign-note">Note (optional)</label>
+            <textarea
+              id="assign-note"
+              rows="3"
+              maxlength="300"
+              placeholder="Goals, preferred days, or notes for the coach"
+              [ngModel]="assignNote()"
+              (ngModelChange)="assignNote.set($event)"
+            ></textarea>
+            <span class="char-counter">{{ assignNote().length }} / 300</span>
+          </div>
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="secondary-btn"
+              [disabled]="isSubmitting()"
+              (click)="closeAssignModal()"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="primary-btn"
+              [disabled]="isSubmitting() || isSameTrainer()"
+              (click)="confirmAssign()"
+            >
+              @if (isSubmitting()) {
+                Saving...
+              } @else {
+                {{ hasCurrentTrainer() ? 'Change trainer' : 'Confirm assignment' }}
+              }
+            </button>
+          </div>
+        </div>
       }
-    </section>
-  }
-</div>
+    </div>
+  </div>
+}

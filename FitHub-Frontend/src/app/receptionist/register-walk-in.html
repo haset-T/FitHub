@@ -61,6 +61,14 @@
       </section>
 
       <div class="results-region" aria-live="polite">
+        @if (trainerSuccessMessage()) {
+          <div class="success-banner" role="status">
+            <span>{{ trainerSuccessMessage() }}</span>
+            <button type="button" class="secondary-action-btn" (click)="trainerSuccessMessage.set('')">
+              Dismiss
+            </button>
+          </div>
+        }
         @if (isSearching()) {
           <div class="results-grid" aria-label="Loading search results">
             @for (item of [1, 2, 3]; track item) {
@@ -127,6 +135,16 @@
                 <div class="result-details">
                   <span class="result-meta">Phone: {{ customer.phone }}</span>
                   <span class="result-meta">Email: {{ customer.email || '—' }}</span>
+                  @if (customer.currentTrainerName) {
+                    <span class="result-meta">
+                      Trainer: {{ customer.currentTrainerName }}
+                    </span>
+                    @if (customer.currentTrainerIsActive === false) {
+                      <span class="badge warning-badge">Trainer inactive, please reassign</span>
+                    }
+                  } @else {
+                    <span class="result-meta">No trainer assigned</span>
+                  }
                 </div>
 
                 <div class="result-actions">
@@ -137,6 +155,22 @@
                   >
                     Sell membership
                   </button>
+                  <button
+                    type="button"
+                    class="secondary-action-btn card-secondary-btn"
+                    (click)="openTrainerModal(customer, $event)"
+                  >
+                    {{ customer.currentTrainerId ? 'Change trainer' : 'Assign trainer' }}
+                  </button>
+                  @if (customer.currentTrainerId) {
+                    <button
+                      type="button"
+                      class="secondary-action-btn card-danger-btn"
+                      (click)="openEndTrainerModal(customer, $event)"
+                    >
+                      End trainer
+                    </button>
+                  }
                 </div>
               </article>
             }
@@ -245,4 +279,211 @@
     [initialCustomer]="customer"
     (closed)="closeSellModal()"
   />
+}
+
+@if (trainerTargetCustomer(); as customer) {
+  <div class="modal-backdrop" (click)="!isSavingTrainer() && closeTrainerModal()">
+    <div
+      class="panel modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="customer-trainer-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <h2 id="customer-trainer-modal-title">
+            {{ customer.currentTrainerId ? 'Change trainer' : 'Assign trainer' }}
+          </h2>
+          <p class="modal-subtitle">
+            For {{ customer.fullName }}
+            @if (customer.currentTrainerName) {
+              (current: {{ customer.currentTrainerName }})
+            }
+          </p>
+        </div>
+        <button
+          type="button"
+          class="secondary-action-btn"
+          aria-label="Close modal"
+          [disabled]="isSavingTrainer()"
+          (click)="closeTrainerModal()"
+        >
+          Close
+        </button>
+      </div>
+
+      @if (trainerActionError()) {
+        <div class="error-banner" role="alert">
+          <span>{{ trainerActionError() }}</span>
+        </div>
+      }
+
+      @if (!selectedTrainer()) {
+        <div class="modal-body">
+          <div class="picker-toolbar">
+            <div class="field picker-search">
+              <label for="picker-trainer-search">Search active trainers</label>
+              <input
+                id="picker-trainer-search"
+                type="search"
+                placeholder="Name or specialty"
+                [ngModel]="trainerPickerSearch()"
+                (ngModelChange)="onTrainerSearchChange($event)"
+              />
+            </div>
+            <button
+              type="button"
+              class="chip-btn"
+              [class.is-active]="trainerPickerFewestFirst()"
+              [attr.aria-pressed]="trainerPickerFewestFirst()"
+              (click)="toggleTrainerFewestFirst()"
+            >
+              Fewest clients first
+            </button>
+          </div>
+
+          <div aria-live="polite">
+            @if (isLoadingTrainers()) {
+              <p class="modal-status">Loading trainers...</p>
+            } @else if (trainerPickerError()) {
+              <div class="error-banner" role="alert">
+                <span>{{ trainerPickerError() }}</span>
+              </div>
+            } @else if (availableTrainers().length === 0) {
+              <p class="modal-status">No active trainers found.</p>
+            } @else {
+              <ul class="picker-list">
+                @for (trainer of availableTrainers(); track trainer.id) {
+                  <li class="picker-item">
+                    <div class="picker-info">
+                      <strong>{{ trainer.fullName }}</strong>
+                      @if (trainer.certification) {
+                        <span class="picker-meta">{{ trainer.certification }}</span>
+                      }
+                      @if (formatTrainerHours(trainer); as hours) {
+                        <span class="picker-meta">{{ hours }}</span>
+                      }
+                      <span class="picker-meta">{{ clientCountLabel(trainer.activeClientCount) }}</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="secondary-action-btn"
+                      [disabled]="customer.currentTrainerId === trainer.id"
+                      (click)="selectTrainer(trainer)"
+                    >
+                      {{ customer.currentTrainerId === trainer.id ? 'Current' : 'Select' }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+      } @else {
+        @let trainer = selectedTrainer()!;
+        <div class="modal-body">
+          <div class="selected-summary">
+            <div>
+              <strong>{{ trainer.fullName }}</strong>
+              @if (trainer.certification) {
+                <p class="picker-meta">{{ trainer.certification }}</p>
+              }
+              <p class="picker-meta">{{ clientCountLabel(trainer.activeClientCount) }}</p>
+            </div>
+            <button
+              type="button"
+              class="secondary-action-btn"
+              [disabled]="isSavingTrainer()"
+              (click)="clearSelectedTrainer()"
+            >
+              Change selection
+            </button>
+          </div>
+
+          <div class="field">
+            <label for="customer-trainer-note">Note (optional)</label>
+            <textarea
+              id="customer-trainer-note"
+              rows="3"
+              maxlength="300"
+              placeholder="Goals, preferred days, or notes for the coach"
+              [ngModel]="trainerNote()"
+              (ngModelChange)="trainerNote.set($event)"
+            ></textarea>
+            <span class="char-counter">{{ trainerNote().length }} / 300</span>
+          </div>
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="secondary-action-btn"
+              [disabled]="isSavingTrainer()"
+              (click)="closeTrainerModal()"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="primary-btn modal-primary-btn"
+              [disabled]="isSavingTrainer()"
+              (click)="confirmTrainerAssignment()"
+            >
+              @if (isSavingTrainer()) {
+                Saving...
+              } @else {
+                {{ customer.currentTrainerId ? 'Change trainer' : 'Confirm assignment' }}
+              }
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+@if (endTrainerCustomer(); as customer) {
+  <div class="modal-backdrop" (click)="!isEndingTrainer() && closeEndTrainerModal()">
+    <div
+      class="panel modal-dialog modal-dialog-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="end-trainer-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <h2 id="end-trainer-modal-title">End trainer assignment</h2>
+          <p class="modal-subtitle">
+            End {{ customer.currentTrainerName || 'the current trainer' }} for {{ customer.fullName }}?
+          </p>
+        </div>
+      </div>
+
+      @if (endTrainerError()) {
+        <div class="error-banner" role="alert">
+          <span>{{ endTrainerError() }}</span>
+        </div>
+      }
+
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="secondary-action-btn"
+          [disabled]="isEndingTrainer()"
+          (click)="closeEndTrainerModal()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="primary-btn modal-primary-btn"
+          [disabled]="isEndingTrainer()"
+          (click)="confirmEndTrainer()"
+        >
+          {{ isEndingTrainer() ? 'Ending...' : 'End trainer' }}
+        </button>
+      </div>
+    </div>
+  </div>
 }

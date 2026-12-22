@@ -1,9 +1,19 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Subject, debounceTime, distinctUntilChanged, switchMap, tap, catchError, of } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 
-import { ReceptionTrainer, ReceptionistTrainersService } from './receptionist-trainers.service';
+import {
+  CustomerSearchResult,
+  ReceptionistService,
+  classifyCustomerSearch
+} from './receptionist.service';
+import {
+  ReceptionTrainer,
+  ReceptionTrainerQuery,
+  ReceptionistTrainersService
+} from './receptionist-trainers.service';
 
 export type TrainerStatusFilter = 'all' | 'active' | 'inactive';
 
@@ -26,20 +36,38 @@ const DAY_SHORT: Record<string, string> = {
 })
 export class TrainersPage implements OnInit {
   private service = inject(ReceptionistTrainersService);
+  private customerService = inject(ReceptionistService);
   private destroyRef = inject(DestroyRef);
+
+  protected readonly daysOfWeek = DAY_ORDER;
 
   protected readonly trainers = signal<ReceptionTrainer[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal('');
+  protected readonly successMessage = signal('');
   protected readonly searchQuery = signal('');
+  protected readonly specialtyFilter = signal('');
+  protected readonly dayFilter = signal('');
   protected readonly statusFilter = signal<TrainerStatusFilter>('all');
+  protected readonly fewestFirst = signal(false);
   protected readonly failedPhotos = signal<Record<number, boolean>>({});
 
-  private readonly search$ = new Subject<{ search: string; includeInactive: boolean }>();
+  // Assign modal state
+  protected readonly assignTarget = signal<ReceptionTrainer | null>(null);
+  protected readonly customerSearchQuery = signal('');
+  protected readonly customerResults = signal<CustomerSearchResult[]>([]);
+  protected readonly isSearchingCustomers = signal(false);
+  protected readonly customerSearchHint = signal('');
+  protected readonly customerSearchError = signal('');
+  protected readonly customerNotFound = signal(false);
+  protected readonly selectedCustomer = signal<CustomerSearchResult | null>(null);
+  protected readonly assignNote = signal('');
+  protected readonly isSubmitting = signal(false);
+  protected readonly assignError = signal('');
 
-  protected readonly hasInactiveTrainers = computed(() =>
-    this.trainers().some(t => !t.isActive)
-  );
+  private lastTriggerEl: HTMLElement | null = null;
+  private readonly filter$ = new Subject<ReceptionTrainerQuery>();
+  private readonly customerSearch$ = new Subject<string>();
 
   protected readonly filteredTrainers = computed(() => {
     const filter = this.statusFilter();
@@ -53,19 +81,37 @@ export class TrainersPage implements OnInit {
     return list;
   });
 
+  protected readonly hasCurrentTrainer = computed(() => {
+    const customer = this.selectedCustomer();
+    return !!customer?.currentTrainerId;
+  });
+
+  protected readonly isSameTrainer = computed(() => {
+    const customer = this.selectedCustomer();
+    const trainer = this.assignTarget();
+    return !!customer && !!trainer && customer.currentTrainerId === trainer.id;
+  });
+
   protected readonly skeletonItems = [1, 2, 3, 4, 5, 6];
 
   ngOnInit() {
-    this.search$
+    this.filter$
       .pipe(
         debounceTime(300),
-        distinctUntilChanged((a, b) => a.search === b.search && a.includeInactive === b.includeInactive),
+        distinctUntilChanged(
+          (a, b) =>
+            a.search === b.search &&
+            a.specialty === b.specialty &&
+            a.dayOfWeek === b.dayOfWeek &&
+            a.sort === b.sort &&
+            a.includeInactive === b.includeInactive
+        ),
         tap(() => {
           this.isLoading.set(true);
           this.errorMessage.set('');
         }),
-        switchMap(({ search, includeInactive }) =>
-          this.service.getTrainers({ search, includeInactive }).pipe(
+        switchMap(query =>
+          this.service.getTrainers(query).pipe(
             catchError(() => {
               this.errorMessage.set("We couldn't load trainers. Please try again.");
               this.isLoading.set(false);
@@ -82,20 +128,87 @@ export class TrainersPage implements OnInit {
         }
       });
 
+    this.customerSearch$
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        switchMap(raw => {
+          this.customerResults.set([]);
+          this.customerNotFound.set(false);
+          this.customerSearchHint.set('');
+          this.customerSearchError.set('');
+
+          const parsed = classifyCustomerSearch(raw);
+          if (parsed.kind === 'empty') {
+            this.isSearchingCustomers.set(false);
+            return EMPTY;
+          }
+          if (parsed.kind === 'short-phone') {
+            this.customerSearchHint.set(parsed.hint);
+            this.isSearchingCustomers.set(false);
+            return EMPTY;
+          }
+
+          this.isSearchingCustomers.set(true);
+          return this.customerService.searchCustomers(parsed.value).pipe(
+            catchError((response: HttpErrorResponse) => {
+              this.customerSearchError.set(
+                response.error?.detail ?? "We couldn't search customers. Please try again."
+              );
+              this.isSearchingCustomers.set(false);
+              return EMPTY;
+            })
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(results => {
+        this.customerResults.set(results);
+        this.customerNotFound.set(results.length === 0);
+        this.isSearchingCustomers.set(false);
+      });
+
     this.loadImmediate();
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscape() {
+    if (this.assignTarget() && !this.isSubmitting()) {
+      this.closeAssignModal();
+    }
   }
 
   protected onSearchChange(value: string) {
     this.searchQuery.set(value);
-    this.search$.next({ search: value, includeInactive: true });
+    this.emitFilters();
+  }
+
+  protected onSpecialtyChange(value: string) {
+    this.specialtyFilter.set(value);
+    this.emitFilters();
+  }
+
+  protected onDayChange(value: string) {
+    this.dayFilter.set(value);
+    this.emitFilters();
   }
 
   protected setFilter(filter: TrainerStatusFilter) {
     this.statusFilter.set(filter);
+    this.emitFilters();
+  }
+
+  protected toggleFewestFirst() {
+    this.fewestFirst.update(v => !v);
+    this.emitFilters();
   }
 
   protected refresh() {
     this.loadImmediate();
+  }
+
+  protected clientCountLabel(count: number): string {
+    return count === 1 ? '1 client' : `${count} clients`;
   }
 
   protected onPhotoError(trainerId: number) {
@@ -125,11 +238,111 @@ export class TrainersPage implements OnInit {
       .join(', ');
   }
 
+  protected openAssignModal(trainer: ReceptionTrainer, event: Event) {
+    this.lastTriggerEl = event.currentTarget as HTMLElement | null;
+    this.assignTarget.set(trainer);
+    this.customerSearchQuery.set('');
+    this.customerResults.set([]);
+    this.customerSearchHint.set('');
+    this.customerSearchError.set('');
+    this.customerNotFound.set(false);
+    this.selectedCustomer.set(null);
+    this.assignNote.set('');
+    this.assignError.set('');
+    this.isSubmitting.set(false);
+    this.successMessage.set('');
+  }
+
+  protected closeAssignModal() {
+    this.assignTarget.set(null);
+    this.assignError.set('');
+    this.isSubmitting.set(false);
+    const el = this.lastTriggerEl;
+    this.lastTriggerEl = null;
+    if (el) {
+      setTimeout(() => el.focus(), 0);
+    }
+  }
+
+  protected onCustomerSearchChange(value: string) {
+    this.customerSearchQuery.set(value);
+    this.customerSearch$.next(value.trim());
+  }
+
+  protected selectCustomer(customer: CustomerSearchResult) {
+    this.selectedCustomer.set(customer);
+    this.assignError.set('');
+  }
+
+  protected clearSelectedCustomer() {
+    this.selectedCustomer.set(null);
+    this.assignError.set('');
+  }
+
+  protected confirmAssign() {
+    const trainer = this.assignTarget();
+    const customer = this.selectedCustomer();
+    if (!trainer || !customer || this.isSubmitting() || this.isSameTrainer()) {
+      return;
+    }
+
+    const note = this.assignNote().trim() || null;
+    if (note && note.length > 300) {
+      this.assignError.set('Note must be at most 300 characters.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.assignError.set('');
+
+    const isChange = !!customer.currentTrainerId;
+    const req$ = isChange
+      ? this.service.changeTrainer(customer.id, { trainerProfileId: trainer.id, note })
+      : this.service.assignTrainer({
+          customerRecordId: customer.id,
+          trainerProfileId: trainer.id,
+          note
+        });
+
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.successMessage.set(
+          isChange
+            ? `Changed ${customer.fullName}'s trainer to ${trainer.fullName}.`
+            : `Assigned ${trainer.fullName} to ${customer.fullName}.`
+        );
+        this.closeAssignModal();
+        this.loadImmediate();
+      },
+      error: (response: HttpErrorResponse) => {
+        this.isSubmitting.set(false);
+        this.assignError.set(
+          response.error?.detail ?? "We couldn't save the trainer assignment. Please try again."
+        );
+      }
+    });
+  }
+
+  private currentQuery(): ReceptionTrainerQuery {
+    return {
+      search: this.searchQuery().trim(),
+      specialty: this.specialtyFilter().trim(),
+      dayOfWeek: this.dayFilter(),
+      sort: this.fewestFirst() ? 'fewestClients' : '',
+      includeInactive: this.statusFilter() !== 'active'
+    };
+  }
+
+  private emitFilters() {
+    this.filter$.next(this.currentQuery());
+  }
+
   private loadImmediate() {
     this.isLoading.set(true);
     this.errorMessage.set('');
     this.service
-      .getTrainers({ search: this.searchQuery(), includeInactive: true })
+      .getTrainers(this.currentQuery())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: items => {
