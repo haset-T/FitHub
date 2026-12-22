@@ -4,7 +4,7 @@ import { RecentMembership } from './recent-membership';
 import { CustomerSearchResult, ReceptionistService } from './receptionist.service';
 import { SellMembership } from './sell-membership';
 
-export type StatusFilter = 'all' | 'active' | 'scheduled' | 'expired' | 'cancelled';
+export type StatusFilter = 'all' | 'active' | 'frozen' | 'scheduled' | 'expired' | 'cancelled';
 
 const STATUS_LABELS: Record<number, string> = {
   0: 'Active',
@@ -79,6 +79,7 @@ export class RecentMemberships implements OnInit {
   protected readonly statusChips: { key: StatusFilter; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'active', label: 'Active' },
+    { key: 'frozen', label: 'Frozen' },
     { key: 'scheduled', label: 'Scheduled' },
     { key: 'expired', label: 'Expired' },
     { key: 'cancelled', label: 'Cancelled' }
@@ -87,16 +88,18 @@ export class RecentMemberships implements OnInit {
   protected readonly pageCounts = computed(() => {
     const items = this.memberships();
     let active = 0;
+    let frozen = 0;
     let scheduled = 0;
     let expired = 0;
     let cancelled = 0;
     for (const item of items) {
-      if (item.status === 0) active++;
+      if (item.status === 0 && item.isFrozen) frozen++;
+      else if (item.status === 0) active++;
       else if (item.status === 3) scheduled++;
       else if (item.status === 1) expired++;
       else if (item.status === 2) cancelled++;
     }
-    return { active, scheduled, expired, cancelled };
+    return { active, frozen, scheduled, expired, cancelled };
   });
 
   protected readonly filteredMemberships = computed(() => {
@@ -104,7 +107,7 @@ export class RecentMemberships implements OnInit {
     const filter = this.statusFilter();
 
     return this.memberships().filter(item => {
-      if (filter !== 'all' && STATUS_KEYS[item.status] !== filter) {
+      if (filter !== 'all' && this.itemStatusKey(item) !== filter) {
         return false;
       }
       if (!query) {
@@ -143,6 +146,20 @@ export class RecentMemberships implements OnInit {
 
   ngOnInit() {
     this.loadPage(1);
+  }
+
+  protected itemStatusLabel(item: RecentMembership): string {
+    if (item.status === 0 && item.isFrozen) {
+      return 'Frozen';
+    }
+    return STATUS_LABELS[item.status] ?? 'Unknown';
+  }
+
+  protected itemStatusKey(item: RecentMembership): string {
+    if (item.status === 0 && item.isFrozen) {
+      return 'frozen';
+    }
+    return STATUS_KEYS[item.status] ?? 'unknown';
   }
 
   protected statusLabel(status: number): string {

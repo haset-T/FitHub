@@ -7,4 +7,5 @@ export interface RecentMembership {
   startDate: string;
   endDate: string;
   status: number;
+  isFrozen?: boolean;
 }
