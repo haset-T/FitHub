@@ -24,7 +24,9 @@ public record ReceptionTrainerDto(
 public record AssignTrainerRequest(
     int CustomerRecordId,
     int TrainerProfileId,
-    [MaxLength(300, ErrorMessage = "Note must be at most 300 characters.")] string? Note);
+    [MaxLength(300, ErrorMessage = "Note must be at most 300 characters.")] string? Note,
+    DateOnly? StartDate = null,
+    bool ConfirmMembershipEndsBeforePeriod = false);
 
 public record ChangeTrainerRequest(
     int TrainerProfileId,
@@ -40,4 +42,5 @@ public record ReceptionTrainerAssignmentDto(
     bool TrainerIsActive,
     DateOnly StartDate,
     DateOnly? EndDate,
-    string? Note);
+    string? Note,
+    DateOnly? PeriodEndDate = null);

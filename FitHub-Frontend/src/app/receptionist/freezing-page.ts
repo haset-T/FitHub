@@ -61,6 +61,7 @@ export class FreezingPage implements OnInit {
   protected readonly freezeEndDate = signal<string>('');
   protected readonly freezeDays = signal<number>(3);
   protected readonly freezeReason = signal('');
+  protected readonly trainerFreezeConfirmMessage = signal('');
   protected readonly isSubmittingFreeze = signal(false);
   protected readonly freezeError = signal('');
 
@@ -228,7 +229,11 @@ export class FreezingPage implements OnInit {
     this.restoreFocus();
   }
 
-  protected confirmFreeze() {
+  protected cancelTrainerFreezeConfirm() {
+    this.trainerFreezeConfirmMessage.set('');
+  }
+
+  protected confirmFreeze(confirmTrainerNotFrozen = false) {
     const target = this.freezeTarget();
     if (!target || this.isSubmittingFreeze() || this.freezeDaysError()) {
       return;
@@ -248,12 +253,14 @@ export class FreezingPage implements OnInit {
         days: Number(this.freezeDays()),
         reason,
         startDate: this.freezeStartDate() || null,
-        endDate: this.freezeEndDate() || null
+        endDate: this.freezeEndDate() || null,
+        confirmTrainerNotFrozen
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
           this.isSubmittingFreeze.set(false);
+          this.trainerFreezeConfirmMessage.set('');
           this.selectedInfo.set(updated);
           const today = this.localTodayIso();
           const bookedFuture = !!this.freezeStartDate() && this.freezeStartDate() > today;
@@ -268,8 +275,14 @@ export class FreezingPage implements OnInit {
         },
         error: (response: HttpErrorResponse) => {
           this.isSubmittingFreeze.set(false);
+          const detail = response.error?.detail ?? '';
+          if (response.status === 409 && !confirmTrainerNotFrozen && detail.includes('will NOT be frozen')) {
+            this.trainerFreezeConfirmMessage.set(detail);
+            return;
+          }
+          this.trainerFreezeConfirmMessage.set('');
           this.freezeError.set(
-            response.error?.detail ?? "We couldn't freeze this membership. Please try again."
+            detail || "We couldn't freeze this membership. Please try again."
           );
         }
       });

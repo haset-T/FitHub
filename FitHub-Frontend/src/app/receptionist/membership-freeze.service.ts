@@ -90,6 +90,7 @@ export interface FreezeMembershipRequest {
   reason: string | null;
   startDate?: string | null;
   endDate?: string | null;
+  confirmTrainerNotFrozen?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

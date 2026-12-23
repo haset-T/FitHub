@@ -191,7 +191,8 @@ public class ReceptionController(
                 t.IsActive && u.IsActive,
                 a.StartDate,
                 a.EndDate,
-                a.Note))
+                a.Note,
+                a.PeriodEndDate))
             .FirstOrDefaultAsync(cancellationToken);
 
         if (assignment is null)
@@ -254,13 +255,51 @@ public class ReceptionController(
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
+        var today = GymToday();
+        var startDate = request.StartDate ?? today;
+        if (startDate < today)
+        {
+            return Problem(
+                detail: "Trainer subscription start date cannot be in the past.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var coveringMembership = await dbContext.CustomerMemberships
+            .AsNoTracking()
+            .Where(m =>
+                m.CustomerRecordId == customer.Id &&
+                (m.Status == CustomerMembershipStatus.Active || m.Status == CustomerMembershipStatus.Scheduled) &&
+                m.StartDate <= startDate &&
+                m.EndDate >= startDate)
+            .OrderByDescending(m => m.EndDate)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (coveringMembership is null)
+        {
+            return Problem(
+                detail: "The selected start date must be within an active or scheduled membership.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var periodEndDate = startDate.AddDays(29);
+        if (coveringMembership.EndDate < periodEndDate && !request.ConfirmMembershipEndsBeforePeriod)
+        {
+            return Problem(
+                detail: $"The customer's membership ends on {coveringMembership.EndDate:yyyy-MM-dd}, before the trainer subscription ends on {periodEndDate:yyyy-MM-dd}. Please confirm to continue.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
         var hasActive = await dbContext.TrainerAssignments
             .AsNoTracking()
-            .AnyAsync(a => a.CustomerRecordId == customer.Id && a.EndDate == null, cancellationToken);
+            .AnyAsync(a =>
+                a.CustomerRecordId == customer.Id &&
+                (a.EndDate == null ||
+                 (a.PeriodEndDate != null && a.StartDate <= periodEndDate && a.PeriodEndDate >= startDate)),
+                cancellationToken);
         if (hasActive)
         {
             return Problem(
-                detail: "This customer already has an active trainer. Use Change trainer instead.",
+                detail: "This customer already has an active or overlapping trainer subscription. Use Change trainer instead.",
                 statusCode: StatusCodes.Status409Conflict);
         }
 
@@ -268,7 +307,8 @@ public class ReceptionController(
         {
             CustomerRecordId = customer.Id,
             TrainerProfileId = trainer.Id,
-            StartDate = GymToday(),
+            StartDate = startDate,
+            PeriodEndDate = periodEndDate,
             EndDate = null,
             AssignedByUserId = actorId,
             CreatedAtUtc = DateTime.UtcNow,
@@ -280,7 +320,7 @@ public class ReceptionController(
             actorId,
             customer,
             "TrainerAssigned",
-            $"Assigned trainer {trainer.FullName}."));
+            $"Assigned trainer {trainer.FullName} from {startDate:yyyy-MM-dd} to {periodEndDate:yyyy-MM-dd}."));
 
         try
         {
@@ -305,7 +345,8 @@ public class ReceptionController(
                 trainer.IsActive,
                 assignment.StartDate,
                 assignment.EndDate,
-                assignment.Note));
+                assignment.Note,
+                assignment.PeriodEndDate));
     }
 
     [Authorize(Roles = Roles.Receptionist)]
@@ -390,6 +431,7 @@ public class ReceptionController(
             CustomerRecordId = customer.Id,
             TrainerProfileId = newTrainer.Id,
             StartDate = today,
+            PeriodEndDate = current.PeriodEndDate,
             EndDate = null,
             AssignedByUserId = actorId,
             CreatedAtUtc = DateTime.UtcNow,
@@ -430,7 +472,8 @@ public class ReceptionController(
             newTrainer.IsActive,
             next.StartDate,
             next.EndDate,
-            next.Note));
+            next.Note,
+            next.PeriodEndDate));
     }
 
     [Authorize(Roles = Roles.Receptionist)]

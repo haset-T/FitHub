@@ -34,12 +34,15 @@ export interface ReceptionTrainerAssignment {
   startDate: string;
   endDate: string | null;
   note: string | null;
+  periodEndDate?: string | null;
 }
 
 export interface AssignTrainerRequest {
   customerRecordId: number;
   trainerProfileId: number;
   note: string | null;
+  startDate?: string | null;
+  confirmMembershipEndsBeforePeriod?: boolean;
 }
 
 export interface ChangeTrainerRequest {

@@ -417,6 +417,46 @@
             </button>
           </div>
 
+          @if (!customer.currentTrainerId) {
+            <div class="field">
+              <label for="customer-trainer-start-date">Start date (30-day period)</label>
+              <input
+                id="customer-trainer-start-date"
+                type="date"
+                [min]="trainerMinDate"
+                [ngModel]="trainerStartDate()"
+                (ngModelChange)="trainerStartDate.set($event); cancelTrainerConfirm()"
+              />
+              @if (trainerPeriodEndDate(); as endsOn) {
+                <span class="result-meta">Ends on <strong>{{ endsOn }}</strong></span>
+              }
+            </div>
+          }
+
+          @if (trainerConfirmMessage(); as confirmMsg) {
+            <div class="inline-alert" role="alert">
+              <span>{{ confirmMsg }}</span>
+              <div class="modal-actions">
+                <button
+                  type="button"
+                  class="secondary-action-btn"
+                  [disabled]="isSavingTrainer()"
+                  (click)="cancelTrainerConfirm()"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  class="primary-btn modal-primary-btn"
+                  [disabled]="isSavingTrainer()"
+                  (click)="confirmTrainerAssignment(true)"
+                >
+                  Confirm &amp; assign
+                </button>
+              </div>
+            </div>
+          }
+
           <div class="field">
             <label for="customer-trainer-note">Note (optional)</label>
             <textarea

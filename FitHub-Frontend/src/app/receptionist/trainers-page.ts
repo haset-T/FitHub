@@ -13,6 +13,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import {
+  computeTrainerPeriodEndDate,
+  formatAssignmentPeriod,
+  isMembershipEndsBeforePeriodError,
+  localTodayIso
+} from './trainer-period.util';
+import {
   EMPTY,
   Subject,
   catchError,
@@ -87,6 +93,12 @@ export class TrainersPage implements OnInit {
   protected readonly customerNotFound = signal(false);
   protected readonly selectedCustomer = signal<CustomerSearchResult | null>(null);
   protected readonly assignNote = signal('');
+  protected readonly assignStartDate = signal(localTodayIso());
+  protected readonly assignMinDate = localTodayIso();
+  protected readonly assignPeriodEndDate = computed(() =>
+    computeTrainerPeriodEndDate(this.assignStartDate())
+  );
+  protected readonly assignConfirmMessage = signal('');
   protected readonly isSubmitting = signal(false);
   protected readonly assignError = signal('');
 
@@ -340,7 +352,11 @@ export class TrainersPage implements OnInit {
     this.assignError.set('');
   }
 
-  protected confirmAssign() {
+  protected cancelAssignConfirm() {
+    this.assignConfirmMessage.set('');
+  }
+
+  protected confirmAssign(confirmMembershipEndsBeforePeriod = false) {
     const trainer = this.assignTarget();
     const customer = this.selectedCustomer();
     if (!trainer || !customer || this.isSubmitting() || this.isSameTrainer()) {
@@ -362,24 +378,34 @@ export class TrainersPage implements OnInit {
       : this.service.assignTrainer({
           customerRecordId: customer.id,
           trainerProfileId: trainer.id,
-          note
+          note,
+          startDate: this.assignStartDate() || null,
+          confirmMembershipEndsBeforePeriod
         });
 
     req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: assignment => {
         this.isSubmitting.set(false);
+        this.assignConfirmMessage.set('');
+        const periodText = formatAssignmentPeriod(assignment.startDate, assignment.periodEndDate);
         this.successMessage.set(
           isChange
-            ? `Changed ${customer.fullName}'s trainer to ${trainer.fullName}.`
-            : `Assigned ${trainer.fullName} to ${customer.fullName}.`
+            ? `Changed ${customer.fullName}'s trainer to ${trainer.fullName}${periodText}.`
+            : `Assigned ${trainer.fullName} to ${customer.fullName}${periodText}.`
         );
         this.closeAssignModal();
         this.loadImmediate();
       },
       error: (response: HttpErrorResponse) => {
         this.isSubmitting.set(false);
+        const detail = response.error?.detail ?? '';
+        if (!confirmMembershipEndsBeforePeriod && isMembershipEndsBeforePeriodError(response.status, detail)) {
+          this.assignConfirmMessage.set(detail);
+          return;
+        }
+        this.assignConfirmMessage.set('');
         this.assignError.set(
-          response.error?.detail ?? "We couldn't save the trainer assignment. Please try again."
+          detail || "We couldn't save the trainer assignment. Please try again."
         );
       }
     });

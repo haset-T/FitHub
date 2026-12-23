@@ -555,6 +555,24 @@ public class MembershipFreezesController(FitHubDbContext dbContext) : Controller
             return Problem(detail: "This freeze range overlaps an existing freeze.", statusCode: StatusCodes.Status409Conflict);
         }
 
+        var activeOrUpcomingTrainer = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .Where(a => a.CustomerRecordId == membership.CustomerRecordId
+                && a.EndDate == null
+                && (a.PeriodEndDate == null || a.PeriodEndDate >= today))
+            .OrderByDescending(a => a.StartDate)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (activeOrUpcomingTrainer is not null && !request.ConfirmTrainerNotFrozen)
+        {
+            var message = activeOrUpcomingTrainer.PeriodEndDate.HasValue
+                ? $"Your trainer subscription will NOT be frozen. It still ends on {activeOrUpcomingTrainer.PeriodEndDate.Value:yyyy-MM-dd}."
+                : "Your trainer subscription will NOT be frozen.";
+            return Problem(
+                detail: message,
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
         var freeze = new MembershipFreeze
         {
             CustomerMembershipId = membership.Id,

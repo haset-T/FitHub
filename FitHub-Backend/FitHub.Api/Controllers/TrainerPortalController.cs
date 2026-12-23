@@ -72,11 +72,18 @@ public sealed class TrainerPortalController(
 
         var assignedClientCount = await dbContext.TrainerAssignments
             .AsNoTracking()
-            .CountAsync(a => a.TrainerProfileId == trainer.Id && a.EndDate == null, cancellationToken);
+            .CountAsync(a =>
+                a.TrainerProfileId == trainer.Id &&
+                a.EndDate == null &&
+                (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)),
+                cancellationToken);
 
         var assignedCustomerIds = await dbContext.TrainerAssignments
             .AsNoTracking()
-            .Where(a => a.TrainerProfileId == trainer.Id && a.EndDate == null)
+            .Where(a =>
+                a.TrainerProfileId == trainer.Id &&
+                a.EndDate == null &&
+                (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)))
             .Select(a => a.CustomerRecordId)
             .ToListAsync(cancellationToken);
 
@@ -165,12 +172,14 @@ public sealed class TrainerPortalController(
             return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var assignment = await dbContext.TrainerAssignments
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a => a.TrainerProfileId == trainer.Id &&
                      a.CustomerRecordId == customerRecordId &&
-                     a.EndDate == null,
+                     a.EndDate == null &&
+                     (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)),
                 cancellationToken);
 
         if (assignment is null)
@@ -179,7 +188,6 @@ public sealed class TrainerPortalController(
         }
 
         var nowUtc = DateTime.UtcNow;
-        var today = DateOnly.FromDateTime(nowUtc);
 
         var summaries = await BuildClientSummariesAsync(
             trainer.Id,
@@ -243,12 +251,14 @@ public sealed class TrainerPortalController(
             return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var isAssigned = await dbContext.TrainerAssignments
             .AsNoTracking()
             .AnyAsync(
                 a => a.TrainerProfileId == trainer.Id &&
                      a.CustomerRecordId == customerRecordId &&
-                     a.EndDate == null,
+                     a.EndDate == null &&
+                     (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)),
                 cancellationToken);
 
         if (!isAssigned)
@@ -311,7 +321,10 @@ public sealed class TrainerPortalController(
 
         var assignmentQuery = dbContext.TrainerAssignments
             .AsNoTracking()
-            .Where(a => a.TrainerProfileId == trainerProfileId && a.EndDate == null);
+            .Where(a =>
+                a.TrainerProfileId == trainerProfileId &&
+                a.EndDate == null &&
+                (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)));
 
         if (onlyCustomerRecordId.HasValue)
         {

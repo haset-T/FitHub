@@ -107,9 +107,15 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
             entity.Property(a => a.AssignedByUserId).HasMaxLength(450);
             entity.Property(a => a.Note).HasMaxLength(300);
 
-            entity.ToTable(t => t.HasCheckConstraint(
-                "CK_TrainerAssignments_Dates",
-                "[EndDate] IS NULL OR [EndDate] >= [StartDate]"));
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_TrainerAssignments_Dates",
+                    "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
+                t.HasCheckConstraint(
+                    "CK_TrainerAssignments_PeriodEndDate",
+                    "[PeriodEndDate] IS NULL OR [PeriodEndDate] >= [StartDate]");
+            });
 
             entity.HasIndex(a => a.CustomerRecordId)
                 .IsUnique()

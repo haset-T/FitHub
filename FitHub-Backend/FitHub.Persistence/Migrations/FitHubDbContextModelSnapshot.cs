@@ -764,6 +764,9 @@ namespace FitHub.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<DateOnly?>("PeriodEndDate")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
 
@@ -781,6 +784,8 @@ namespace FitHub.Persistence.Migrations
                     b.ToTable("TrainerAssignments", t =>
                         {
                             t.HasCheckConstraint("CK_TrainerAssignments_Dates", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
+
+                            t.HasCheckConstraint("CK_TrainerAssignments_PeriodEndDate", "[PeriodEndDate] IS NULL OR [PeriodEndDate] >= [StartDate]");
                         });
                 });
 

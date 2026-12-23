@@ -6,7 +6,8 @@ public record FreezeMembershipRequest(
     int Days,
     [MaxLength(300, ErrorMessage = "Reason must be at most 300 characters.")] string? Reason,
     DateOnly? StartDate = null,
-    DateOnly? EndDate = null);
+    DateOnly? EndDate = null,
+    bool ConfirmTrainerNotFrozen = false);
 
 public record FreezeHistoryItemDto(
     int Id,

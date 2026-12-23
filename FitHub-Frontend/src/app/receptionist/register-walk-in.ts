@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, HostListener, OnDestroy, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -16,6 +16,12 @@ import {
   ReceptionistTrainersService
 } from './receptionist-trainers.service';
 import { SellMembership } from './sell-membership';
+import {
+  computeTrainerPeriodEndDate,
+  formatAssignmentPeriod,
+  isMembershipEndsBeforePeriodError,
+  localTodayIso
+} from './trainer-period.util';
 
 const FULL_PHONE_PATTERN = /^(\+?251|0)?[79]\d{8}$/;
 const DAY_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -78,6 +84,12 @@ export class RegisterWalkIn implements OnDestroy {
   protected readonly trainerPickerError = signal('');
   protected readonly selectedTrainer = signal<ReceptionTrainer | null>(null);
   protected readonly trainerNote = signal('');
+  protected readonly trainerStartDate = signal(localTodayIso());
+  protected readonly trainerMinDate = localTodayIso();
+  protected readonly trainerPeriodEndDate = computed(() =>
+    computeTrainerPeriodEndDate(this.trainerStartDate())
+  );
+  protected readonly trainerConfirmMessage = signal('');
   protected readonly isSavingTrainer = signal(false);
   protected readonly trainerActionError = signal('');
 
@@ -310,7 +322,11 @@ export class RegisterWalkIn implements OnDestroy {
       .join(', ');
   }
 
-  protected confirmTrainerAssignment() {
+  protected cancelTrainerConfirm() {
+    this.trainerConfirmMessage.set('');
+  }
+
+  protected confirmTrainerAssignment(confirmMembershipEndsBeforePeriod = false) {
     const customer = this.trainerTargetCustomer();
     const trainer = this.selectedTrainer();
     if (!customer || !trainer || this.isSavingTrainer()) {
@@ -332,12 +348,15 @@ export class RegisterWalkIn implements OnDestroy {
       : this.trainersService.assignTrainer({
           customerRecordId: customer.id,
           trainerProfileId: trainer.id,
-          note
+          note,
+          startDate: this.trainerStartDate() || null,
+          confirmMembershipEndsBeforePeriod
         });
 
     req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: assignment => {
         this.isSavingTrainer.set(false);
+        this.trainerConfirmMessage.set('');
         this.searchResults.update(list =>
           list.map(c =>
             c.id === customer.id
@@ -350,17 +369,24 @@ export class RegisterWalkIn implements OnDestroy {
               : c
           )
         );
+        const periodText = formatAssignmentPeriod(assignment.startDate, assignment.periodEndDate);
         this.trainerSuccessMessage.set(
           isChange
-            ? `Changed ${customer.fullName}'s trainer to ${trainer.fullName}.`
-            : `Assigned ${trainer.fullName} to ${customer.fullName}.`
+            ? `Changed ${customer.fullName}'s trainer to ${trainer.fullName}${periodText}.`
+            : `Assigned ${trainer.fullName} to ${customer.fullName}${periodText}.`
         );
         this.closeTrainerModal();
       },
       error: (response: HttpErrorResponse) => {
         this.isSavingTrainer.set(false);
+        const detail = response.error?.detail ?? '';
+        if (!confirmMembershipEndsBeforePeriod && isMembershipEndsBeforePeriodError(response.status, detail)) {
+          this.trainerConfirmMessage.set(detail);
+          return;
+        }
+        this.trainerConfirmMessage.set('');
         this.trainerActionError.set(
-          response.error?.detail ?? "We couldn't save the trainer assignment. Please try again."
+          detail || "We couldn't save the trainer assignment. Please try again."
         );
       }
     });

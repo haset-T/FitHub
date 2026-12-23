@@ -110,11 +110,14 @@ public class CustomerRecordsController(
         }
 
         var ids = customers.Select(c => c.Id).ToList();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var activeAssignments = await (
             from a in dbContext.TrainerAssignments.AsNoTracking()
             join t in dbContext.TrainerProfiles.AsNoTracking() on a.TrainerProfileId equals t.Id
             join u in dbContext.Users.AsNoTracking() on t.UserId equals u.Id
-            where a.EndDate == null && ids.Contains(a.CustomerRecordId)
+            where a.EndDate == null
+                && (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today))
+                && ids.Contains(a.CustomerRecordId)
             select new
             {
                 a.CustomerRecordId,

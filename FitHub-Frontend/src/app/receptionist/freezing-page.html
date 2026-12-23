@@ -458,6 +458,30 @@
           <span class="char-counter">{{ freezeReason().length }} / 300</span>
         </div>
 
+        @if (trainerFreezeConfirmMessage(); as confirmMsg) {
+          <div class="inline-alert" role="alert">
+            <span>{{ confirmMsg }}</span>
+            <div class="modal-actions">
+              <button
+                type="button"
+                class="secondary-btn"
+                [disabled]="isSubmittingFreeze()"
+                (click)="cancelTrainerFreezeConfirm()"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="primary-btn"
+                [disabled]="isSubmittingFreeze()"
+                (click)="confirmFreeze(true)"
+              >
+                Confirm freeze
+              </button>
+            </div>
+          </div>
+        }
+
         <div class="modal-actions">
           <button type="button" class="secondary-btn" [disabled]="isSubmittingFreeze()" (click)="closeFreezeModal()">
             Cancel

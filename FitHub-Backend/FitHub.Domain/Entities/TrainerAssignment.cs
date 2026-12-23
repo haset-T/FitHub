@@ -6,6 +6,7 @@ public class TrainerAssignment
     public int CustomerRecordId { get; set; }
     public int TrainerProfileId { get; set; }
     public DateOnly StartDate { get; set; }
+    public DateOnly? PeriodEndDate { get; set; }
     public DateOnly? EndDate { get; set; }
     public string AssignedByUserId { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }

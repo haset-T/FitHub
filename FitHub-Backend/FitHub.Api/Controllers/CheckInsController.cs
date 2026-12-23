@@ -84,6 +84,7 @@ public class CheckInsController(
             where customerIds.Contains(a.CustomerRecordId)
                 && a.EndDate == null
                 && a.StartDate <= today
+                && (a.PeriodEndDate == null || a.PeriodEndDate >= today)
                 && t.IsActive
             select new { a.CustomerRecordId, TrainerName = u.FullName ?? u.UserName ?? "Trainer" }
         ).ToDictionaryAsync(x => x.CustomerRecordId, x => x.TrainerName, cancellationToken);
@@ -464,6 +465,7 @@ public class CheckInsController(
             where a.CustomerRecordId == customer.Id
                 && a.EndDate == null
                 && a.StartDate <= today
+                && (a.PeriodEndDate == null || a.PeriodEndDate >= today)
                 && t.IsActive
             select new { TrainerProfileId = t.Id, TrainerName = u.FullName ?? u.UserName ?? "Trainer" }
         ).FirstOrDefaultAsync(cancellationToken);
