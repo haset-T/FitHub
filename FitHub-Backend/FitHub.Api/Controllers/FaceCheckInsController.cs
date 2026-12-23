@@ -12,7 +12,6 @@ using Microsoft.EntityFrameworkCore;
 namespace FitHub.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = Roles.Receptionist)]
 public class FaceCheckInsController(
     FitHubDbContext dbContext,
     IAuditLogger auditLogger) : ControllerBase
@@ -21,7 +20,46 @@ public class FaceCheckInsController(
     private const string DefaultModelVersion = "faceapi-128";
     private const int MaxModelVersionLength = 64;
 
+    [HttpGet("api/customers/me/face-status")]
+    [Authorize(Roles = Roles.Customer)]
+    public async Task<ActionResult<CustomerFaceStatusDto>> GetMyFaceStatus(
+        CancellationToken cancellationToken = default)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
+        var customerRecordId = await dbContext.CustomerRecords
+            .AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .Select(c => (int?)c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (customerRecordId is null)
+        {
+            return Ok(new CustomerFaceStatusDto(false, false));
+        }
+
+        var today = DiscountOfferService.TodayEthiopia();
+
+        var hasFaceRegistered = await dbContext.CustomerFaceDescriptors
+            .AsNoTracking()
+            .AnyAsync(f => f.CustomerRecordId == customerRecordId.Value, cancellationToken);
+
+        var hasActiveMembership = await dbContext.CustomerMemberships
+            .AsNoTracking()
+            .AnyAsync(m => m.CustomerRecordId == customerRecordId.Value
+                && m.Status == CustomerMembershipStatus.Active
+                && m.StartDate <= today
+                && m.EndDate >= today, cancellationToken);
+
+        return Ok(new CustomerFaceStatusDto(hasFaceRegistered, hasActiveMembership));
+    }
+
     [HttpGet("api/reception/face-descriptors")]
+    [Authorize(Roles = Roles.Receptionist)]
     public async Task<ActionResult<IReadOnlyList<FaceDescriptorItemDto>>> GetAll(
         CancellationToken cancellationToken = default)
     {
@@ -80,6 +118,7 @@ public class FaceCheckInsController(
     }
 
     [HttpPut("api/reception/customers/{customerRecordId:int}/face-descriptor")]
+    [Authorize(Roles = Roles.Receptionist)]
     public async Task<ActionResult<SaveFaceDescriptorResponseDto>> Save(
         int customerRecordId,
         [FromBody] SaveFaceDescriptorRequest? request,
@@ -168,6 +207,7 @@ public class FaceCheckInsController(
     }
 
     [HttpDelete("api/reception/customers/{customerRecordId:int}/face-descriptor")]
+    [Authorize(Roles = Roles.Receptionist)]
     public async Task<IActionResult> Delete(
         int customerRecordId,
         CancellationToken cancellationToken = default)

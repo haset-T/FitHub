@@ -1,6 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
+import { AuthService } from '../auth/auth.service';
+import { FaceDescriptorService } from '../receptionist/face-descriptor.service';
 import { PaymentService, VerifyOnlinePaymentResponse } from './payment.service';
 
 type ResultState = 'Checking' | 'Paid' | 'Pending' | 'Failed' | 'PaidNeedsReview' | 'Error';
@@ -23,6 +25,11 @@ type ResultState = 'Checking' | 'Paid' | 'Pending' | 'Failed' | 'PaidNeedsReview
               @if (amountPaid() !== null) {
                 <p class="result-amount">
                   Amount paid: <strong>{{ amountPaid() }} {{ currency() ?? 'ETB' }}</strong>
+                </p>
+              }
+              @if (showFaceIdReminder()) {
+                <p class="face-reminder" role="status">
+                  Visit the reception desk to register your Face ID (optional). Please bring your ID.
                 </p>
               }
               <div class="result-actions">
@@ -111,11 +118,23 @@ type ResultState = 'Checking' | 'Paid' | 'Pending' | 'Failed' | 'PaidNeedsReview
       flex-wrap: wrap;
       gap: 12px;
     }
+
+    .face-reminder {
+      margin: 0 0 20px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt, var(--surface));
+      font-size: 0.94rem;
+      line-height: 1.45;
+    }
   `]
 })
 export class PaymentResult implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly paymentService = inject(PaymentService);
+  private readonly auth = inject(AuthService);
+  private readonly faceDescriptorService = inject(FaceDescriptorService);
 
   private verifyStarted = false;
   private txRef: string | null = null;
@@ -124,6 +143,7 @@ export class PaymentResult implements OnInit {
   protected readonly message = signal('');
   protected readonly amountPaid = signal<number | null>(null);
   protected readonly currency = signal<string | null>(null);
+  protected readonly showFaceIdReminder = signal(false);
 
   ngOnInit() {
     if (this.verifyStarted) return;
@@ -155,6 +175,7 @@ export class PaymentResult implements OnInit {
         switch (res.status) {
           case 'Paid':
             this.state.set('Paid');
+            this.loadFaceStatus();
             break;
           case 'Pending':
             this.state.set('Pending');
@@ -173,6 +194,18 @@ export class PaymentResult implements OnInit {
       error: err => {
         this.state.set('Error');
         this.message.set(err?.error?.detail ?? 'Could not verify payment right now. Please try again.');
+      }
+    });
+  }
+
+  private loadFaceStatus() {
+    if (!this.auth.isCustomer()) return;
+    this.faceDescriptorService.getMyFaceStatus().subscribe({
+      next: status => {
+        this.showFaceIdReminder.set(status.hasActiveMembership && !status.hasFaceRegistered);
+      },
+      error: () => {
+        this.showFaceIdReminder.set(false);
       }
     });
   }

@@ -6,6 +6,7 @@ import { DecimalPipe } from '@angular/common';
 
 import { MembershipPackage } from './membership-package';
 import { MembershipPackageService } from './membership-package.service';
+import { FaceDescriptorService } from '../receptionist/face-descriptor.service';
 
 @Component({
   selector: 'app-membership-package-list',
@@ -15,9 +16,11 @@ import { MembershipPackageService } from './membership-package.service';
 })
 export class MembershipPackageList implements OnInit {
   private service = inject(MembershipPackageService);
+  private faceDescriptorService = inject(FaceDescriptorService);
   private fb = inject(FormBuilder);
 
   protected readonly auth = inject(AuthService);
+  protected readonly showFaceIdReminder = signal(false);
   protected readonly packages = signal<MembershipPackage[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal('');
@@ -38,6 +41,16 @@ export class MembershipPackageList implements OnInit {
 
   ngOnInit() {
     this.loadPackages();
+    if (this.auth.isCustomer()) {
+      this.faceDescriptorService.getMyFaceStatus().subscribe({
+        next: status => {
+          this.showFaceIdReminder.set(status.hasActiveMembership && !status.hasFaceRegistered);
+        },
+        error: () => {
+          this.showFaceIdReminder.set(false);
+        }
+      });
+    }
   }
 
   addPackage() {

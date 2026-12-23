@@ -21,6 +21,11 @@ export interface SaveFaceDescriptorResponse {
   isUpdate: boolean;
 }
 
+export interface CustomerFaceStatus {
+  hasFaceRegistered: boolean;
+  hasActiveMembership: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FaceDescriptorService {
   private http = inject(HttpClient);
@@ -28,6 +33,10 @@ export class FaceDescriptorService {
 
   getAll(): Observable<FaceDescriptorItem[]> {
     return this.http.get<FaceDescriptorItem[]>('/api/reception/face-descriptors');
+  }
+
+  getMyFaceStatus(): Observable<CustomerFaceStatus> {
+    return this.http.get<CustomerFaceStatus>('/api/customers/me/face-status');
   }
 
   save(

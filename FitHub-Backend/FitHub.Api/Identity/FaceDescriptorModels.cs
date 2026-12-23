@@ -19,3 +19,7 @@ public sealed record SaveFaceDescriptorResponseDto(
     DateTime RegisteredAtUtc,
     DateTime? UpdatedAtUtc,
     bool IsUpdate);
+
+public sealed record CustomerFaceStatusDto(
+    bool HasFaceRegistered,
+    bool HasActiveMembership);
