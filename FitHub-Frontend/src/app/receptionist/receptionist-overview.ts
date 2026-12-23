@@ -2,7 +2,8 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { MOCK_CHECKINS_TODAY, MOCK_EXPIRING_SOON } from './mock-dashboard';
+import { CheckInService } from './check-in.service';
+import { MOCK_EXPIRING_SOON } from './mock-dashboard';
 import { RecentMembership } from './recent-membership';
 import { ReceptionDashboard, ReceptionistService } from './receptionist.service';
 import { SellMembership } from './sell-membership';
@@ -15,6 +16,7 @@ import { SellMembership } from './sell-membership';
 })
 export class ReceptionistOverview implements OnInit {
   private service = inject(ReceptionistService);
+  private checkInService = inject(CheckInService);
 
   protected readonly todayEthiopia = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Africa/Addis_Ababa',
@@ -32,7 +34,7 @@ export class ReceptionistOverview implements OnInit {
   protected readonly isRecentLoading = signal(true);
   protected readonly recentError = signal('');
 
-  protected readonly checkInsToday = MOCK_CHECKINS_TODAY;
+  protected readonly checkInsToday = signal<number | null>(null);
   protected readonly expiringSoon = MOCK_EXPIRING_SOON;
   protected readonly showSellModal = signal(false);
 
@@ -44,6 +46,14 @@ export class ReceptionistOverview implements OnInit {
   ngOnInit() {
     this.loadDashboard();
     this.loadRecentActivity();
+    this.loadCheckInsToday();
+  }
+
+  protected loadCheckInsToday() {
+    this.checkInService.getTodayCount().subscribe({
+      next: res => this.checkInsToday.set(res.count),
+      error: () => this.checkInsToday.set(null)
+    });
   }
 
   protected loadDashboard() {

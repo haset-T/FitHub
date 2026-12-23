@@ -1,0 +1,342 @@
+<header class="page-header checkin-banner">
+  <div>
+    <h1>Check-in</h1>
+    <p>Search by name or phone to verify entry and record today's check-in.</p>
+  </div>
+  <div class="banner-meta">
+    <div class="date-box" aria-label="Today's date in Ethiopia">{{ todayEthiopia }}</div>
+    <div class="count-pill" aria-live="polite">
+      <span class="count-num">{{ todayCount() }}</span>
+      <span class="count-label">Checked in today</span>
+    </div>
+  </div>
+</header>
+
+@if (successMessage()) {
+  <div class="panel success-toast" role="status" aria-live="polite">
+    <span class="success-check" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+    </span>
+    <span>{{ successMessage() }}</span>
+  </div>
+}
+
+<section class="search-section panel" aria-label="Member search">
+  <label for="checkin-search" class="sr-only">Search by name or phone</label>
+  <div class="search-bar">
+    <svg class="search-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="11" cy="11" r="8" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+    <input
+      #searchInput
+      id="checkin-search"
+      type="search"
+      class="search-input"
+      placeholder="Search member by name or phone..."
+      autocomplete="off"
+      [ngModel]="searchQuery()"
+      (ngModelChange)="onSearchInput($event)"
+    />
+    @if (searchQuery()) {
+      <button type="button" class="clear-btn" (click)="clearSearch()" aria-label="Clear search">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    }
+  </div>
+
+  @if (isSearching()) {
+    <div class="skeleton-card" aria-busy="true" aria-label="Searching members">
+      <div class="skeleton-line wide"></div>
+      <div class="skeleton-line medium"></div>
+    </div>
+  } @else if (searchError()) {
+    <div class="error-panel" role="alert">
+      <p class="error-text">{{ searchError() }}</p>
+      <button type="button" class="secondary-btn" (click)="retrySearch()">Retry</button>
+    </div>
+  } @else if (searchResults().length > 1 && !selected()) {
+    <ul class="results-list" role="listbox" aria-label="Matching members">
+      @for (item of searchResults(); track item.customerRecordId) {
+        <li>
+          <button type="button" class="result-option" (click)="selectMember(item)">
+            <span class="avatar" aria-hidden="true">{{ initials(item.fullName) }}</span>
+            <span class="result-option-info">
+              <strong>{{ item.fullName }}</strong>
+              <span class="muted">{{ item.phone }}</span>
+            </span>
+            <span class="status-chip" [attr.data-tone]="statusTone(item.status)">
+              {{ statusLabel(item.status) }}
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  } @else if (hasSearched() && searchResults().length === 0) {
+    <div class="empty-state">
+      <p>No member matched "{{ searchQuery() }}".</p>
+    </div>
+  }
+</section>
+
+@if (actionError()) {
+  <div class="panel error-panel" role="alert">
+    <p class="error-text">{{ actionError() }}</p>
+  </div>
+}
+
+@if (selected(); as member) {
+  <section
+    class="panel result-card"
+    [attr.data-tone]="statusTone(member.status)"
+    aria-label="Check-in eligibility result"
+  >
+    <div class="result-head">
+      <span class="result-icon" aria-hidden="true">
+        @switch (statusTone(member.status)) {
+          @case ('ok') {
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="8.5 12.5 11 15 16 9.5" />
+            </svg>
+          }
+          @case ('frozen') {
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="2" x2="12" y2="22" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+              <line x1="19.07" y1="4.93" x2="4.93" y2="19.07" />
+            </svg>
+          }
+          @case ('warn') {
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          }
+          @default {
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="15" y1="9" x2="9" y2="15" />
+              <line x1="9" y1="9" x2="15" y2="15" />
+            </svg>
+          }
+        }
+      </span>
+
+      <div class="result-title-group">
+        <span class="status-chip" [attr.data-tone]="statusTone(member.status)">
+          {{ statusLabel(member.status) }}
+        </span>
+        <h2>{{ member.fullName }}</h2>
+        <p class="muted">{{ member.phone }}</p>
+      </div>
+
+      @if (searchResults().length > 1) {
+        <button type="button" class="secondary-btn" (click)="selected.set(null)">
+          Back to list
+        </button>
+      }
+    </div>
+
+    <p class="result-reason">{{ member.reason }}</p>
+
+    <dl class="detail-grid">
+      @if (member.packageName) {
+        <div>
+          <dt>{{ member.sourceType === 'DailyPass' ? 'Pass' : 'Package' }}</dt>
+          <dd>{{ member.packageName }}</dd>
+        </div>
+      }
+      @if (member.startDate && member.endDate) {
+        <div>
+          <dt>Dates</dt>
+          <dd>{{ member.startDate | date:'MMM d, y' }} – {{ member.endDate | date:'MMM d, y' }}</dd>
+        </div>
+      }
+      @if (member.daysLeft !== null && member.sourceType !== 'DailyPass') {
+        <div>
+          <dt>Days left</dt>
+          <dd>{{ member.daysLeft }}</dd>
+        </div>
+      }
+      @if (member.hasActiveTrainer && member.trainerName) {
+        <div>
+          <dt>Trainer</dt>
+          <dd>{{ member.trainerName }} (training session)</dd>
+        </div>
+      }
+      @if (member.existingCheckInAtUtc) {
+        <div>
+          <dt>Checked in at</dt>
+          <dd>{{ member.existingCheckInAtUtc | date:'shortTime' }}</dd>
+        </div>
+      }
+    </dl>
+
+    <div class="result-actions">
+      @if (member.status === 'Eligible') {
+        <button
+          type="button"
+          class="primary-btn cta-btn"
+          [disabled]="isSubmitting()"
+          (click)="checkIn(member)"
+        >
+          {{ isSubmitting() ? 'Checking in...' : 'Check in' }}
+        </button>
+      } @else if (member.status === 'Frozen' && member.freezePreview) {
+        <button
+          type="button"
+          class="primary-btn cta-btn"
+          [disabled]="isSubmitting()"
+          (click)="openFreezeModal(member, $event)"
+        >
+          End freeze and check in
+        </button>
+      }
+    </div>
+  </section>
+}
+
+<section class="panel today-section" aria-label="Today's check-ins">
+  <div class="panel-head">
+    <h2>Today's check-ins ({{ todayCount() }})</h2>
+    <button type="button" class="secondary-btn" (click)="loadToday()" [disabled]="isTodayLoading()">
+      Refresh
+    </button>
+  </div>
+
+  @if (isTodayLoading()) {
+    <div class="skeleton-list" aria-busy="true" aria-label="Loading today's check-ins">
+      <div class="skeleton-line wide"></div>
+      <div class="skeleton-line wide"></div>
+      <div class="skeleton-line medium"></div>
+    </div>
+  } @else if (todayError()) {
+    <div class="error-panel" role="alert">
+      <p class="error-text">{{ todayError() }}</p>
+      <button type="button" class="secondary-btn" (click)="loadToday()">Retry</button>
+    </div>
+  } @else if (todayList().length === 0) {
+    <div class="empty-state">
+      <p>No check-ins recorded yet today.</p>
+    </div>
+  } @else {
+    <ul class="today-list">
+      @for (item of todayList(); track item.id) {
+        <li class="today-row">
+          <span class="avatar" aria-hidden="true">{{ initials(item.fullName) }}</span>
+          <div class="today-info">
+            <strong>{{ item.fullName }}</strong>
+            <div class="muted">
+              {{ item.checkedInAtUtc | date:'shortTime' }}
+              @if (item.packageName) { · {{ item.packageName }} }
+            </div>
+          </div>
+          @if (item.isTrainingSession) {
+            <span class="trainer-badge">
+              Trainer session{{ item.trainerName ? ': ' + item.trainerName : '' }}
+            </span>
+          }
+          @if (item.canUndo) {
+            <button
+              type="button"
+              class="secondary-btn undo-btn"
+              (click)="openUndoModal(item, $event)"
+            >
+              Undo
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+@if (freezeModalItem(); as item) {
+  @if (item.freezePreview; as fp) {
+    <div class="modal-backdrop" (click)="closeFreezeModal()">
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="freeze-modal-title"
+        (click)="$event.stopPropagation()"
+      >
+        <h2 id="freeze-modal-title">End freeze and check in?</h2>
+        <p class="muted">
+          {{ item.fullName }} is currently frozen ({{ fp.freezeStartDate | date:'MMM d' }} – {{ fp.freezeEndDate | date:'MMM d' }}).
+        </p>
+
+        <dl class="modal-stats">
+          <div>
+            <dt>Days charged to balance</dt>
+            <dd>{{ fp.daysChargedToBalance }}</dd>
+          </div>
+          <div>
+            <dt>Days actually frozen (extended)</dt>
+            <dd>{{ fp.daysExtended }}</dd>
+          </div>
+          <div>
+            <dt>New membership end date</dt>
+            <dd>{{ fp.newMembershipEndDate | date:'MMM d, y' }}</dd>
+          </div>
+        </dl>
+
+        <p class="warning-note" role="alert">
+          Undoing this check-in later will <strong>NOT</strong> restore the freeze.
+        </p>
+
+        @if (actionError()) {
+          <p class="error-text" role="alert">{{ actionError() }}</p>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" (click)="closeFreezeModal()" [disabled]="isSubmitting()">
+            Cancel
+          </button>
+          <button type="button" class="primary-btn" (click)="confirmEndFreezeAndCheckIn()" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Processing...' : 'Confirm & check in' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+}
+
+@if (undoModalItem(); as item) {
+  <div class="modal-backdrop" (click)="closeUndoModal()">
+    <div
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="undo-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <h2 id="undo-modal-title">Undo check-in?</h2>
+      <p class="muted">
+        Remove today's check-in for <strong>{{ item.fullName }}</strong> ({{ item.checkedInAtUtc | date:'shortTime' }}).
+        If a freeze was ended during this check-in, it will stay ended.
+      </p>
+
+      @if (undoError()) {
+        <p class="error-text" role="alert">{{ undoError() }}</p>
+      }
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" (click)="closeUndoModal()" [disabled]="isUndoing()">
+          Cancel
+        </button>
+        <button type="button" class="primary-btn" (click)="confirmUndo()" [disabled]="isUndoing()">
+          {{ isUndoing() ? 'Undoing...' : 'Confirm undo' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

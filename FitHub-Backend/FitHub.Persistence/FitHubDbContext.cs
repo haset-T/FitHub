@@ -30,6 +30,8 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Machine> Machines => Set<Machine>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<PolicySetting> PolicySettings => Set<PolicySetting>();
+    public DbSet<CheckIn> CheckIns => Set<CheckIn>();
+    public DbSet<CustomerFaceDescriptor> CustomerFaceDescriptors => Set<CustomerFaceDescriptor>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -334,6 +336,53 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
             entity.Property(s => s.Value).HasMaxLength(1000);
             entity.Property(s => s.UpdatedByUserId).HasMaxLength(450);
             entity.Property(s => s.UpdatedByName).HasMaxLength(256);
+        });
+
+        modelBuilder.Entity<CheckIn>(entity =>
+        {
+            entity.Property(c => c.CheckedInByUserId).HasMaxLength(450);
+            entity.Property(c => c.UndoneByUserId).HasMaxLength(450);
+            entity.Property(c => c.UndoReason).HasMaxLength(300);
+
+            entity.HasIndex(c => new { c.CustomerRecordId, c.CheckInDate })
+                .IsUnique()
+                .HasFilter("[UndoneAtUtc] IS NULL");
+
+            entity.HasIndex(c => c.CheckInDate);
+
+            entity.HasOne(c => c.CustomerRecord)
+                .WithMany()
+                .HasForeignKey(c => c.CustomerRecordId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(c => c.CustomerMembership)
+                .WithMany()
+                .HasForeignKey(c => c.CustomerMembershipId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(c => c.DailyPass)
+                .WithMany()
+                .HasForeignKey(c => c.DailyPassId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(c => c.TrainerProfile)
+                .WithMany()
+                .HasForeignKey(c => c.TrainerProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CustomerFaceDescriptor>(entity =>
+        {
+            entity.Property(f => f.DescriptorJson).HasColumnType("nvarchar(max)").IsRequired();
+            entity.Property(f => f.ModelVersion).HasMaxLength(64).IsRequired();
+            entity.Property(f => f.RegisteredByUserId).HasMaxLength(450).IsRequired();
+
+            entity.HasIndex(f => f.CustomerRecordId).IsUnique();
+
+            entity.HasOne(f => f.CustomerRecord)
+                .WithOne()
+                .HasForeignKey<CustomerFaceDescriptor>(f => f.CustomerRecordId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

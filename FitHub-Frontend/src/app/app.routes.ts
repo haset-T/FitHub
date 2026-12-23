@@ -35,6 +35,8 @@ import { ContactPage } from './public/contact-page';
 import { FaqPage } from './public/faq-page';
 import { PricingPage } from './public/pricing-page';
 import { PublicLayout } from './public/public-layout';
+import { CheckInPage } from './receptionist/check-in-page';
+import { FaceCheckInPage } from './receptionist/face-check-in-page';
 import { DailyPassPage } from './receptionist/daily-pass-page';
 import { FollowUpsPage } from './receptionist/follow-ups-page';
 import { FreezingPage } from './receptionist/freezing-page';
@@ -73,6 +75,8 @@ export const routes: Routes = [
       { path: 'daily-pass', component: DailyPassPage },
       { path: 'trainers', component: TrainersPage },
       { path: 'freezing', component: FreezingPage },
+      { path: 'check-in', component: CheckInPage },
+      { path: 'face-check-in', component: FaceCheckInPage },
       { path: 'follow-ups', component: FollowUpsPage }
     ]
   },

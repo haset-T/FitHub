@@ -1,0 +1,345 @@
+<header class="page-header face-banner">
+  <div>
+    <h1>Face Check-in</h1>
+    <p>Scan a registered face for instant entry, or enroll a member's face at reception.</p>
+  </div>
+  <div class="banner-meta">
+    <a class="secondary-btn manual-link" routerLink="/reception/check-in">
+      Switch to Manual Check-in
+    </a>
+    <div class="count-pill" aria-live="polite">
+      <span class="count-num">{{ todayCount() }}</span>
+      <span class="count-label">Checked in today</span>
+    </div>
+  </div>
+</header>
+
+@if (successMessage()) {
+  <div class="panel success-toast" role="status" aria-live="polite">
+    <span class="success-check" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+    </span>
+    <span>{{ successMessage() }}</span>
+  </div>
+}
+
+<div class="mode-tabs" role="tablist" aria-label="Face check-in mode">
+  <button
+    type="button"
+    role="tab"
+    class="tab-btn"
+    [class.active]="mode() === 'checkin'"
+    [attr.aria-selected]="mode() === 'checkin'"
+    (click)="setMode('checkin')"
+  >
+    Face Check-in
+  </button>
+  <button
+    type="button"
+    role="tab"
+    class="tab-btn"
+    [class.active]="mode() === 'enroll'"
+    [attr.aria-selected]="mode() === 'enroll'"
+    (click)="setMode('enroll')"
+  >
+    Register Face
+  </button>
+</div>
+
+<div class="face-grid">
+  <!-- Camera panel -->
+  <section class="panel camera-panel" aria-label="Live camera">
+    <div class="camera-stage">
+      <video #videoEl class="camera-video" playsinline muted></video>
+      <div class="face-guide" aria-hidden="true">
+        <span class="guide-oval"></span>
+      </div>
+
+      @if (cameraState() === 'starting') {
+        <div class="camera-overlay">
+          <div class="skeleton-line medium"></div>
+          <p>Starting camera…</p>
+        </div>
+      } @else if (cameraState() === 'error') {
+        <div class="camera-overlay error-overlay" role="alert">
+          <p>{{ cameraError() }}</p>
+          <div class="overlay-actions">
+            <button type="button" class="secondary-btn" (click)="startCamera()">Retry Camera</button>
+            <a class="primary-btn" routerLink="/reception/check-in">Manual Check-in</a>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="camera-footer">
+      <p class="live-hint" aria-live="polite">{{ liveHint() }}</p>
+      <button type="button" class="secondary-btn" (click)="toggleCamera()">
+        Flip Camera
+      </button>
+    </div>
+
+    @if (modelsState() === 'loading') {
+      <p class="status-note">Loading face recognition models…</p>
+    } @else if (modelsState() === 'error') {
+      <div class="error-panel" role="alert">
+        <p class="error-text">{{ modelsError() }}</p>
+      </div>
+    }
+  </section>
+
+  <!-- Right side: Match / Enrollment -->
+  <section class="panel side-panel">
+    @if (mode() === 'checkin') {
+      <h2>Match Result</h2>
+
+      @if (isDescriptorsLoading()) {
+        <div class="skeleton-card" aria-busy="true">
+          <div class="skeleton-line wide"></div>
+          <div class="skeleton-line medium"></div>
+        </div>
+      } @else if (descriptorsError()) {
+        <div class="error-panel" role="alert">
+          <p class="error-text">{{ descriptorsError() }}</p>
+          <button type="button" class="secondary-btn" (click)="loadDescriptors()">Retry</button>
+        </div>
+      } @else if (descriptors().length === 0) {
+        <div class="empty-state">
+          <p>No active members have a registered face yet.</p>
+          <button type="button" class="secondary-btn" (click)="setMode('enroll')">Register a Face</button>
+        </div>
+      } @else if (isLookingUpMatch()) {
+        <div class="skeleton-card" aria-busy="true">
+          <div class="skeleton-line wide"></div>
+          <div class="skeleton-line medium"></div>
+        </div>
+      } @else if (matchedMember(); as member) {
+        <div class="match-card" [attr.data-tone]="statusTone(member.status)">
+          <div class="match-head">
+            <span class="avatar">{{ initials(member.fullName) }}</span>
+            <div>
+              <h3>{{ member.fullName }}</h3>
+              <p class="muted">{{ member.phone }}</p>
+            </div>
+            <span class="status-chip" [attr.data-tone]="statusTone(member.status)">
+              {{ statusLabel(member.status) }}
+            </span>
+          </div>
+
+          <dl class="match-meta">
+            <div>
+              <dt>Days left</dt>
+              <dd>{{ member.daysLeft !== null ? member.daysLeft : '—' }}</dd>
+            </div>
+            <div>
+              <dt>Trainer</dt>
+              <dd>{{ member.trainerName || 'None' }}</dd>
+            </div>
+            @if (matchedDistance() !== null) {
+              <div>
+                <dt>Match score</dt>
+                <dd>{{ matchedDistance() | number:'1.2-2' }}</dd>
+              </div>
+            }
+          </dl>
+
+          @if (actionError()) {
+            <div class="error-panel" role="alert">
+              <p class="error-text">{{ actionError() }}</p>
+            </div>
+          }
+
+          <div class="match-actions">
+            @if (member.status === 'Eligible') {
+              <button
+                type="button"
+                class="primary-btn face-cta"
+                [disabled]="isSubmitting()"
+                (click)="checkInMatched()"
+              >
+                {{ isSubmitting() ? 'Checking in…' : 'Check in with Face' }}
+              </button>
+            } @else if (member.status === 'Frozen') {
+              <button
+                type="button"
+                class="primary-btn face-cta"
+                [disabled]="isSubmitting()"
+                (click)="openFreezeModal(member)"
+              >
+                End Freeze &amp; Check in
+              </button>
+            } @else {
+              <p class="muted">{{ member.reason }}</p>
+            }
+            <button type="button" class="secondary-btn" (click)="clearMatch()">
+              Scan Next
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <p>Waiting for a match… ({{ descriptors().length }} registered active faces loaded)</p>
+        </div>
+      }
+    } @else {
+      <h2>Register Customer Face</h2>
+      <label for="enroll-search" class="sr-only">Search customer</label>
+      <input
+        id="enroll-search"
+        type="search"
+        class="search-input"
+        placeholder="Search member by name or phone…"
+        [ngModel]="enrollQuery()"
+        (ngModelChange)="onEnrollSearch($event)"
+      />
+
+      @if (isEnrollSearching()) {
+        <div class="skeleton-card" aria-busy="true">
+          <div class="skeleton-line wide"></div>
+        </div>
+      } @else if (enrollResults().length > 0 && !enrollSelected()) {
+        <ul class="results-list" role="listbox">
+          @for (item of enrollResults(); track item.customerRecordId) {
+            <li>
+              <button type="button" class="result-option" (click)="selectEnrollCustomer(item)">
+                <span class="avatar">{{ initials(item.fullName) }}</span>
+                <span class="result-option-info">
+                  <strong>{{ item.fullName }}</strong>
+                  <span class="muted">{{ item.phone }}</span>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (enrollSelected(); as selected) {
+        <div class="selected-enroll">
+          <div class="match-head">
+            <span class="avatar">{{ initials(selected.fullName) }}</span>
+            <div>
+              <h3>{{ selected.fullName }}</h3>
+              <p class="muted">{{ selected.phone }}</p>
+            </div>
+            <button type="button" class="secondary-btn" (click)="enrollSelected.set(null)">Change</button>
+          </div>
+
+          <button
+            type="button"
+            class="secondary-btn full-btn"
+            [disabled]="isCapturing() || cameraState() !== 'ready' || modelsState() !== 'ready'"
+            (click)="captureForEnrollment()"
+          >
+            {{ isCapturing() ? 'Capturing…' : 'Capture Face Photo' }}
+          </button>
+
+          @if (capturedDetection(); as det) {
+            <p class="status-note" [class.quality-bad]="!det.qualityOk">
+              {{ det.qualityHint }} (confidence {{ det.score | number:'1.2-2' }})
+            </p>
+            <button
+              type="button"
+              class="primary-btn full-btn"
+              [disabled]="!det.qualityOk || isSavingDescriptor()"
+              (click)="saveEnrolledFace()"
+            >
+              {{ isSavingDescriptor() ? 'Saving…' : 'Save Face' }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (enrollError()) {
+        <div class="error-panel" role="alert">
+          <p class="error-text">{{ enrollError() }}</p>
+        </div>
+      }
+    }
+  </section>
+</div>
+
+<!-- Today's check-ins -->
+<section class="panel today-panel" aria-label="Today's check-ins">
+  <div class="today-head">
+    <h2>Today's Check-ins</h2>
+    <span class="muted">{{ todayEthiopia }}</span>
+  </div>
+
+  @if (isTodayLoading()) {
+    <div class="skeleton-card" aria-busy="true">
+      <div class="skeleton-line wide"></div>
+      <div class="skeleton-line medium"></div>
+    </div>
+  } @else if (todayError()) {
+    <div class="error-panel" role="alert">
+      <p class="error-text">{{ todayError() }}</p>
+      <button type="button" class="secondary-btn" (click)="loadToday()">Retry</button>
+    </div>
+  } @else if (todayList().length === 0) {
+    <div class="empty-state">
+      <p>No check-ins recorded today yet.</p>
+    </div>
+  } @else {
+    <ul class="today-list">
+      @for (row of todayList(); track row.id) {
+        <li class="today-row">
+          <span class="avatar">{{ initials(row.fullName) }}</span>
+          <div class="today-info">
+            <strong>{{ row.fullName }}</strong>
+            <span class="muted">
+              {{ row.checkedInAtUtc | date:'shortTime' }} · {{ row.method }}
+              @if (row.packageName) { · {{ row.packageName }} }
+            </span>
+          </div>
+          @if (row.canUndo) {
+            <button type="button" class="secondary-btn" (click)="openUndoModal(row)">Undo</button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<!-- Freeze modal -->
+@if (freezeModalItem(); as item) {
+  <div class="modal-backdrop" (click)="closeFreezeModal()">
+    <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h3>Membership is Frozen</h3>
+      <p>{{ item.fullName }}'s membership is currently frozen. End the freeze and check in now?</p>
+      @if (item.freezePreview; as fp) {
+        <p class="muted">
+          Frozen days: {{ fp.actualDaysFrozen }} · Charged to balance: {{ fp.daysChargedToBalance }} · New end date: {{ fp.newMembershipEndDate }}
+        </p>
+      }
+      @if (actionError()) {
+        <p class="error-text">{{ actionError() }}</p>
+      }
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" (click)="closeFreezeModal()">Cancel</button>
+        <button type="button" class="primary-btn" [disabled]="isSubmitting()" (click)="confirmEndFreezeAndCheckIn()">
+          {{ isSubmitting() ? 'Processing…' : 'End Freeze & Check in' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Undo modal -->
+@if (undoModalItem(); as item) {
+  <div class="modal-backdrop" (click)="closeUndoModal()">
+    <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h3>Undo Check-in?</h3>
+      <p>Remove today's check-in for <strong>{{ item.fullName }}</strong>?</p>
+      @if (undoError()) {
+        <p class="error-text">{{ undoError() }}</p>
+      }
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" (click)="closeUndoModal()">Cancel</button>
+        <button type="button" class="primary-btn" [disabled]="isUndoing()" (click)="confirmUndo()">
+          {{ isUndoing() ? 'Undoing…' : 'Undo Check-in' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

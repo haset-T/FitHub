@@ -22,6 +22,113 @@ namespace FitHub.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("FitHub.Domain.Entities.CheckIn", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("CheckInDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CheckedInAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CheckedInByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("CustomerMembershipId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CustomerRecordId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DailyPassId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsTrainingSession")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SourceType")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TrainerProfileId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UndoReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("UndoneAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UndoneByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckInDate");
+
+                    b.HasIndex("CustomerMembershipId");
+
+                    b.HasIndex("DailyPassId");
+
+                    b.HasIndex("TrainerProfileId");
+
+                    b.HasIndex("CustomerRecordId", "CheckInDate")
+                        .IsUnique()
+                        .HasFilter("[UndoneAtUtc] IS NULL");
+
+                    b.ToTable("CheckIns");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.CustomerFaceDescriptor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CustomerRecordId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DescriptorJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ModelVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("RegisteredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RegisteredByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerRecordId")
+                        .IsUnique();
+
+                    b.ToTable("CustomerFaceDescriptors");
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.CustomerMembership", b =>
                 {
                     b.Property<int>("Id")
@@ -987,6 +1094,49 @@ namespace FitHub.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.CheckIn", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.CustomerMembership", "CustomerMembership")
+                        .WithMany()
+                        .HasForeignKey("CustomerMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FitHub.Domain.Entities.CustomerRecord", "CustomerRecord")
+                        .WithMany()
+                        .HasForeignKey("CustomerRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FitHub.Domain.Entities.DailyPass", "DailyPass")
+                        .WithMany()
+                        .HasForeignKey("DailyPassId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FitHub.Domain.Entities.TrainerProfile", "TrainerProfile")
+                        .WithMany()
+                        .HasForeignKey("TrainerProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CustomerMembership");
+
+                    b.Navigation("CustomerRecord");
+
+                    b.Navigation("DailyPass");
+
+                    b.Navigation("TrainerProfile");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.CustomerFaceDescriptor", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.CustomerRecord", "CustomerRecord")
+                        .WithOne()
+                        .HasForeignKey("FitHub.Domain.Entities.CustomerFaceDescriptor", "CustomerRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CustomerRecord");
                 });
 
             modelBuilder.Entity("FitHub.Domain.Entities.CustomerMembership", b =>
