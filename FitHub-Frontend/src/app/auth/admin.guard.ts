@@ -19,6 +19,9 @@ export const adminGuard: CanActivateFn = () => {
       if (user.roles.includes('Receptionist')) {
         return router.createUrlTree(['/reception']);
       }
+      if (user.roles.includes('Trainer')) {
+        return router.createUrlTree(['/trainer/dashboard']);
+      }
       return router.createUrlTree(['/packages']);
     })
   );

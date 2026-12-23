@@ -29,6 +29,7 @@ export class AuthService {
   readonly user = this.currentUser.asReadonly();
   readonly isAdmin = computed(() => this.currentUser()?.roles.includes('Admin') ?? false);
   readonly isReceptionist = computed(() => this.currentUser()?.roles.includes('Receptionist') ?? false);
+  readonly isTrainer = computed(() => this.currentUser()?.roles.includes('Trainer') ?? false);
   readonly isCustomer = computed(() => this.currentUser()?.roles.includes('Customer') ?? false);
 
   // Remembers who is logged in after a refresh

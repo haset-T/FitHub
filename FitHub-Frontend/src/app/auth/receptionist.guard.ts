@@ -9,6 +9,20 @@ export const receptionistGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   return auth.loadCurrentUser().pipe(
-    map(user => (user?.roles.includes('Receptionist') ? true : router.createUrlTree(['/login'])))
+    map(user => {
+      if (!user) {
+        return router.createUrlTree(['/login']);
+      }
+      if (user.roles.includes('Receptionist')) {
+        return true;
+      }
+      if (user.roles.includes('Trainer')) {
+        return router.createUrlTree(['/trainer/dashboard']);
+      }
+      if (user.roles.includes('Admin')) {
+        return router.createUrlTree(['/admin']);
+      }
+      return router.createUrlTree(['/login']);
+    })
   );
 };

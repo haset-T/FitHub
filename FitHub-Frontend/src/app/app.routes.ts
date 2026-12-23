@@ -6,6 +6,7 @@ import { Register } from './auth/register';
 import { ResetPassword } from './auth/reset-password';
 import { adminGuard } from './auth/admin.guard';
 import { receptionistGuard } from './auth/receptionist.guard';
+import { trainerGuard } from './auth/trainer.guard';
 import { AdminCustomers } from './admin/admin-customers';
 import { AdminDailyPrice } from './admin/admin-daily-price';
 import { AdminDashboard } from './admin/admin-dashboard';
@@ -45,6 +46,11 @@ import { ReceptionistOverview } from './receptionist/receptionist-overview';
 import { RegisterWalkIn } from './receptionist/register-walk-in';
 import { TrainersPage } from './receptionist/trainers-page';
 import { StaffLayout } from './staff/staff-layout';
+import { TrainerDashboard } from './trainer/trainer-dashboard';
+import { TrainerClients } from './trainer/trainer-clients';
+import { TrainerClientDetail } from './trainer/trainer-client-detail';
+import { TrainerRadar } from './trainer/trainer-radar';
+import { TrainerProfile } from './trainer/trainer-profile';
 
 export const routes: Routes = [
   {
@@ -64,6 +70,19 @@ export const routes: Routes = [
     ]
   },
   { path: 'packages', component: MembershipPackageList },
+  {
+    path: 'trainer',
+    component: StaffLayout,
+    canActivate: [trainerGuard],
+    children: [
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      { path: 'dashboard', component: TrainerDashboard },
+      { path: 'clients', component: TrainerClients },
+      { path: 'clients/:id', component: TrainerClientDetail },
+      { path: 'radar', component: TrainerRadar },
+      { path: 'profile', component: TrainerProfile }
+    ]
+  },
   {
     path: 'reception',
     component: StaffLayout,

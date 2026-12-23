@@ -36,6 +36,8 @@ export class Login implements OnInit {
     this.auth.loadCurrentUser().subscribe(user => {
       if (user?.roles.includes('Admin')) {
         this.router.navigateByUrl('/admin');
+      } else if (user?.roles.includes('Trainer')) {
+        this.router.navigateByUrl('/trainer/dashboard');
       }
     });
   }
@@ -57,6 +59,8 @@ export class Login implements OnInit {
           this.router.navigateByUrl('/admin');
         } else if (user.roles.includes('Receptionist')) {
           this.router.navigateByUrl('/reception');
+        } else if (user.roles.includes('Trainer')) {
+          this.router.navigateByUrl('/trainer/dashboard');
         } else {
           this.router.navigateByUrl('/packages');
         }
