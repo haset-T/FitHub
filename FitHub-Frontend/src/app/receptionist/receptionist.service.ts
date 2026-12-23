@@ -18,10 +18,20 @@ export interface CustomerRecord {
   createdAtUtc: string;
 }
 
+export interface ExpiringMembershipItem {
+  customerRecordId: number;
+  customerName: string;
+  packageName: string;
+  phone: string;
+  endDate: string;
+  daysLeft: number;
+}
+
 export interface ReceptionDashboard {
   newMembershipsToday: number;
   moneyReceivedToday: number;
   expiringIn7Days: number;
+  expiringSoon: ExpiringMembershipItem[];
 }
 
 export interface CustomerSearchResult {

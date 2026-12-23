@@ -149,23 +149,37 @@
 
   <article class="panel">
     <div class="panel-head">
-      <div class="panel-title-group">
-        <h2>Expiring soon (sample data)</h2>
-        <span class="sample-tag">Sample</span>
-      </div>
-    </div>
-    <p class="muted sample-note">The Expiring in 7 days count above is real data.</p>
-
-    <ul class="activity-list">
-      @for (item of expiringSoon; track item.id) {
-      <li class="activity-item">
-        <div>
-          <strong>{{ item.customerName }}</strong>
-          <div class="muted">{{ item.packageName }} · {{ item.phone }}</div>
-        </div>
-        <span class="badge">{{ item.daysLeft }}d left</span>
-      </li>
+      <h2>Expiring soon</h2>
+      @if (dashboard(); as stats) {
+        @if (stats.expiringIn7Days > 5) {
+          <a class="panel-link" routerLink="/reception/follow-ups">View all</a>
+        }
       }
-    </ul>
+    </div>
+
+    @if (isLoading()) {
+      <p class="muted">Loading expiring memberships...</p>
+    } @else if (errorMessage()) {
+      <div class="error-panel" role="alert">
+        <p class="error-text">{{ errorMessage() }}</p>
+        <button type="button" (click)="loadDashboard()">Retry</button>
+      </div>
+    } @else if (dashboard(); as stats) {
+      @if (stats.expiringSoon.length === 0) {
+        <p class="muted">No memberships expiring in the next 7 days</p>
+      } @else {
+        <ul class="activity-list">
+          @for (item of stats.expiringSoon; track item.customerRecordId) {
+          <li class="activity-item">
+            <div>
+              <strong>{{ item.customerName }}</strong>
+              <div class="muted">{{ item.packageName }} · {{ item.phone }}</div>
+            </div>
+            <span class="badge">{{ item.daysLeft }}d left</span>
+          </li>
+          }
+        </ul>
+      }
+    }
   </article>
 </section>

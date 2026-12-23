@@ -3,7 +3,6 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { CheckInService } from './check-in.service';
-import { MOCK_EXPIRING_SOON } from './mock-dashboard';
 import { RecentMembership } from './recent-membership';
 import { ReceptionDashboard, ReceptionistService } from './receptionist.service';
 import { SellMembership } from './sell-membership';
@@ -35,7 +34,6 @@ export class ReceptionistOverview implements OnInit {
   protected readonly recentError = signal('');
 
   protected readonly checkInsToday = signal<number | null>(null);
-  protected readonly expiringSoon = MOCK_EXPIRING_SOON;
   protected readonly showSellModal = signal(false);
 
   protected onMembershipSold() {

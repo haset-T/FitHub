@@ -28,20 +28,47 @@ public class ReceptionDashboardRepository(FitHubDbContext context) : IReceptionD
             .Where(m => m.Status != CustomerMembershipStatus.Cancelled && m.EndDate > windowEnd)
             .Select(m => m.CustomerRecordId);
 
-        var expiringIn7Days = await context.CustomerMemberships
+        var expiringQuery = await context.CustomerMemberships
+            .AsNoTracking()
             .Where(m =>
                 m.Status != CustomerMembershipStatus.Cancelled &&
                 m.StartDate <= today &&
                 m.EndDate >= today &&
                 m.EndDate <= windowEnd &&
                 !renewedCustomerIds.Contains(m.CustomerRecordId))
-            .Select(m => m.CustomerRecordId)
-            .Distinct()
-            .CountAsync(cancellationToken);
+            .Select(m => new
+            {
+                m.CustomerRecordId,
+                CustomerName = m.CustomerRecord.FullName,
+                PackageName = m.MembershipPackage.Name,
+                Phone = m.CustomerRecord.Phone,
+                m.EndDate
+            })
+            .ToListAsync(cancellationToken);
+
+        var distinctExpiring = expiringQuery
+            .GroupBy(m => m.CustomerRecordId)
+            .Select(g => g.OrderBy(m => m.EndDate).First())
+            .OrderBy(m => m.EndDate)
+            .ThenBy(m => m.CustomerName)
+            .ToList();
+
+        var expiringIn7Days = distinctExpiring.Count;
+        var expiringSoon = distinctExpiring
+            .Take(5)
+            .Select(m => new ExpiringMembershipItemDto(
+                m.CustomerRecordId,
+                m.CustomerName,
+                m.PackageName,
+                m.Phone,
+                m.EndDate,
+                m.EndDate.DayNumber - today.DayNumber))
+            .ToList();
 
         return new ReceptionDashboardDto(
             newMembershipsToday,
             moneyReceivedToday,
-            expiringIn7Days);
+            expiringIn7Days,
+            expiringSoon);
     }
 }
