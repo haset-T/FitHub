@@ -25,7 +25,7 @@ public sealed record ChangeAccountPasswordRequest(
 
 [ApiController]
 [Route("api/account")]
-[Authorize(Roles = $"{Roles.Admin},{Roles.Receptionist}")]
+[Authorize(Roles = $"{Roles.Admin},{Roles.Receptionist},{Roles.Trainer}")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AccountController(
     UserManager<ApplicationUser> userManager,
@@ -65,6 +65,7 @@ public sealed class AccountController(
     }
 
     [HttpPut("profile")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Receptionist}")]
     public async Task<ActionResult<AccountProfileDto>> UpdateProfile(
         UpdateAccountProfileRequest request,
         CancellationToken cancellationToken)

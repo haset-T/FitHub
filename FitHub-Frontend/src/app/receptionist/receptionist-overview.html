@@ -152,7 +152,7 @@
       <h2>Expiring soon</h2>
       @if (dashboard(); as stats) {
         @if (stats.expiringIn7Days > 5) {
-          <a class="panel-link" routerLink="/reception/follow-ups">View all</a>
+          <span class="muted">+{{ stats.expiringIn7Days - 5 }} more</span>
         }
       }
     </div>

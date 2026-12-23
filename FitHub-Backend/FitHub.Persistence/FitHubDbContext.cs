@@ -27,6 +27,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TrainerShift> TrainerShifts => Set<TrainerShift>();
     public DbSet<TrainerFeeSetting> TrainerFeeSettings => Set<TrainerFeeSetting>();
     public DbSet<TrainerAssignment> TrainerAssignments => Set<TrainerAssignment>();
+    public DbSet<TrainerFollowUp> TrainerFollowUps => Set<TrainerFollowUp>();
     public DbSet<Machine> Machines => Set<Machine>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<PolicySetting> PolicySettings => Set<PolicySetting>();
@@ -124,6 +125,24 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
             entity.HasOne(a => a.TrainerProfile)
                 .WithMany()
                 .HasForeignKey(a => a.TrainerProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TrainerFollowUp>(entity =>
+        {
+            entity.Property(f => f.Note).HasMaxLength(500).IsRequired();
+            entity.Property(f => f.CreatedByUserId).HasMaxLength(450).IsRequired();
+
+            entity.HasIndex(f => new { f.TrainerProfileId, f.CustomerRecordId, f.FollowedUpAtUtc });
+
+            entity.HasOne(f => f.TrainerProfile)
+                .WithMany()
+                .HasForeignKey(f => f.TrainerProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(f => f.CustomerRecord)
+                .WithMany()
+                .HasForeignKey(f => f.CustomerRecordId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

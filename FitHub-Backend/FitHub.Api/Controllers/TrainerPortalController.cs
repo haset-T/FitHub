@@ -1,0 +1,533 @@
+using FitHub.Api.Identity;
+using FitHub.Domain.Entities;
+using FitHub.Persistence;
+using FitHub.Persistence.Identity;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace FitHub.Api.Controllers;
+
+[ApiController]
+[Route("api/trainer")]
+[Authorize(Roles = Roles.Trainer)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class TrainerPortalController(
+    FitHubDbContext dbContext,
+    UserManager<ApplicationUser> userManager) : ControllerBase
+{
+    private const int RadarWindowDays = 7;
+    private const int FollowUpContactedDays = 7;
+
+    [HttpGet("profile")]
+    public async Task<ActionResult<TrainerPortalProfileDto>> GetProfile(CancellationToken cancellationToken)
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var profile = await dbContext.TrainerProfiles
+            .AsNoTracking()
+            .Include(t => t.Shifts)
+            .FirstOrDefaultAsync(t => t.UserId == user.Id, cancellationToken);
+
+        if (profile is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        return Ok(new TrainerPortalProfileDto(
+            profile.Id,
+            user.FullName ?? string.Empty,
+            user.Email ?? string.Empty,
+            user.PhoneNumber,
+            profile.Certification,
+            profile.YearsOfExperience,
+            profile.Bio,
+            profile.PhotoUrl,
+            profile.IsActive,
+            profile.Shifts
+                .OrderBy(s => s.DayOfWeek)
+                .ThenBy(s => s.StartTime)
+                .Select(s => new TrainerShiftDto(s.Id, s.DayOfWeek, s.StartTime, s.EndTime))
+                .ToList()));
+    }
+
+    [HttpGet("dashboard")]
+    public async Task<ActionResult<TrainerDashboardDto>> GetDashboard(CancellationToken cancellationToken)
+    {
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(nowUtc);
+
+        var items = await BuildClientSummariesAsync(trainer.Id, nowUtc, today, includeExpired: false, cancellationToken);
+
+        var assignedClientCount = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .CountAsync(a => a.TrainerProfileId == trainer.Id && a.EndDate == null, cancellationToken);
+
+        var assignedCustomerIds = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .Where(a => a.TrainerProfileId == trainer.Id && a.EndDate == null)
+            .Select(a => a.CustomerRecordId)
+            .ToListAsync(cancellationToken);
+
+        var checkedInToday = await dbContext.CheckIns
+            .AsNoTracking()
+            .Where(c =>
+                c.UndoneAtUtc == null &&
+                c.CheckInDate == today &&
+                assignedCustomerIds.Contains(c.CustomerRecordId))
+            .OrderByDescending(c => c.CheckedInAtUtc)
+            .Select(c => new TrainerCheckedInTodayDto(
+                c.CustomerRecordId,
+                c.CustomerRecord.FullName,
+                c.CheckedInAtUtc))
+            .ToListAsync(cancellationToken);
+
+        var summary = BuildRadarSummary(items);
+
+        return Ok(new TrainerDashboardDto(
+            assignedClientCount,
+            checkedInToday.Count,
+            checkedInToday,
+            summary));
+    }
+
+    [HttpGet("clients")]
+    public async Task<ActionResult<IReadOnlyList<TrainerClientSummaryDto>>> GetClients(
+        [FromQuery] string? search,
+        CancellationToken cancellationToken)
+    {
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(nowUtc);
+
+        var items = await BuildClientSummariesAsync(trainer.Id, nowUtc, today, includeExpired: true, cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            items = items
+                .Where(c =>
+                    c.FullName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    c.Phone.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        return Ok(items);
+    }
+
+    [HttpGet("radar")]
+    public async Task<ActionResult<TrainerRadarResponseDto>> GetRadar(CancellationToken cancellationToken)
+    {
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(nowUtc);
+
+        var items = await BuildClientSummariesAsync(trainer.Id, nowUtc, today, includeExpired: false, cancellationToken);
+        var summary = BuildRadarSummary(items);
+
+        return Ok(new TrainerRadarResponseDto(
+            summary,
+            items.Where(i => i.RadarStatus == "Frozen").OrderBy(i => i.FrozenReturnDate).ThenBy(i => i.FullName).ToList(),
+            items.Where(i => i.RadarStatus == "NeedsAttention").OrderByDescending(i => i.DaysSinceLastCheckIn ?? 0).ThenBy(i => i.FullName).ToList(),
+            items.Where(i => i.RadarStatus == "EndingSoon").OrderBy(i => i.DaysLeft ?? int.MaxValue).ThenBy(i => i.FullName).ToList(),
+            items.Where(i => i.RadarStatus == "OnTrack").OrderBy(i => i.FullName).ToList()));
+    }
+
+    [HttpGet("clients/{customerRecordId:int}")]
+    public async Task<ActionResult<TrainerClientDetailDto>> GetClientDetail(
+        int customerRecordId,
+        CancellationToken cancellationToken)
+    {
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var assignment = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                a => a.TrainerProfileId == trainer.Id &&
+                     a.CustomerRecordId == customerRecordId &&
+                     a.EndDate == null,
+                cancellationToken);
+
+        if (assignment is null)
+        {
+            return Problem(detail: "Client not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(nowUtc);
+
+        var summaries = await BuildClientSummariesAsync(
+            trainer.Id,
+            nowUtc,
+            today,
+            includeExpired: true,
+            cancellationToken,
+            customerRecordId);
+
+        var clientSummary = summaries.FirstOrDefault();
+        if (clientSummary is null)
+        {
+            return Problem(detail: "Client not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var checkIns = await dbContext.CheckIns
+            .AsNoTracking()
+            .Where(c => c.CustomerRecordId == customerRecordId && c.UndoneAtUtc == null)
+            .OrderByDescending(c => c.CheckedInAtUtc)
+            .Take(100)
+            .Select(c => new TrainerClientCheckInDto(
+                c.Id,
+                c.CheckInDate,
+                c.CheckedInAtUtc,
+                c.SourceType.ToString(),
+                c.Method.ToString(),
+                c.IsTrainingSession))
+            .ToListAsync(cancellationToken);
+
+        var followUps = await dbContext.TrainerFollowUps
+            .AsNoTracking()
+            .Where(f => f.TrainerProfileId == trainer.Id && f.CustomerRecordId == customerRecordId)
+            .OrderByDescending(f => f.FollowedUpAtUtc)
+            .Take(50)
+            .Select(f => new TrainerFollowUpDto(f.Id, f.Note, f.FollowedUpAtUtc))
+            .ToListAsync(cancellationToken);
+
+        return Ok(new TrainerClientDetailDto(
+            clientSummary,
+            assignment.StartDate,
+            assignment.Note,
+            checkIns,
+            followUps));
+    }
+
+    [HttpPost("clients/{customerRecordId:int}/follow-ups")]
+    public async Task<ActionResult<TrainerFollowUpDto>> CreateFollowUp(
+        int customerRecordId,
+        CreateTrainerFollowUpRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var isAssigned = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .AnyAsync(
+                a => a.TrainerProfileId == trainer.Id &&
+                     a.CustomerRecordId == customerRecordId &&
+                     a.EndDate == null,
+                cancellationToken);
+
+        if (!isAssigned)
+        {
+            return Problem(detail: "Client not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var note = request.Note.Trim();
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            return Problem(detail: "Note is required.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var followUp = new TrainerFollowUp
+        {
+            TrainerProfileId = trainer.Id,
+            CustomerRecordId = customerRecordId,
+            Note = note,
+            FollowedUpAtUtc = DateTime.UtcNow,
+            CreatedByUserId = userId
+        };
+
+        dbContext.TrainerFollowUps.Add(followUp);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            new TrainerFollowUpDto(followUp.Id, followUp.Note, followUp.FollowedUpAtUtc));
+    }
+
+    private async Task<TrainerProfile?> GetCurrentTrainerAsync(CancellationToken cancellationToken)
+    {
+        var userId = userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return null;
+        }
+
+        return await dbContext.TrainerProfiles
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.UserId == userId, cancellationToken);
+    }
+
+    private static TrainerRadarSummaryDto BuildRadarSummary(IReadOnlyList<TrainerClientSummaryDto> items) =>
+        new(
+            items.Count(i => i.RadarStatus == "Frozen"),
+            items.Count(i => i.RadarStatus == "NeedsAttention"),
+            items.Count(i => i.RadarStatus == "EndingSoon"),
+            items.Count(i => i.RadarStatus == "OnTrack"));
+
+    private async Task<List<TrainerClientSummaryDto>> BuildClientSummariesAsync(
+        int trainerProfileId,
+        DateTime nowUtc,
+        DateOnly today,
+        bool includeExpired,
+        CancellationToken cancellationToken,
+        int? onlyCustomerRecordId = null)
+    {
+        var windowEnd = today.AddDays(RadarWindowDays);
+
+        var assignmentQuery = dbContext.TrainerAssignments
+            .AsNoTracking()
+            .Where(a => a.TrainerProfileId == trainerProfileId && a.EndDate == null);
+
+        if (onlyCustomerRecordId.HasValue)
+        {
+            assignmentQuery = assignmentQuery.Where(a => a.CustomerRecordId == onlyCustomerRecordId.Value);
+        }
+
+        var assignments = await assignmentQuery
+            .Select(a => new
+            {
+                a.CustomerRecordId,
+                a.StartDate,
+                FullName = a.CustomerRecord.FullName,
+                Phone = a.CustomerRecord.Phone
+            })
+            .OrderBy(a => a.FullName)
+            .ToListAsync(cancellationToken);
+
+        if (assignments.Count == 0)
+        {
+            return [];
+        }
+
+        var customerIds = assignments.Select(a => a.CustomerRecordId).ToList();
+
+        var memberships = await dbContext.CustomerMemberships
+            .AsNoTracking()
+            .Where(m =>
+                customerIds.Contains(m.CustomerRecordId) &&
+                m.Status != CustomerMembershipStatus.Cancelled)
+            .Select(m => new
+            {
+                m.Id,
+                m.CustomerRecordId,
+                m.StartDate,
+                m.EndDate,
+                m.Status
+            })
+            .ToListAsync(cancellationToken);
+
+        var membershipIds = memberships.Select(m => m.Id).ToList();
+
+        var freezes = await dbContext.MembershipFreezes
+            .AsNoTracking()
+            .Where(f => membershipIds.Contains(f.CustomerMembershipId))
+            .Select(f => new
+            {
+                f.CustomerMembershipId,
+                f.StartDate,
+                f.EndDate,
+                f.UnfrozenAtUtc
+            })
+            .ToListAsync(cancellationToken);
+
+        var checkIns = await dbContext.CheckIns
+            .AsNoTracking()
+            .Where(c => customerIds.Contains(c.CustomerRecordId) && c.UndoneAtUtc == null)
+            .GroupBy(c => c.CustomerRecordId)
+            .Select(g => new
+            {
+                CustomerRecordId = g.Key,
+                LastCheckInDate = g.Max(c => c.CheckInDate),
+                LastCheckInAtUtc = g.Max(c => c.CheckedInAtUtc)
+            })
+            .ToListAsync(cancellationToken);
+
+        var followUps = await dbContext.TrainerFollowUps
+            .AsNoTracking()
+            .Where(f => f.TrainerProfileId == trainerProfileId && customerIds.Contains(f.CustomerRecordId))
+            .GroupBy(f => f.CustomerRecordId)
+            .Select(g => g
+                .OrderByDescending(f => f.FollowedUpAtUtc)
+                .Select(f => new { f.CustomerRecordId, f.FollowedUpAtUtc, f.Note })
+                .First())
+            .ToListAsync(cancellationToken);
+
+        var membershipsByCustomer = memberships.ToLookup(m => m.CustomerRecordId);
+        var freezesByMembership = freezes.ToLookup(f => f.CustomerMembershipId);
+        var checkInByCustomer = checkIns.ToDictionary(c => c.CustomerRecordId);
+        var followUpByCustomer = followUps.ToDictionary(f => f.CustomerRecordId);
+
+        var results = new List<TrainerClientSummaryDto>(assignments.Count);
+
+        foreach (var assignment in assignments)
+        {
+            var customerMemberships = membershipsByCustomer[assignment.CustomerRecordId].ToList();
+
+            var activeMembership = customerMemberships
+                .Where(m => m.StartDate <= today && m.EndDate >= today)
+                .OrderBy(m => m.EndDate)
+                .FirstOrDefault();
+
+            if (activeMembership is null && !includeExpired)
+            {
+                continue;
+            }
+
+            checkInByCustomer.TryGetValue(assignment.CustomerRecordId, out var latestCheckIn);
+            followUpByCustomer.TryGetValue(assignment.CustomerRecordId, out var latestFollowUp);
+
+            var contacted = false;
+            if (latestFollowUp is not null)
+            {
+                var withinWindow = latestFollowUp.FollowedUpAtUtc >= nowUtc.AddDays(-FollowUpContactedDays);
+                var checkedInAfter = latestCheckIn is not null && latestCheckIn.LastCheckInAtUtc > latestFollowUp.FollowedUpAtUtc;
+                contacted = withinWindow && !checkedInAfter;
+            }
+
+            if (activeMembership is null)
+            {
+                var latestMembership = customerMemberships
+                    .OrderByDescending(m => m.EndDate)
+                    .FirstOrDefault();
+
+                var status = latestMembership is not null && latestMembership.StartDate > today
+                    ? "Scheduled"
+                    : "Expired";
+
+                var daysSinceCheckIn = latestCheckIn is not null
+                    ? today.DayNumber - latestCheckIn.LastCheckInDate.DayNumber
+                    : (int?)null;
+
+                results.Add(new TrainerClientSummaryDto(
+                    assignment.CustomerRecordId,
+                    assignment.FullName,
+                    assignment.Phone,
+                    status,
+                    latestMembership?.EndDate,
+                    latestMembership is not null && latestMembership.EndDate >= today
+                        ? latestMembership.EndDate.DayNumber - today.DayNumber
+                        : 0,
+                    status,
+                    EndingSoon: false,
+                    FrozenReturnDate: null,
+                    latestCheckIn?.LastCheckInDate,
+                    daysSinceCheckIn,
+                    contacted,
+                    latestFollowUp?.FollowedUpAtUtc,
+                    latestFollowUp?.Note));
+                continue;
+            }
+
+            var membershipFreezes = freezesByMembership[activeMembership.Id].ToList();
+            var activeFreeze = membershipFreezes
+                .Where(f => f.UnfrozenAtUtc == null && f.StartDate <= today && f.EndDate > today)
+                .OrderByDescending(f => f.EndDate)
+                .FirstOrDefault();
+
+            var renewed = customerMemberships.Any(m => m.EndDate > windowEnd);
+            var endingSoon = activeMembership.EndDate <= windowEnd && !renewed;
+            var daysLeft = activeMembership.EndDate.DayNumber - today.DayNumber;
+
+            var lastUnfrozenDate = membershipFreezes
+                .Where(f => f.UnfrozenAtUtc != null)
+                .Select(f => DateOnly.FromDateTime(f.UnfrozenAtUtc!.Value))
+                .OrderByDescending(d => d)
+                .FirstOrDefault();
+
+            var baselineDate = assignment.StartDate > activeMembership.StartDate
+                ? assignment.StartDate
+                : activeMembership.StartDate;
+
+            if (lastUnfrozenDate != default && lastUnfrozenDate > baselineDate)
+            {
+                baselineDate = lastUnfrozenDate;
+            }
+
+            if (latestCheckIn is not null && latestCheckIn.LastCheckInDate > baselineDate)
+            {
+                baselineDate = latestCheckIn.LastCheckInDate;
+            }
+
+            var daysSinceBaseline = Math.Max(0, today.DayNumber - baselineDate.DayNumber);
+            var daysSinceLastCheckIn = latestCheckIn is not null
+                ? Math.Max(0, today.DayNumber - latestCheckIn.LastCheckInDate.DayNumber)
+                : daysSinceBaseline;
+
+            string radarStatus;
+            string membershipStatus;
+            if (activeFreeze is not null)
+            {
+                radarStatus = "Frozen";
+                membershipStatus = "Frozen";
+            }
+            else if (daysSinceBaseline >= RadarWindowDays)
+            {
+                radarStatus = "NeedsAttention";
+                membershipStatus = "Active";
+            }
+            else if (endingSoon)
+            {
+                radarStatus = "EndingSoon";
+                membershipStatus = "Active";
+            }
+            else
+            {
+                radarStatus = "OnTrack";
+                membershipStatus = "Active";
+            }
+
+            results.Add(new TrainerClientSummaryDto(
+                assignment.CustomerRecordId,
+                assignment.FullName,
+                assignment.Phone,
+                membershipStatus,
+                activeMembership.EndDate,
+                daysLeft,
+                radarStatus,
+                endingSoon,
+                activeFreeze?.EndDate,
+                latestCheckIn?.LastCheckInDate,
+                daysSinceLastCheckIn,
+                contacted,
+                latestFollowUp?.FollowedUpAtUtc,
+                latestFollowUp?.Note));
+        }
+
+        return results;
+    }
+}
