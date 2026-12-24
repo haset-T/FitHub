@@ -28,6 +28,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TrainerFeeSetting> TrainerFeeSettings => Set<TrainerFeeSetting>();
     public DbSet<TrainerAssignment> TrainerAssignments => Set<TrainerAssignment>();
     public DbSet<TrainerFollowUp> TrainerFollowUps => Set<TrainerFollowUp>();
+    public DbSet<TrainerNotification> TrainerNotifications => Set<TrainerNotification>();
     public DbSet<Machine> Machines => Set<Machine>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<PolicySetting> PolicySettings => Set<PolicySetting>();
@@ -408,6 +409,34 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
                 .WithOne()
                 .HasForeignKey<CustomerFaceDescriptor>(f => f.CustomerRecordId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TrainerNotification>(entity =>
+        {
+            entity.Property(n => n.Type).HasMaxLength(50).IsRequired();
+            entity.Property(n => n.Title).HasMaxLength(120).IsRequired();
+            entity.Property(n => n.Message).HasMaxLength(500).IsRequired();
+
+            entity.HasIndex(n => new { n.TrainerProfileId, n.IsRead, n.CreatedAtUtc });
+
+            entity.HasIndex(n => new { n.TrainerAssignmentId, n.Type })
+                .IsUnique()
+                .HasFilter("[TrainerAssignmentId] IS NOT NULL AND [Type] = N'PeriodEndingSoon'");
+
+            entity.HasOne(n => n.TrainerProfile)
+                .WithMany()
+                .HasForeignKey(n => n.TrainerProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(n => n.CustomerRecord)
+                .WithMany()
+                .HasForeignKey(n => n.CustomerRecordId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(n => n.TrainerAssignment)
+                .WithMany()
+                .HasForeignKey(n => n.TrainerAssignmentId)
+                .OnDelete(DeleteBehavior.NoAction);
         });
     }
 }

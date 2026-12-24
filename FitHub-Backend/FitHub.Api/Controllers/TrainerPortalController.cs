@@ -77,6 +77,11 @@ public sealed class TrainerPortalController(
             .Where(TrainerAssignmentRules.IsCurrent(today))
             .CountAsync(cancellationToken);
 
+        var upcomingClientCount = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .Where(a => a.TrainerProfileId == trainer.Id && a.EndDate == null && a.StartDate > today)
+            .CountAsync(cancellationToken);
+
         var assignedCustomerIds = await dbContext.TrainerAssignments
             .AsNoTracking()
             .Where(a => a.TrainerProfileId == trainer.Id)
@@ -101,6 +106,7 @@ public sealed class TrainerPortalController(
 
         return Ok(new TrainerDashboardDto(
             assignedClientCount,
+            upcomingClientCount,
             checkedInToday.Count,
             checkedInToday,
             summary));
@@ -531,5 +537,204 @@ public sealed class TrainerPortalController(
         }
 
         return results;
+    }
+
+    [HttpGet("notifications/unread-count")]
+    public async Task<ActionResult<TrainerNotificationUnreadCountDto>> GetUnreadNotificationCount(
+        CancellationToken cancellationToken)
+    {
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var today = DiscountOfferService.TodayEthiopia();
+        await EnsurePeriodEndingSoonNotificationsAsync(trainer.Id, today, cancellationToken);
+
+        var count = await dbContext.TrainerNotifications
+            .AsNoTracking()
+            .CountAsync(n => n.TrainerProfileId == trainer.Id && !n.IsRead, cancellationToken);
+
+        return Ok(new TrainerNotificationUnreadCountDto(count));
+    }
+
+    [HttpGet("notifications")]
+    public async Task<ActionResult<IReadOnlyList<TrainerNotificationDto>>> GetNotifications(
+        CancellationToken cancellationToken)
+    {
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var today = DiscountOfferService.TodayEthiopia();
+        await EnsurePeriodEndingSoonNotificationsAsync(trainer.Id, today, cancellationToken);
+
+        var accessibleCustomerIds = (await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .Where(a => a.TrainerProfileId == trainer.Id)
+            .Select(a => a.CustomerRecordId)
+            .Distinct()
+            .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        var items = await dbContext.TrainerNotifications
+            .AsNoTracking()
+            .Where(n => n.TrainerProfileId == trainer.Id)
+            .OrderByDescending(n => n.CreatedAtUtc)
+            .ThenByDescending(n => n.Id)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        var result = items
+            .Select(n => new TrainerNotificationDto(
+                n.Id,
+                n.Type,
+                n.Title,
+                n.Message,
+                n.CustomerRecordId,
+                n.CustomerRecordId.HasValue && accessibleCustomerIds.Contains(n.CustomerRecordId.Value),
+                n.IsRead,
+                DateTime.SpecifyKind(n.CreatedAtUtc, DateTimeKind.Utc),
+                n.ReadAtUtc.HasValue ? DateTime.SpecifyKind(n.ReadAtUtc.Value, DateTimeKind.Utc) : null))
+            .ToList();
+
+        return Ok(result);
+    }
+
+    [HttpPost("notifications/{id:int}/read")]
+    public async Task<IActionResult> MarkNotificationRead(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var notification = await dbContext.TrainerNotifications
+            .FirstOrDefaultAsync(n => n.Id == id && n.TrainerProfileId == trainer.Id, cancellationToken);
+
+        if (notification is null)
+        {
+            return Problem(detail: "Notification not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        if (!notification.IsRead)
+        {
+            notification.IsRead = true;
+            notification.ReadAtUtc = DateTime.UtcNow;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return NoContent();
+    }
+
+    [HttpPost("notifications/read-all")]
+    public async Task<IActionResult> MarkAllNotificationsRead(CancellationToken cancellationToken)
+    {
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var unread = await dbContext.TrainerNotifications
+            .Where(n => n.TrainerProfileId == trainer.Id && !n.IsRead)
+            .ToListAsync(cancellationToken);
+
+        if (unread.Count > 0)
+        {
+            var nowUtc = DateTime.UtcNow;
+            foreach (var notification in unread)
+            {
+                notification.IsRead = true;
+                notification.ReadAtUtc = nowUtc;
+            }
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return NoContent();
+    }
+
+    private async Task EnsurePeriodEndingSoonNotificationsAsync(
+        int trainerProfileId,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var windowEnd = today.AddDays(RadarWindowDays);
+
+        var endingAssignments = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .Where(a => a.TrainerProfileId == trainerProfileId)
+            .Where(TrainerAssignmentRules.IsCurrent(today))
+            .Where(a => a.PeriodEndDate != null && a.PeriodEndDate >= today && a.PeriodEndDate <= windowEnd)
+            .Select(a => new
+            {
+                a.Id,
+                a.CustomerRecordId,
+                CustomerName = a.CustomerRecord.FullName,
+                PeriodEndDate = a.PeriodEndDate!.Value
+            })
+            .ToListAsync(cancellationToken);
+
+        if (endingAssignments.Count == 0)
+        {
+            return;
+        }
+
+        var assignmentIds = endingAssignments.Select(a => a.Id).ToList();
+        var existingIds = (await dbContext.TrainerNotifications
+            .AsNoTracking()
+            .Where(n =>
+                n.TrainerAssignmentId != null &&
+                assignmentIds.Contains(n.TrainerAssignmentId.Value) &&
+                n.Type == TrainerNotification.TypePeriodEndingSoon)
+            .Select(n => n.TrainerAssignmentId!.Value)
+            .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        var nowUtc = DateTime.UtcNow;
+        var addedAny = false;
+        foreach (var assignment in endingAssignments)
+        {
+            if (existingIds.Contains(assignment.Id))
+            {
+                continue;
+            }
+
+            var daysLeft = Math.Max(0, assignment.PeriodEndDate.DayNumber - today.DayNumber);
+            var whenText = daysLeft == 0 ? "today" : daysLeft == 1 ? "in 1 day" : $"in {daysLeft} days";
+            dbContext.TrainerNotifications.Add(new TrainerNotification
+            {
+                TrainerProfileId = trainerProfileId,
+                CustomerRecordId = assignment.CustomerRecordId,
+                TrainerAssignmentId = assignment.Id,
+                Type = TrainerNotification.TypePeriodEndingSoon,
+                Title = "Trainer period ending soon",
+                Message = $"{assignment.CustomerName}'s trainer period ends {whenText} ({assignment.PeriodEndDate:yyyy-MM-dd}).",
+                IsRead = false,
+                CreatedAtUtc = nowUtc
+            });
+            addedAny = true;
+        }
+
+        if (!addedAny)
+        {
+            return;
+        }
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another concurrent request already inserted one or more PeriodEndingSoon rows.
+            dbContext.ChangeTracker.Clear();
+        }
     }
 }

@@ -1,5 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { tap } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 
@@ -38,9 +39,26 @@ export interface TrainerRadarSummaryDto {
 
 export interface TrainerDashboardDto {
   assignedClientCount: number;
+  upcomingClientCount: number;
   checkedInTodayCount: number;
   checkedInToday: TrainerCheckedInTodayDto[];
   radarSummary: TrainerRadarSummaryDto;
+}
+
+export interface TrainerNotificationDto {
+  id: number;
+  type: string;
+  title: string;
+  message: string;
+  customerRecordId: number | null;
+  canOpenClient: boolean;
+  isRead: boolean;
+  createdAtUtc: string;
+  readAtUtc: string | null;
+}
+
+export interface TrainerNotificationUnreadCountDto {
+  count: number;
 }
 
 export interface TrainerClientSummaryDto {
@@ -102,6 +120,8 @@ export class TrainerService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
 
+  readonly unreadNotificationCount = signal(0);
+
   getProfile() {
     return this.http.get<TrainerPortalProfileDto>('/api/trainer/profile');
   }
@@ -137,5 +157,41 @@ export class TrainerService {
   changePassword(payload: ChangePasswordPayload) {
     const request = this.http.post<{ message: string }>('/api/account/password', payload);
     return this.auth.withCsrf(request);
+  }
+
+  getUnreadNotificationCount() {
+    return this.http
+      .get<TrainerNotificationUnreadCountDto>('/api/trainer/notifications/unread-count')
+      .pipe(tap(res => this.unreadNotificationCount.set(res.count)));
+  }
+
+  refreshUnreadNotificationCount() {
+    this.getUnreadNotificationCount().subscribe({
+      error: () => {
+        // Keep last known count on transient failure.
+      }
+    });
+  }
+
+  getNotifications() {
+    return this.http.get<TrainerNotificationDto[]>('/api/trainer/notifications');
+  }
+
+  markNotificationRead(id: number) {
+    const request = this.http.post<void>(`/api/trainer/notifications/${id}/read`, {});
+    return this.auth.withCsrf(request).pipe(
+      tap(() => {
+        this.unreadNotificationCount.update(c => Math.max(0, c - 1));
+      })
+    );
+  }
+
+  markAllNotificationsRead() {
+    const request = this.http.post<void>('/api/trainer/notifications/read-all', {});
+    return this.auth.withCsrf(request).pipe(
+      tap(() => {
+        this.unreadNotificationCount.set(0);
+      })
+    );
   }
 }

@@ -48,6 +48,11 @@ import { TrainerClientSummaryDto, TrainerDashboardDto, TrainerService } from './
               <span class="kpi-label">Assigned clients</span>
             </div>
             <span class="kpi-value">{{ dashboard()!.assignedClientCount }}</span>
+            @if (dashboard()!.upcomingClientCount > 0) {
+              <span class="client-meta" style="margin-top: 0.25rem;">
+                +{{ dashboard()!.upcomingClientCount }} upcoming
+              </span>
+            }
           </a>
 
           <div class="surface-card kpi-card">

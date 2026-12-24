@@ -51,6 +51,7 @@ import { TrainerClients } from './trainer/trainer-clients';
 import { TrainerClientDetail } from './trainer/trainer-client-detail';
 import { TrainerRadar } from './trainer/trainer-radar';
 import { TrainerProfile } from './trainer/trainer-profile';
+import { TrainerNotifications } from './trainer/trainer-notifications';
 
 export const routes: Routes = [
   {
@@ -80,6 +81,7 @@ export const routes: Routes = [
       { path: 'clients', component: TrainerClients },
       { path: 'clients/:id', component: TrainerClientDetail },
       { path: 'radar', component: TrainerRadar },
+      { path: 'notifications', component: TrainerNotifications },
       { path: 'profile', component: TrainerProfile }
     ]
   },

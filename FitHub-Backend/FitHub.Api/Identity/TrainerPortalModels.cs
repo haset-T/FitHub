@@ -27,6 +27,7 @@ public record TrainerRadarSummaryDto(
 
 public record TrainerDashboardDto(
     int AssignedClientCount,
+    int UpcomingClientCount,
     int CheckedInTodayCount,
     IReadOnlyList<TrainerCheckedInTodayDto> CheckedInToday,
     TrainerRadarSummaryDto RadarSummary);

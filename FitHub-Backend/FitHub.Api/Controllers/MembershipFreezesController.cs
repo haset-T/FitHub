@@ -610,6 +610,13 @@ public class MembershipFreezesController(FitHubDbContext dbContext) : Controller
             membership.CustomerRecord,
             "MembershipFrozen",
             $"Froze membership #{membership.Id} for {days} day(s) ({startDate:yyyy-MM-dd} to {endDate:yyyy-MM-dd})."));
+        await AddTrainerFreezeNotificationsAsync(
+            membership.CustomerRecord,
+            today,
+            TrainerNotification.TypeClientFrozen,
+            "Client frozen",
+            $"{membership.CustomerRecord.FullName}'s membership was frozen from {startDate:yyyy-MM-dd} to {endDate:yyyy-MM-dd}.",
+            cancellationToken);
 
         try
         {
@@ -680,6 +687,14 @@ public class MembershipFreezesController(FitHubDbContext dbContext) : Controller
         activeFreeze.UnfrozenByUserId = actorId;
         activeFreeze.EndDate = today > activeFreeze.StartDate ? today : activeFreeze.StartDate.AddDays(1);
 
+        await AddTrainerFreezeNotificationsAsync(
+            membership.CustomerRecord,
+            today,
+            TrainerNotification.TypeClientUnfrozen,
+            "Client unfrozen",
+            $"{membership.CustomerRecord.FullName}'s membership was unfrozen (effective {activeFreeze.EndDate:yyyy-MM-dd}).",
+            cancellationToken);
+
         if (refundDays > 0)
         {
             var oldEndDate = membership.EndDate;
@@ -729,6 +744,43 @@ public class MembershipFreezesController(FitHubDbContext dbContext) : Controller
         int MinDays,
         int MaxCount,
         IReadOnlySet<string> AllowedRoles);
+
+    private async Task AddTrainerFreezeNotificationsAsync(
+        CustomerRecord customer,
+        DateOnly today,
+        string type,
+        string title,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        var assignments = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .Where(a => a.CustomerRecordId == customer.Id && a.EndDate == null)
+            .Where(a => a.PeriodEndDate == null || a.PeriodEndDate >= today)
+            .Select(a => new { a.Id, a.TrainerProfileId })
+            .ToListAsync(cancellationToken);
+
+        var nowUtc = DateTime.UtcNow;
+        var seenTrainers = new HashSet<int>();
+        foreach (var a in assignments)
+        {
+            if (!seenTrainers.Add(a.TrainerProfileId))
+            {
+                continue;
+            }
+            dbContext.TrainerNotifications.Add(new TrainerNotification
+            {
+                TrainerProfileId = a.TrainerProfileId,
+                CustomerRecordId = customer.Id,
+                TrainerAssignmentId = a.Id,
+                Type = type,
+                Title = title,
+                Message = message,
+                IsRead = false,
+                CreatedAtUtc = nowUtc
+            });
+        }
+    }
 
     private async Task<FreezePolicySnapshot> LoadFreezePolicyAsync(CancellationToken cancellationToken)
     {

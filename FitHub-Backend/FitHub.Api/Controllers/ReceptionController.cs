@@ -352,6 +352,19 @@ public class ReceptionController(
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
+
+            dbContext.TrainerNotifications.Add(new TrainerNotification
+            {
+                TrainerProfileId = trainer.Id,
+                CustomerRecordId = customer.Id,
+                TrainerAssignmentId = assignment.Id,
+                Type = TrainerNotification.TypeClientAssigned,
+                Title = "New client assigned",
+                Message = $"{customer.FullName} was assigned to you from {startDate:yyyy-MM-dd} to {periodEndDate:yyyy-MM-dd}.",
+                IsRead = false,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException)
         {
@@ -507,6 +520,33 @@ public class ReceptionController(
                 $"Changed trainer from {oldTrainerName} to {newTrainer.FullName}."));
             await dbContext.SaveChangesAsync(cancellationToken);
 
+            var nowUtc = DateTime.UtcNow;
+            dbContext.TrainerNotifications.Add(new TrainerNotification
+            {
+                TrainerProfileId = current.TrainerProfileId,
+                CustomerRecordId = customer.Id,
+                TrainerAssignmentId = current.Id,
+                Type = TrainerNotification.TypeClientChanged,
+                Title = "Client changed trainer",
+                Message = $"{customer.FullName} was moved to another trainer ({newTrainer.FullName}).",
+                IsRead = false,
+                CreatedAtUtc = nowUtc
+            });
+            dbContext.TrainerNotifications.Add(new TrainerNotification
+            {
+                TrainerProfileId = newTrainer.Id,
+                CustomerRecordId = customer.Id,
+                TrainerAssignmentId = next.Id,
+                Type = TrainerNotification.TypeClientAssigned,
+                Title = "New client assigned",
+                Message = next.PeriodEndDate.HasValue
+                    ? $"{customer.FullName} was assigned to you from {next.StartDate:yyyy-MM-dd} to {next.PeriodEndDate:yyyy-MM-dd}."
+                    : $"{customer.FullName} was assigned to you starting {next.StartDate:yyyy-MM-dd}.",
+                IsRead = false,
+                CreatedAtUtc = nowUtc
+            });
+            await dbContext.SaveChangesAsync(cancellationToken);
+
             await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException)
@@ -573,6 +613,17 @@ public class ReceptionController(
             customer,
             "TrainerEnded",
             $"Ended assignment with trainer {trainerName}."));
+        dbContext.TrainerNotifications.Add(new TrainerNotification
+        {
+            TrainerProfileId = current.TrainerProfileId,
+            CustomerRecordId = customer.Id,
+            TrainerAssignmentId = current.Id,
+            Type = TrainerNotification.TypeClientRemoved,
+            Title = "Client removed",
+            Message = $"{customer.FullName} is no longer assigned to you.",
+            IsRead = false,
+            CreatedAtUtc = DateTime.UtcNow
+        });
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return NoContent();

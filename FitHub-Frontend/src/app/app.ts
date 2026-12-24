@@ -1,9 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from './auth/auth.service';
 import { StaffSidebarService } from './staff/staff-sidebar.service';
 import { ThemeService } from './theme/theme.service';
+import { TrainerService } from './trainer/trainer.service';
 
 @Component({
   selector: 'app-root',
@@ -16,7 +17,16 @@ export class App implements OnInit {
   protected readonly themes = inject(ThemeService);
   protected readonly sidebar = inject(StaffSidebarService);
   protected readonly router = inject(Router);
+  private readonly trainerService = inject(TrainerService);
   protected readonly logoutError = signal('');
+
+  protected readonly trainerUnreadBadge = computed(() => {
+    const count = this.trainerService.unreadNotificationCount();
+    if (count <= 0) {
+      return '';
+    }
+    return count > 9 ? '9+' : String(count);
+  });
 
   protected isPublicRoute(): boolean {
     const path = this.router.url.split('#')[0].split('?')[0];

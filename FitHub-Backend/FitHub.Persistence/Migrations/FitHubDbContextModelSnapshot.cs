@@ -844,6 +844,60 @@ namespace FitHub.Persistence.Migrations
                     b.ToTable("TrainerFollowUps");
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerNotification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CustomerRecordId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int?>("TrainerAssignmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrainerProfileId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerRecordId");
+
+                    b.HasIndex("TrainerAssignmentId", "Type")
+                        .IsUnique()
+                        .HasFilter("[TrainerAssignmentId] IS NOT NULL AND [Type] = N'PeriodEndingSoon'");
+
+                    b.HasIndex("TrainerProfileId", "IsRead", "CreatedAtUtc");
+
+                    b.ToTable("TrainerNotifications");
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.TrainerProfile", b =>
                 {
                     b.Property<int>("Id")
@@ -1331,6 +1385,31 @@ namespace FitHub.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("CustomerRecord");
+
+                    b.Navigation("TrainerProfile");
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerNotification", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.CustomerRecord", "CustomerRecord")
+                        .WithMany()
+                        .HasForeignKey("CustomerRecordId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("FitHub.Domain.Entities.TrainerAssignment", "TrainerAssignment")
+                        .WithMany()
+                        .HasForeignKey("TrainerAssignmentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("FitHub.Domain.Entities.TrainerProfile", "TrainerProfile")
+                        .WithMany()
+                        .HasForeignKey("TrainerProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CustomerRecord");
+
+                    b.Navigation("TrainerAssignment");
 
                     b.Navigation("TrainerProfile");
                 });
