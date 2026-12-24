@@ -56,6 +56,7 @@ export class RegisterWalkIn implements OnDestroy {
   private readonly submitSearch$ = new Subject<string>();
   private readonly trainerFilter$ = new Subject<{
     search: string;
+    specialty: string;
     gender: string;
     fewestFirst: boolean;
   }>();
@@ -80,8 +81,11 @@ export class RegisterWalkIn implements OnDestroy {
   protected readonly genderOptions = ['Male', 'Female'];
   protected readonly trainerTargetCustomer = signal<CustomerSearchResult | null>(null);
   protected readonly trainerPickerSearch = signal('');
+  protected readonly trainerPickerSpecialty = signal('');
   protected readonly trainerPickerGender = signal('');
   protected readonly trainerPickerFewestFirst = signal(false);
+  protected readonly trainerSpecialties = signal<string[]>([]);
+  protected readonly trainerSpecialtiesError = signal(false);
   protected readonly availableTrainers = signal<ReceptionTrainer[]>([]);
   protected readonly isLoadingTrainers = signal(false);
   protected readonly trainerPickerError = signal('');
@@ -189,6 +193,7 @@ export class RegisterWalkIn implements OnDestroy {
         distinctUntilChanged(
           (a, b) =>
             a.search === b.search &&
+            a.specialty === b.specialty &&
             a.gender === b.gender &&
             a.fewestFirst === b.fewestFirst
         ),
@@ -196,10 +201,11 @@ export class RegisterWalkIn implements OnDestroy {
           this.isLoadingTrainers.set(true);
           this.trainerPickerError.set('');
         }),
-        switchMap(({ search, gender, fewestFirst }) =>
+        switchMap(({ search, specialty, gender, fewestFirst }) =>
           this.trainersService
             .getTrainers({
               search: search.trim(),
+              specialty: specialty.trim(),
               gender,
               sort: fewestFirst ? 'fewestClients' : '',
               includeInactive: false
@@ -255,6 +261,7 @@ export class RegisterWalkIn implements OnDestroy {
     this.lastTrainerTriggerEl = event.currentTarget as HTMLElement | null;
     this.trainerTargetCustomer.set(customer);
     this.trainerPickerSearch.set('');
+    this.trainerPickerSpecialty.set('');
     this.trainerPickerGender.set('');
     this.trainerPickerFewestFirst.set(false);
     this.selectedTrainer.set(null);
@@ -262,6 +269,7 @@ export class RegisterWalkIn implements OnDestroy {
     this.trainerActionError.set('');
     this.trainerPickerError.set('');
     this.trainerSuccessMessage.set('');
+    this.loadTrainerSpecialties();
     this.loadActiveTrainers();
   }
 
@@ -278,29 +286,43 @@ export class RegisterWalkIn implements OnDestroy {
 
   protected onTrainerSearchChange(value: string) {
     this.trainerPickerSearch.set(value);
-    this.trainerFilter$.next({
-      search: value,
-      gender: this.trainerPickerGender(),
-      fewestFirst: this.trainerPickerFewestFirst()
-    });
+    this.emitTrainerFilters();
+  }
+
+  protected onTrainerSpecialtyChange(value: string) {
+    this.trainerPickerSpecialty.set(value);
+    this.emitTrainerFilters();
   }
 
   protected onTrainerGenderChange(value: string) {
     this.trainerPickerGender.set(value);
-    this.trainerFilter$.next({
-      search: this.trainerPickerSearch(),
-      gender: value,
-      fewestFirst: this.trainerPickerFewestFirst()
-    });
+    this.emitTrainerFilters();
   }
 
   protected toggleTrainerFewestFirst() {
-    const next = !this.trainerPickerFewestFirst();
-    this.trainerPickerFewestFirst.set(next);
+    this.trainerPickerFewestFirst.update(v => !v);
+    this.emitTrainerFilters();
+  }
+
+  protected retryTrainerSpecialties() {
+    this.loadTrainerSpecialties();
+  }
+
+  protected hasTrainerPickerFilters(): boolean {
+    return (
+      this.trainerPickerSearch().trim().length > 0 ||
+      this.trainerPickerSpecialty() !== '' ||
+      this.trainerPickerGender() !== '' ||
+      this.trainerPickerFewestFirst()
+    );
+  }
+
+  private emitTrainerFilters() {
     this.trainerFilter$.next({
       search: this.trainerPickerSearch(),
+      specialty: this.trainerPickerSpecialty(),
       gender: this.trainerPickerGender(),
-      fewestFirst: next
+      fewestFirst: this.trainerPickerFewestFirst()
     });
   }
 
@@ -475,12 +497,43 @@ export class RegisterWalkIn implements OnDestroy {
       });
   }
 
+  private loadTrainerSpecialties() {
+    this.trainerSpecialtiesError.set(false);
+    this.trainersService
+      .getSpecialties()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: items => {
+          const seen = new Set<string>();
+          const unique = items
+            .map(s => s.trim().replace(/\s+/g, ' '))
+            .filter(s => {
+              if (!s) {
+                return false;
+              }
+              const key = s.toLowerCase();
+              if (seen.has(key)) {
+                return false;
+              }
+              seen.add(key);
+              return true;
+            })
+            .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+          this.trainerSpecialties.set(unique);
+        },
+        error: () => {
+          this.trainerSpecialtiesError.set(true);
+        }
+      });
+  }
+
   private loadActiveTrainers() {
     this.isLoadingTrainers.set(true);
     this.trainerPickerError.set('');
     this.trainersService
       .getTrainers({
         search: this.trainerPickerSearch().trim(),
+        specialty: this.trainerPickerSpecialty().trim(),
         gender: this.trainerPickerGender(),
         sort: this.trainerPickerFewestFirst() ? 'fewestClients' : '',
         includeInactive: false

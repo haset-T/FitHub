@@ -333,6 +333,26 @@
               />
             </div>
             <div class="field">
+              <label for="picker-trainer-specialty">Specialty</label>
+              <select
+                id="picker-trainer-specialty"
+                aria-label="Filter by specialty"
+                [ngModel]="trainerPickerSpecialty()"
+                (ngModelChange)="onTrainerSpecialtyChange($event)"
+              >
+                <option value="">All</option>
+                @for (specialty of trainerSpecialties(); track specialty) {
+                  <option [value]="specialty">{{ specialty }}</option>
+                }
+              </select>
+              @if (trainerSpecialtiesError()) {
+                <span class="result-meta" role="alert">
+                  Couldn't load specialties.
+                  <button type="button" class="link-btn" (click)="retryTrainerSpecialties()">Retry</button>
+                </span>
+              }
+            </div>
+            <div class="field">
               <label for="picker-trainer-gender">Gender</label>
               <select
                 id="picker-trainer-gender"
@@ -365,7 +385,9 @@
                 <span>{{ trainerPickerError() }}</span>
               </div>
             } @else if (availableTrainers().length === 0) {
-              <p class="modal-status">No active trainers found.</p>
+              <p class="modal-status">
+                {{ hasTrainerPickerFilters() ? 'No trainers match your filters. Try adjusting your search or filters.' : 'No active trainers found.' }}
+              </p>
             } @else {
               <ul class="picker-list">
                 @for (trainer of availableTrainers(); track trainer.id) {
