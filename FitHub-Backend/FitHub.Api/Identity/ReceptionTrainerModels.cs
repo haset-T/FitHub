@@ -19,7 +19,11 @@ public record ReceptionTrainerDto(
     string? PhoneNumber,
     IReadOnlyList<ReceptionTrainerShiftDto> Shifts,
     int ActiveClientCount = 0,
-    string? Gender = null);
+    string? Gender = null,
+    int UpcomingClientCount = 0,
+    int MaxClients = FitHub.Domain.Entities.TrainerProfile.MaxClientsPerTrainer,
+    int BusyThreshold = FitHub.Domain.Entities.TrainerProfile.BusyClientWarningThreshold,
+    int MaxStartDaysAhead = FitHub.Domain.Entities.TrainerProfile.MaxStartDaysAhead);
 
 public record AssignTrainerRequest(
     int CustomerRecordId,
@@ -30,7 +34,8 @@ public record AssignTrainerRequest(
 
 public record ChangeTrainerRequest(
     int TrainerProfileId,
-    [MaxLength(300, ErrorMessage = "Note must be at most 300 characters.")] string? Note);
+    [MaxLength(300, ErrorMessage = "Note must be at most 300 characters.")] string? Note,
+    DateOnly? StartDate = null);
 
 public record ReceptionTrainerAssignmentDto(
     int Id,

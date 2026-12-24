@@ -13,10 +13,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import {
+  addDaysIso,
   computeTrainerPeriodEndDate,
   formatAssignmentPeriod,
+  formatTrainerClientCount,
   isMembershipEndsBeforePeriodError,
-  localTodayIso
+  localTodayIso,
+  trainerTotalClients
 } from './trainer-period.util';
 import {
   EMPTY,
@@ -95,10 +98,15 @@ export class TrainersPage implements OnInit {
   protected readonly assignNote = signal('');
   protected readonly assignStartDate = signal(localTodayIso());
   protected readonly assignMinDate = localTodayIso();
+  protected readonly assignMaxDate = computed(() => {
+    const t = this.assignTarget();
+    return addDaysIso(this.assignMinDate, t?.maxStartDaysAhead ?? 0);
+  });
   protected readonly assignPeriodEndDate = computed(() =>
     computeTrainerPeriodEndDate(this.assignStartDate())
   );
   protected readonly assignConfirmMessage = signal('');
+  protected readonly busyConfirmMessage = signal('');
   protected readonly isSubmitting = signal(false);
   protected readonly assignError = signal('');
 
@@ -352,16 +360,39 @@ export class TrainersPage implements OnInit {
     this.assignError.set('');
   }
 
-  protected cancelAssignConfirm() {
-    this.assignConfirmMessage.set('');
+  protected clientCountText(trainer: ReceptionTrainer): string {
+    return formatTrainerClientCount(trainer);
   }
 
-  protected confirmAssign(confirmMembershipEndsBeforePeriod = false) {
+  protected isTrainerFull(trainer: ReceptionTrainer): boolean {
+    return trainerTotalClients(trainer) >= trainer.maxClients;
+  }
+
+  protected isTrainerBusy(trainer: ReceptionTrainer): boolean {
+    const total = trainerTotalClients(trainer);
+    return total >= trainer.busyThreshold && total < trainer.maxClients;
+  }
+
+  protected cancelAssignConfirm() {
+    this.assignConfirmMessage.set('');
+    this.busyConfirmMessage.set('');
+  }
+
+  protected confirmAssign(confirmMembershipEndsBeforePeriod = false, confirmBusy = false) {
     const trainer = this.assignTarget();
     const customer = this.selectedCustomer();
-    if (!trainer || !customer || this.isSubmitting() || this.isSameTrainer()) {
+    if (!trainer || !customer || this.isSubmitting() || this.isSameTrainer() || this.isTrainerFull(trainer)) {
       return;
     }
+
+    const totalClients = trainerTotalClients(trainer);
+    if (!confirmBusy && !confirmMembershipEndsBeforePeriod && totalClients >= trainer.busyThreshold) {
+      this.busyConfirmMessage.set(
+        `This trainer already has ${totalClients} clients and may be busy. Continue or choose another?`
+      );
+      return;
+    }
+    this.busyConfirmMessage.set('');
 
     const note = this.assignNote().trim() || null;
     if (note && note.length > 300) {

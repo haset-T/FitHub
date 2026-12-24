@@ -380,15 +380,18 @@
                       @if (formatTrainerHours(trainer); as hours) {
                         <span class="picker-meta">{{ hours }}</span>
                       }
-                      <span class="picker-meta">{{ clientCountLabel(trainer.activeClientCount) }}</span>
+                      <span class="picker-meta">{{ clientCountText(trainer) }}</span>
+                      @if (isTrainerFull(trainer)) {
+                        <span class="badge status-badge status-inactive">Full</span>
+                      }
                     </div>
                     <button
                       type="button"
                       class="secondary-action-btn"
-                      [disabled]="customer.currentTrainerId === trainer.id"
+                      [disabled]="customer.currentTrainerId === trainer.id || isTrainerFull(trainer)"
                       (click)="selectTrainer(trainer)"
                     >
-                      {{ customer.currentTrainerId === trainer.id ? 'Current' : 'Select' }}
+                      {{ customer.currentTrainerId === trainer.id ? 'Current' : (isTrainerFull(trainer) ? 'Full' : 'Select') }}
                     </button>
                   </li>
                 }
@@ -405,7 +408,7 @@
               @if (trainer.certification) {
                 <p class="picker-meta">{{ trainer.certification }}</p>
               }
-              <p class="picker-meta">{{ clientCountLabel(trainer.activeClientCount) }}</p>
+              <p class="picker-meta">{{ clientCountText(trainer) }}</p>
             </div>
             <button
               type="button"
@@ -424,12 +427,37 @@
                 id="customer-trainer-start-date"
                 type="date"
                 [min]="trainerMinDate"
+                [max]="trainerMaxDate()"
                 [ngModel]="trainerStartDate()"
                 (ngModelChange)="trainerStartDate.set($event); cancelTrainerConfirm()"
               />
               @if (trainerPeriodEndDate(); as endsOn) {
                 <span class="result-meta">Ends on <strong>{{ endsOn }}</strong></span>
               }
+            </div>
+          }
+
+          @if (trainerBusyConfirmMessage(); as busyMsg) {
+            <div class="inline-alert" role="alert">
+              <span>{{ busyMsg }}</span>
+              <div class="modal-actions">
+                <button
+                  type="button"
+                  class="secondary-action-btn"
+                  [disabled]="isSavingTrainer()"
+                  (click)="clearSelectedTrainer()"
+                >
+                  Choose another
+                </button>
+                <button
+                  type="button"
+                  class="primary-action-btn"
+                  [disabled]="isSavingTrainer()"
+                  (click)="confirmTrainerAssignment(false, true)"
+                >
+                  Continue
+                </button>
+              </div>
             </div>
           }
 

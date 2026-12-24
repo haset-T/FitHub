@@ -8,7 +8,9 @@ public enum Gender
 
 public class TrainerProfile
 {
-    public const int MaxClientsPerShift = 5;
+    public const int MaxClientsPerTrainer = 15;
+    public const int BusyClientWarningThreshold = 8;
+    public const int MaxStartDaysAhead = 3;
 
     public int Id { get; set; }
     public string UserId { get; set; } = string.Empty;

@@ -87,6 +87,7 @@ public class ReceptionController(
         var trimmedSpecialty = specialty?.Trim().ToLowerInvariant();
         var sortByFewest = string.Equals(sort, "fewestClients", StringComparison.OrdinalIgnoreCase);
 
+        var today = GymToday();
         var query =
             from t in dbContext.TrainerProfiles.AsNoTracking()
             join u in dbContext.Users.AsNoTracking() on t.UserId equals u.Id
@@ -106,7 +107,15 @@ public class ReceptionController(
                     .Select(s => new ReceptionTrainerShiftDto(s.Id, s.DayOfWeek, s.StartTime, s.EndTime))
                     .ToList(),
                 HasDayShift = parsedDay == null || t.Shifts.Any(s => s.DayOfWeek == parsedDay.Value),
-                ActiveClientCount = dbContext.TrainerAssignments.Count(a => a.TrainerProfileId == t.Id && a.EndDate == null)
+                ActiveClientCount = dbContext.TrainerAssignments.Count(a =>
+                    a.TrainerProfileId == t.Id &&
+                    a.EndDate == null &&
+                    a.StartDate <= today &&
+                    (a.PeriodEndDate == null || a.PeriodEndDate >= today)),
+                UpcomingClientCount = dbContext.TrainerAssignments.Count(a =>
+                    a.TrainerProfileId == t.Id &&
+                    a.EndDate == null &&
+                    a.StartDate > today)
             };
 
         if (!includeInactive)
@@ -155,7 +164,11 @@ public class ReceptionController(
                 x.PhoneNumber,
                 x.Shifts,
                 x.ActiveClientCount,
-                Enum.IsDefined(typeof(Gender), x.Gender) ? x.Gender.ToString() : null))
+                Enum.IsDefined(typeof(Gender), x.Gender) ? x.Gender.ToString() : null,
+                x.UpcomingClientCount,
+                TrainerProfile.MaxClientsPerTrainer,
+                TrainerProfile.BusyClientWarningThreshold,
+                TrainerProfile.MaxStartDaysAhead))
             .ToList();
 
         return Ok(trainers);
@@ -257,10 +270,11 @@ public class ReceptionController(
 
         var today = GymToday();
         var startDate = request.StartDate ?? today;
-        if (startDate < today)
+        var maxStartDate = today.AddDays(TrainerProfile.MaxStartDaysAhead);
+        if (startDate < today || startDate > maxStartDate)
         {
             return Problem(
-                detail: "Trainer subscription start date cannot be in the past.",
+                detail: $"Trainer subscription start date must be between {today:yyyy-MM-dd} and {maxStartDate:yyyy-MM-dd}.",
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
@@ -300,6 +314,19 @@ public class ReceptionController(
         {
             return Problem(
                 detail: "This customer already has an active or overlapping trainer subscription. Use Change trainer instead.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var overlappingCount = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .Where(a => a.TrainerProfileId == trainer.Id)
+            .Where(TrainerAssignmentRules.OverlapsPeriod(startDate, periodEndDate))
+            .CountAsync(cancellationToken);
+
+        if (overlappingCount >= TrainerProfile.MaxClientsPerTrainer)
+        {
+            return Problem(
+                detail: $"This trainer is full ({overlappingCount}/{TrainerProfile.MaxClientsPerTrainer} overlapping clients). Please choose another trainer.",
                 statusCode: StatusCodes.Status409Conflict);
         }
 
@@ -426,11 +453,39 @@ public class ReceptionController(
             .FirstOrDefaultAsync(cancellationToken) ?? "Unknown trainer";
 
         var today = GymToday();
+        var nextStartDate = today;
+        if (request.StartDate.HasValue)
+        {
+            var maxStartDate = today.AddDays(TrainerProfile.MaxStartDaysAhead);
+            if (request.StartDate.Value < today || request.StartDate.Value > maxStartDate)
+            {
+                return Problem(
+                    detail: $"Trainer subscription start date must be between {today:yyyy-MM-dd} and {maxStartDate:yyyy-MM-dd}.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            nextStartDate = request.StartDate.Value;
+        }
+
+        var overlapEnd = current.PeriodEndDate ?? nextStartDate.AddDays(29);
+        var overlappingCount = await dbContext.TrainerAssignments
+            .AsNoTracking()
+            .Where(a => a.TrainerProfileId == newTrainer.Id && a.CustomerRecordId != customerId)
+            .Where(TrainerAssignmentRules.OverlapsPeriod(nextStartDate, overlapEnd))
+            .CountAsync(cancellationToken);
+
+        if (overlappingCount >= TrainerProfile.MaxClientsPerTrainer)
+        {
+            return Problem(
+                detail: $"This trainer is full ({overlappingCount}/{TrainerProfile.MaxClientsPerTrainer} overlapping clients). Please choose another trainer.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
         var next = new TrainerAssignment
         {
             CustomerRecordId = customer.Id,
             TrainerProfileId = newTrainer.Id,
-            StartDate = today,
+            StartDate = nextStartDate,
             PeriodEndDate = current.PeriodEndDate,
             EndDate = null,
             AssignedByUserId = actorId,

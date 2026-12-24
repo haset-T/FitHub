@@ -20,6 +20,10 @@ export interface ReceptionTrainer {
   phoneNumber: string | null;
   shifts: ReceptionTrainerShift[];
   activeClientCount: number;
+  upcomingClientCount: number;
+  maxClients: number;
+  busyThreshold: number;
+  maxStartDaysAhead: number;
   gender?: string | null;
 }
 

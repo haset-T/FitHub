@@ -1,4 +1,5 @@
 using FitHub.Api.Identity;
+using FitHub.Application.DiscountOffers;
 using FitHub.Domain.Entities;
 using FitHub.Persistence;
 using FitHub.Persistence.Identity;
@@ -66,24 +67,20 @@ public sealed class TrainerPortalController(
         }
 
         var nowUtc = DateTime.UtcNow;
-        var today = DateOnly.FromDateTime(nowUtc);
+        var today = DiscountOfferService.TodayEthiopia();
 
         var items = await BuildClientSummariesAsync(trainer.Id, nowUtc, today, includeExpired: false, cancellationToken);
 
         var assignedClientCount = await dbContext.TrainerAssignments
             .AsNoTracking()
-            .CountAsync(a =>
-                a.TrainerProfileId == trainer.Id &&
-                a.EndDate == null &&
-                (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)),
-                cancellationToken);
+            .Where(a => a.TrainerProfileId == trainer.Id)
+            .Where(TrainerAssignmentRules.IsCurrent(today))
+            .CountAsync(cancellationToken);
 
         var assignedCustomerIds = await dbContext.TrainerAssignments
             .AsNoTracking()
-            .Where(a =>
-                a.TrainerProfileId == trainer.Id &&
-                a.EndDate == null &&
-                (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)))
+            .Where(a => a.TrainerProfileId == trainer.Id)
+            .Where(TrainerAssignmentRules.IsCurrent(today))
             .Select(a => a.CustomerRecordId)
             .ToListAsync(cancellationToken);
 
@@ -121,7 +118,7 @@ public sealed class TrainerPortalController(
         }
 
         var nowUtc = DateTime.UtcNow;
-        var today = DateOnly.FromDateTime(nowUtc);
+        var today = DiscountOfferService.TodayEthiopia();
 
         var items = await BuildClientSummariesAsync(trainer.Id, nowUtc, today, includeExpired: true, cancellationToken);
 
@@ -148,7 +145,7 @@ public sealed class TrainerPortalController(
         }
 
         var nowUtc = DateTime.UtcNow;
-        var today = DateOnly.FromDateTime(nowUtc);
+        var today = DiscountOfferService.TodayEthiopia();
 
         var items = await BuildClientSummariesAsync(trainer.Id, nowUtc, today, includeExpired: false, cancellationToken);
         var summary = BuildRadarSummary(items);
@@ -172,15 +169,12 @@ public sealed class TrainerPortalController(
             return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DiscountOfferService.TodayEthiopia();
         var assignment = await dbContext.TrainerAssignments
             .AsNoTracking()
-            .FirstOrDefaultAsync(
-                a => a.TrainerProfileId == trainer.Id &&
-                     a.CustomerRecordId == customerRecordId &&
-                     a.EndDate == null &&
-                     (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)),
-                cancellationToken);
+            .Where(a => a.TrainerProfileId == trainer.Id && a.CustomerRecordId == customerRecordId)
+            .Where(TrainerAssignmentRules.IsCurrent(today))
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (assignment is null)
         {
@@ -251,15 +245,12 @@ public sealed class TrainerPortalController(
             return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DiscountOfferService.TodayEthiopia();
         var isAssigned = await dbContext.TrainerAssignments
             .AsNoTracking()
-            .AnyAsync(
-                a => a.TrainerProfileId == trainer.Id &&
-                     a.CustomerRecordId == customerRecordId &&
-                     a.EndDate == null &&
-                     (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)),
-                cancellationToken);
+            .Where(a => a.TrainerProfileId == trainer.Id && a.CustomerRecordId == customerRecordId)
+            .Where(TrainerAssignmentRules.IsCurrent(today))
+            .AnyAsync(cancellationToken);
 
         if (!isAssigned)
         {
@@ -321,10 +312,8 @@ public sealed class TrainerPortalController(
 
         var assignmentQuery = dbContext.TrainerAssignments
             .AsNoTracking()
-            .Where(a =>
-                a.TrainerProfileId == trainerProfileId &&
-                a.EndDate == null &&
-                (a.PeriodEndDate == null || (a.StartDate <= today && a.PeriodEndDate >= today)));
+            .Where(a => a.TrainerProfileId == trainerProfileId)
+            .Where(TrainerAssignmentRules.IsCurrent(today));
 
         if (onlyCustomerRecordId.HasValue)
         {

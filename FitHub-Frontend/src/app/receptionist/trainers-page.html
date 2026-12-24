@@ -218,8 +218,11 @@
                   {{ trainer.isActive ? 'Active' : 'Inactive' }}
                 </span>
                 <span class="badge client-count-badge">
-                  {{ clientCountLabel(trainer.activeClientCount) }}
+                  {{ clientCountText(trainer) }}
                 </span>
+                @if (isTrainerFull(trainer)) {
+                  <span class="badge status-badge status-inactive">Full</span>
+                }
               </div>
             </div>
 
@@ -246,6 +249,7 @@
                 <button
                   type="button"
                   class="primary-btn assign-btn"
+                  [disabled]="isTrainerFull(trainer)"
                   (click)="openAssignModal(trainer, $event)"
                 >
                   Assign trainer
@@ -386,12 +390,37 @@
                 id="assign-start-date"
                 type="date"
                 [min]="assignMinDate"
+                [max]="assignMaxDate()"
                 [ngModel]="assignStartDate()"
                 (ngModelChange)="assignStartDate.set($event); cancelAssignConfirm()"
               />
               @if (assignPeriodEndDate(); as endsOn) {
                 <span class="picker-meta">Ends on <strong>{{ endsOn }}</strong></span>
               }
+            </div>
+          }
+
+          @if (busyConfirmMessage(); as busyMsg) {
+            <div class="inline-alert" role="alert">
+              <span>{{ busyMsg }}</span>
+              <div class="modal-actions">
+                <button
+                  type="button"
+                  class="secondary-btn"
+                  [disabled]="isSubmitting()"
+                  (click)="closeAssignModal()"
+                >
+                  Choose another
+                </button>
+                <button
+                  type="button"
+                  class="primary-btn"
+                  [disabled]="isSubmitting()"
+                  (click)="confirmAssign(false, true)"
+                >
+                  Continue
+                </button>
+              </div>
             </div>
           }
 
