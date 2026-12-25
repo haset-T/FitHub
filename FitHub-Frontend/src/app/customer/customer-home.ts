@@ -32,7 +32,7 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 })
 export class CustomerHome implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
-  private readonly data = inject(CustomerDataService);
+  protected readonly data = inject(CustomerDataService);
 
   protected readonly ringCircumference = RING_CIRCUMFERENCE;
 

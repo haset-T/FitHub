@@ -1,8 +1,15 @@
 <section class="home-page">
   <!-- 1. Greeting -->
   <header class="greeting reveal" style="--i: 0">
-    <h1>{{ greetingKey() | translate: { name: customerName() } }}</h1>
-    <p class="motive">{{ motiveKey() | translate }}</p>
+    <div style="display:flex;align-items:center;gap:14px;">
+      @if (data.profilePhotoUrl(); as photo) {
+        <img [src]="photo" [alt]="customerName()" style="width:48px;height:48px;border-radius:999px;object-fit:cover;border:2px solid var(--c-accent);flex-shrink:0;" />
+      }
+      <div>
+        <h1>{{ greetingKey() | translate: { name: customerName() } }}</h1>
+        <p class="motive">{{ motiveKey() | translate }}</p>
+      </div>
+    </div>
   </header>
 
   <div class="home-grid">

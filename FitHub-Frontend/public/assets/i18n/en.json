@@ -86,24 +86,94 @@
     },
     "membership": {
       "title": "My Membership",
-      "subtitle": "Your membership details and freeze controls will appear here.",
-      "browsePackages": "Browse / Renew Packages"
+      "subtitle": "View your current, upcoming, and past plans and manage freezes.",
+      "browsePackages": "Browse / Renew Packages",
+      "currentTitle": "Current Membership",
+      "upcomingTitle": "Upcoming Plans",
+      "pastTitle": "Past Memberships",
+      "emptyTitle": "No memberships yet",
+      "emptyDesc": "Pick a membership package to get started at FitHub.",
+      "freezeTitle": "Freeze Membership",
+      "freezeAllowance": "{{remaining}} of {{allowed}} freeze days left",
+      "freezesUsed": "{{used}} of {{max}} freezes used",
+      "frozenBanner": "Your membership is frozen until {{date}} ({{days}} days planned).",
+      "freezeDaysLabel": "Days to freeze",
+      "freezeReasonLabel": "Reason (optional)",
+      "freezeReasonPlaceholder": "Travel, recovery, etc.",
+      "newEndDate": "New end date: {{date}}",
+      "freezeBtn": "Freeze Membership",
+      "confirmFreezeTitle": "Confirm freeze",
+      "confirmFreezeBtn": "Confirm Freeze",
+      "cancelBtn": "Cancel",
+      "unfreezeBtn": "Unfreeze Now",
+      "cancelFreezeBtn": "Cancel Scheduled Freeze",
+      "freezeHistory": "Freeze History",
+      "activeTag": "Active",
+      "frozenSuccess": "Membership freeze updated.",
+      "unfrozenSuccess": "Membership unfrozen.",
+      "cancelledSuccess": "Freeze cancelled.",
+      "loadError": "Could not load your memberships."
     },
     "payments": {
       "title": "Payments",
-      "subtitle": "Your Chapa and desk payment history will appear here."
+      "subtitle": "Your Chapa and desk payment history, newest first.",
+      "emptyTitle": "No payments yet",
+      "emptyDesc": "When you buy a membership or pay at the desk, it will show up here.",
+      "loadError": "Could not load your payments.",
+      "package": "Package",
+      "deskOrDaily": "Gym Payment",
+      "amount": "Amount",
+      "method": "Method",
+      "status": "Status",
+      "date": "Date",
+      "reference": "Reference"
     },
     "trainer": {
       "title": "My Trainer",
-      "subtitle": "Your assigned trainer and schedule will appear here."
+      "subtitle": "Your assigned trainer, specialty, and weekly shifts.",
+      "emptyTitle": "No trainer assigned yet",
+      "emptyDesc": "Ask reception if you'd like to pair with one of our certified trainers.",
+      "loadError": "Could not load your trainer.",
+      "experience": "{{years}} years experience",
+      "period": "Training period",
+      "periodOngoing": "Ongoing",
+      "shifts": "Weekly Shifts",
+      "noShifts": "No shifts scheduled yet."
     },
     "checkIns": {
       "title": "Check-in History",
-      "subtitle": "Your gym visit history will appear here."
+      "subtitle": "Track your consistency and browse past gym visits.",
+      "thisMonth": "This month",
+      "total": "Total visits",
+      "emptyTitle": "No check-ins yet",
+      "emptyDesc": "Your visits will appear here after you check in at the front desk.",
+      "loadError": "Could not load your check-in history.",
+      "trainingSession": "Training session",
+      "methodFace": "Face ID",
+      "methodManual": "Desk",
+      "sourceMembership": "Membership",
+      "sourceDailyPass": "Daily Pass"
     },
     "profile": {
       "title": "Profile",
       "subtitle": "Edit your name, phone, password, and appearance preferences.",
+      "detailsTitle": "Personal Details",
+      "fullName": "Full name",
+      "phone": "Phone number",
+      "email": "Email (read-only)",
+      "saveBtn": "Save Changes",
+      "saving": "Saving...",
+      "savedSuccess": "Profile updated.",
+      "loadError": "Could not load your profile.",
+      "passwordTitle": "Change Password",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "changePasswordBtn": "Update Password",
+      "passwordSuccess": "Password updated successfully.",
+      "photoTitle": "Profile Picture",
+      "photoHint": "JPG, PNG, or WebP. Backend upload requires a database migration (awaiting your approval).",
+      "photoPendingNote": "Upload endpoint will be enabled once you approve the migration.",
       "appearance": "Appearance",
       "appearanceHint": "Pick your color theme and light or dark mode. Your choice is saved on this device.",
       "mode": "Mode",
@@ -111,7 +181,7 @@
     },
     "common": {
       "loading": "Loading...",
-      "comingSoon": "Coming in Step 3."
+      "retry": "Retry"
     }
   }
 }

@@ -1,8 +1,12 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, map, tap } from 'rxjs';
 
-import { FreezeMembershipInfo } from '../receptionist/membership-freeze.service';
+import { AuthService } from '../auth/auth.service';
+import {
+  FreezeMembershipInfo,
+  FreezeMembershipRequest
+} from '../receptionist/membership-freeze.service';
 
 export interface MyMembership {
   id: number;
@@ -12,6 +16,18 @@ export interface MyMembership {
   status: string;
   daysLeft: number | null;
   daysUntilStart: number | null;
+}
+
+export interface MyPayment {
+  id: number;
+  amountPaid: number;
+  currency: string;
+  paymentMethod: string;
+  status: string;
+  packageName: string | null;
+  txRef: string | null;
+  createdAtUtc: string;
+  paidAtUtc: string | null;
 }
 
 export interface MyCheckInItem {
@@ -49,9 +65,31 @@ export interface MyTrainer {
   shifts: MyTrainerShift[];
 }
 
+export interface MyProfile {
+  fullName: string;
+  phone: string;
+  email: string;
+  userName: string;
+  photoUrl?: string | null;
+}
+
+export interface UpdateMyProfileRequest {
+  fullName: string;
+  phone: string;
+}
+
+export interface ChangeMyPasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CustomerDataService {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
+
+  readonly profilePhotoUrl = signal<string | null>(null);
 
   getMyMemberships(): Observable<MyMembership[]> {
     return this.http.get<MyMembership[]>('/api/customers/me/memberships');
@@ -63,7 +101,29 @@ export class CustomerDataService {
       .pipe(map(res => (res.status === 204 ? null : res.body)));
   }
 
-  getMyCheckIns(limit = 100): Observable<MyCheckInsResponse> {
+  freezeMyMembership(request: FreezeMembershipRequest): Observable<FreezeMembershipInfo> {
+    return this.auth.withCsrf(
+      this.http.post<FreezeMembershipInfo>('/api/my/membership/freeze', request)
+    );
+  }
+
+  unfreezeMyMembership(): Observable<FreezeMembershipInfo> {
+    return this.auth.withCsrf(
+      this.http.post<FreezeMembershipInfo>('/api/my/membership/unfreeze', {})
+    );
+  }
+
+  cancelMyFreeze(freezeId: number): Observable<FreezeMembershipInfo> {
+    return this.auth.withCsrf(
+      this.http.post<FreezeMembershipInfo>(`/api/my/membership/freezes/${freezeId}/cancel`, {})
+    );
+  }
+
+  getMyPayments(): Observable<MyPayment[]> {
+    return this.http.get<MyPayment[]>('/api/customers/me/payments');
+  }
+
+  getMyCheckIns(limit = 200): Observable<MyCheckInsResponse> {
     return this.http.get<MyCheckInsResponse>(`/api/customers/me/check-ins?limit=${limit}`);
   }
 
@@ -71,5 +131,33 @@ export class CustomerDataService {
     return this.http
       .get<MyTrainer>('/api/customers/me/trainer', { observe: 'response' })
       .pipe(map(res => (res.status === 204 ? null : res.body)));
+  }
+
+  getMyProfile(): Observable<MyProfile> {
+    return this.http.get<MyProfile>('/api/customers/me/profile').pipe(
+      tap(p => this.profilePhotoUrl.set(p.photoUrl ? `${p.photoUrl}?v=${Date.now()}` : null))
+    );
+  }
+
+  updateMyProfile(request: UpdateMyProfileRequest): Observable<MyProfile> {
+    return this.auth.withCsrf(this.http.put<MyProfile>('/api/customers/me/profile', request));
+  }
+
+  uploadMyPhoto(file: File): Observable<{ photoUrl: string }> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.auth.withCsrf(this.http.post<{ photoUrl: string }>('/api/customers/me/photo', form)).pipe(
+      tap(res => this.profilePhotoUrl.set(`${res.photoUrl}?v=${Date.now()}`))
+    );
+  }
+
+  deleteMyPhoto(): Observable<void> {
+    return this.auth.withCsrf(this.http.delete<void>('/api/customers/me/photo')).pipe(
+      tap(() => this.profilePhotoUrl.set(null))
+    );
+  }
+
+  changeMyPassword(request: ChangeMyPasswordRequest): Observable<void> {
+    return this.auth.withCsrf(this.http.post<void>('/api/customers/me/password', request));
   }
 }

@@ -1,9 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { AuthService } from '../auth/auth.service';
 import { ThemeService } from '../theme/theme.service';
+import { CustomerDataService } from './customer-data.service';
 import { CustomerColorTheme, CustomerThemeService } from './customer-theme.service';
 
 const SIDEBAR_STORAGE_KEY = 'fithub-customer-sidebar-collapsed';
@@ -14,10 +15,11 @@ const SIDEBAR_STORAGE_KEY = 'fithub-customer-sidebar-collapsed';
   templateUrl: './customer-layout.html',
   styleUrl: './customer-layout.css'
 })
-export class CustomerLayout {
+export class CustomerLayout implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly theme = inject(ThemeService);
   protected readonly customerTheme = inject(CustomerThemeService);
+  protected readonly data = inject(CustomerDataService);
   private readonly router = inject(Router);
 
   protected readonly collapsed = signal(this.readCollapsed());
@@ -26,6 +28,10 @@ export class CustomerLayout {
     const name = this.displayName().trim();
     return name ? name.charAt(0).toUpperCase() : '?';
   });
+
+  ngOnInit() {
+    this.data.getMyProfile().subscribe({ error: () => {} });
+  }
 
   protected toggleSidebar() {
     const next = !this.collapsed();

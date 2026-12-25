@@ -34,7 +34,11 @@
 
     @if (displayName(); as name) {
       <div class="sidebar-user" [attr.title]="collapsed() ? name : null">
-        <span class="user-avatar" aria-hidden="true">{{ userInitial() }}</span>
+        @if (data.profilePhotoUrl(); as photo) {
+          <img class="user-avatar-img" [src]="photo" [alt]="name" />
+        } @else {
+          <span class="user-avatar" aria-hidden="true">{{ userInitial() }}</span>
+        }
         @if (!collapsed()) {
           <span class="user-name">{{ name }}</span>
         }
@@ -194,6 +198,14 @@
           </svg>
         }
       </button>
+
+      <a class="mobile-avatar-link" routerLink="/customer/profile" [attr.aria-label]="'customer.nav.profile' | translate">
+        @if (data.profilePhotoUrl(); as photo) {
+          <img class="user-avatar-img" [src]="photo" [alt]="displayName()" />
+        } @else {
+          <span class="user-avatar" aria-hidden="true">{{ userInitial() }}</span>
+        }
+      </a>
     </header>
 
     <div class="customer-content">

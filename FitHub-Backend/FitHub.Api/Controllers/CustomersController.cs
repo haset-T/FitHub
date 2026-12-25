@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FitHub.Api.Identity;
+using FitHub.Api.Services;
 using FitHub.Application.CustomerMemberships;
 using FitHub.Application.CustomerRecords;
 using FitHub.Application.DiscountOffers;
@@ -59,7 +60,8 @@ public sealed record MyProfileDto(
     string FullName,
     string Phone,
     string Email,
-    string UserName);
+    string UserName,
+    string? PhotoUrl);
 
 public sealed record UpdateMyProfileRequest(
     string? FullName,
@@ -77,7 +79,9 @@ public class CustomersController(
     CustomerMembershipService service,
     FitHubDbContext dbContext,
     UserManager<ApplicationUser> userManager,
-    SignInManager<ApplicationUser> signInManager) : ControllerBase
+    SignInManager<ApplicationUser> signInManager,
+    IWebHostEnvironment env,
+    IConfiguration configuration) : ControllerBase
 {
     [HttpGet("me/memberships")]
     public async Task<ActionResult<IReadOnlyList<MyMembershipDto>>> GetMyMemberships(
@@ -251,7 +255,95 @@ public class CustomersController(
             customer.FullName,
             customer.Phone,
             user.Email ?? customer.Email ?? string.Empty,
-            user.UserName ?? string.Empty));
+            user.UserName ?? string.Empty,
+            string.IsNullOrWhiteSpace(customer.PhotoUrl) ? null : "/api/customers/me/photo"));
+    }
+
+    [HttpGet("me/photo")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetMyPhoto(CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
+        var fileName = await dbContext.CustomerRecords
+            .AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .Select(c => c.PhotoUrl)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var path = CustomerPhotoStorage.ResolvePath(env, configuration, fileName);
+        if (path is null)
+        {
+            return NotFound();
+        }
+
+        return PhysicalFile(path, CustomerPhotoStorage.GetContentType(path));
+    }
+
+    [HttpPost("me/photo")]
+    [RequestSizeLimit(CustomerPhotoStorage.MaxRequestBodyBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = CustomerPhotoStorage.MaxRequestBodyBytes)]
+    public async Task<IActionResult> UploadMyPhoto(
+        IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
+        var customer = await dbContext.CustomerRecords
+            .FirstOrDefaultAsync(c => c.UserId == userId, cancellationToken);
+
+        if (customer is null)
+        {
+            return Problem(detail: "Customer record not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var (fileName, error) = await CustomerPhotoStorage.SaveAsync(env, configuration, file, cancellationToken);
+        if (error is not null || fileName is null)
+        {
+            return Problem(detail: error ?? "Could not save photo.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var previous = customer.PhotoUrl;
+        customer.PhotoUrl = fileName;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        CustomerPhotoStorage.DeleteIfExists(env, configuration, previous);
+
+        return Ok(new { photoUrl = "/api/customers/me/photo" });
+    }
+
+    [HttpDelete("me/photo")]
+    public async Task<IActionResult> DeleteMyPhoto(CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
+        var customer = await dbContext.CustomerRecords
+            .FirstOrDefaultAsync(c => c.UserId == userId, cancellationToken);
+
+        if (customer is null)
+        {
+            return Problem(detail: "Customer record not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var previous = customer.PhotoUrl;
+        customer.PhotoUrl = null;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        CustomerPhotoStorage.DeleteIfExists(env, configuration, previous);
+
+        return NoContent();
     }
 
     [HttpPut("me/profile")]
@@ -320,7 +412,8 @@ public class CustomersController(
             customer.FullName,
             customer.Phone,
             user.Email ?? customer.Email ?? string.Empty,
-            user.UserName ?? string.Empty));
+            user.UserName ?? string.Empty,
+            string.IsNullOrWhiteSpace(customer.PhotoUrl) ? null : "/api/customers/me/photo"));
     }
 
     [HttpPost("me/password")]
