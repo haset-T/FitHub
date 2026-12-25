@@ -79,6 +79,8 @@
       "actionBuy": "Buy Membership",
       "actionPayments": "Payments",
       "actionTrainer": "My Trainer",
+      "actionNeedTrainer": "I need a trainer",
+      "actionEquipment": "Explore equipment",
       "errorMembership": "Could not load your membership.",
       "errorVisits": "Could not load your visit history.",
       "errorTrainer": "Could not load your trainer info.",

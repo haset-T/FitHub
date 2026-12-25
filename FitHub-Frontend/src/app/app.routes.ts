@@ -36,6 +36,7 @@ import { ContactPage } from './public/contact-page';
 import { FaqPage } from './public/faq-page';
 import { PricingPage } from './public/pricing-page';
 import { PublicLayout } from './public/public-layout';
+import { EquipmentPage } from './public/equipment-page';
 import { CheckInPage } from './receptionist/check-in-page';
 import { FaceCheckInPage } from './receptionist/face-check-in-page';
 import { DailyPassPage } from './receptionist/daily-pass-page';
@@ -74,6 +75,7 @@ export const routes: Routes = [
       { path: 'payment-result', component: PaymentResult, canActivate: [customerGuard] },
       { path: 'faq', component: FaqPage },
       { path: 'contact', component: ContactPage },
+      { path: 'equipment', component: EquipmentPage },
       { path: 'register', component: Register },
       { path: 'login', component: Login },
       { path: 'forgot-password', component: ForgotPassword },

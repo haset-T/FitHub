@@ -59,6 +59,7 @@ export class CustomerHome implements OnInit, OnDestroy {
   protected readonly trainerLoading = signal(true);
   protected readonly trainerError = signal(false);
   protected readonly trainer = signal<MyTrainer | null>(null);
+  protected readonly hasPendingTrainerRequest = signal(false);
 
   // Streaks (backend calculated)
   protected readonly streaks = signal<MyStreaks | null>(null);
@@ -306,9 +307,13 @@ export class CustomerHome implements OnInit, OnDestroy {
     this.trainerLoading.set(true);
     this.trainerError.set(false);
 
-    this.data.getMyTrainer().subscribe({
-      next: trainer => {
+    forkJoin({
+      trainer: this.data.getMyTrainer(),
+      requests: this.data.getMyTrainerRequests().pipe(catchError(() => of([])))
+    }).subscribe({
+      next: ({ trainer, requests }) => {
         this.trainer.set(trainer);
+        this.hasPendingTrainerRequest.set((requests ?? []).some(r => r.status === 'Pending'));
         this.trainerLoading.set(false);
       },
       error: () => {
