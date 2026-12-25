@@ -90,6 +90,7 @@ export class CustomerDataService {
   private readonly auth = inject(AuthService);
 
   readonly profilePhotoUrl = signal<string | null>(null);
+  readonly profileFullName = signal<string | null>(null);
 
   getMyMemberships(): Observable<MyMembership[]> {
     return this.http.get<MyMembership[]>('/api/customers/me/memberships');
@@ -135,12 +136,17 @@ export class CustomerDataService {
 
   getMyProfile(): Observable<MyProfile> {
     return this.http.get<MyProfile>('/api/customers/me/profile').pipe(
-      tap(p => this.profilePhotoUrl.set(p.photoUrl ? `${p.photoUrl}?v=${Date.now()}` : null))
+      tap(p => {
+        this.profilePhotoUrl.set(p.photoUrl ? `${p.photoUrl}?v=${Date.now()}` : null);
+        this.profileFullName.set(p.fullName?.trim() || null);
+      })
     );
   }
 
   updateMyProfile(request: UpdateMyProfileRequest): Observable<MyProfile> {
-    return this.auth.withCsrf(this.http.put<MyProfile>('/api/customers/me/profile', request));
+    return this.auth.withCsrf(this.http.put<MyProfile>('/api/customers/me/profile', request)).pipe(
+      tap(p => this.profileFullName.set(p.fullName?.trim() || null))
+    );
   }
 
   uploadMyPhoto(file: File): Observable<{ photoUrl: string }> {

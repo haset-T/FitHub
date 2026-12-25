@@ -60,6 +60,10 @@ export class CustomerHome implements OnInit, OnDestroy {
   private countTimer: ReturnType<typeof setInterval> | null = null;
 
   protected readonly customerName = computed(() => {
+    const saved = this.data.profileFullName()?.trim();
+    if (saved) {
+      return saved.split(/\s+/)[0];
+    }
     const fullName = this.freeze()?.customerFullName?.trim();
     if (fullName) {
       return fullName.split(/\s+/)[0];

@@ -23,7 +23,9 @@ export class CustomerLayout implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly collapsed = signal(this.readCollapsed());
-  protected readonly displayName = computed(() => this.auth.user()?.userName ?? '');
+  protected readonly displayName = computed(
+    () => this.data.profileFullName() || this.auth.user()?.userName || ''
+  );
   protected readonly userInitial = computed(() => {
     const name = this.displayName().trim();
     return name ? name.charAt(0).toUpperCase() : '?';
