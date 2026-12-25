@@ -19,6 +19,8 @@
 }
 
 .slim-inner {
+  max-width: 1200px;
+  margin: 0 auto;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -329,3 +331,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Logo sits on the right, next to the profile photo */
+.customer-slim-header .slim-inner { display: flex; align-items: center; justify-content: flex-start; gap: 16px; }
+.customer-slim-header .slim-inner > * { margin: 0; }
+.customer-slim-header .slim-inner > .slim-back-btn { margin-right: auto; }

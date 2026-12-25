@@ -63,6 +63,7 @@ export class PublicTrainersPage implements OnInit {
 
   // Modal / bottom sheet
   protected readonly selectedTrainer = signal<PublicTrainer | null>(null);
+  protected readonly filtersOpen = signal(false);
   protected readonly minDate = this.formatDateOffset(0);
   protected readonly maxDate = this.formatDateOffset(3);
   protected startDate = this.minDate;
@@ -129,6 +130,15 @@ export class PublicTrainersPage implements OnInit {
       (this.minExpFilter() !== null && (this.minExpFilter() ?? 0) > 0)
     )
   );
+
+  protected readonly extraFilterCount = computed(() => {
+    let n = 0;
+    if (this.shiftDayFilter()) n++;
+    if (this.availabilityFilter() !== 'all') n++;
+    if (this.genderFilter()) n++;
+    if (this.minExpFilter() !== null && (this.minExpFilter() ?? 0) > 0) n++;
+    return n;
+  });
 
   protected readonly canRequestSelected = computed(() => {
     const t = this.selectedTrainer();

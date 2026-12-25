@@ -1,195 +1,295 @@
 <div class="trainers-page">
-  <section class="trainers-hero">
-    <div class="container hero-inner">
-      <p class="eyebrow">{{ 'public.trainers.eyebrow' | translate }}</p>
-      <h1>{{ 'public.trainers.title' | translate }}</h1>
-      <p class="hero-sub">{{ 'public.trainers.subtitle' | translate }}</p>
-    </div>
-  </section>
+  <div class="shell-container">
+    <!-- Hero Banner -->
+    <section class="hero-banner">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-content">
+        <div class="hero-top">
+          <span class="hero-eyebrow">{{ 'public.trainers.eyebrow' | translate }}</span>
+          <div class="hero-stats">
+            <span class="stat-pill">
+              <strong>{{ trainers().length }}</strong>
+              <span>{{ 'public.trainers.resultsCount' | translate }}</span>
+            </span>
+            <span class="stat-pill">
+              <strong>{{ specialtyOptions().length }}</strong>
+              <span>{{ 'public.trainers.specialtiesCount' | translate }}</span>
+            </span>
+          </div>
+        </div>
 
-  <section class="container trainers-content">
-    <!-- Filters -->
-    <div class="filters-bar" role="search">
-      <div class="search-wrap">
-        <input
-          type="search"
-          class="filter-control search-input"
-          [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)"
-          [placeholder]="'public.trainers.searchPlaceholder' | translate"
-          [attr.aria-label]="'public.trainers.searchPlaceholder' | translate"
-        />
+        <h1>{{ 'public.trainers.title' | translate }}</h1>
+        <p class="hero-sub">{{ 'public.trainers.subtitle' | translate }}</p>
+
+        <div class="hero-search-row" role="search">
+          <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="20" y1="20" x2="16.2" y2="16.2" />
+            </svg>
+            <input
+              type="search"
+              class="hero-search-input"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              [placeholder]="'public.trainers.searchPlaceholder' | translate"
+              [attr.aria-label]="'public.trainers.searchPlaceholder' | translate"
+            />
+          </div>
+
+          <button
+            type="button"
+            class="filters-trigger-btn"
+            [class.has-active]="extraFilterCount() > 0"
+            (click)="filtersOpen.set(true)"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="7" y1="12" x2="17" y2="12" />
+              <line x1="10" y1="18" x2="14" y2="18" />
+            </svg>
+            <span>{{ 'public.trainers.filtersBtn' | translate }}</span>
+            @if (extraFilterCount() > 0) {
+              <span class="filter-count-badge">{{ extraFilterCount() }}</span>
+            }
+          </button>
+        </div>
       </div>
+    </section>
 
-      <select
-        class="filter-control"
-        [ngModel]="specialtyFilter()"
-        (ngModelChange)="specialtyFilter.set($event)"
-        [attr.aria-label]="'public.trainers.filterSpecialty' | translate"
+    <!-- Specialty Chips -->
+    <section class="chips-bar" [attr.aria-label]="'public.trainers.filterSpecialty' | translate">
+      <button
+        type="button"
+        class="specialty-chip"
+        [class.active]="!specialtyFilter()"
+        (click)="specialtyFilter.set('')"
       >
-        <option value="">{{ 'public.trainers.allSpecialties' | translate }}</option>
-        @for (spec of specialtyOptions(); track spec) {
-          <option [value]="spec">{{ spec }}</option>
-        }
-      </select>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+        </svg>
+        <span>{{ 'public.trainers.allSpecialties' | translate }}</span>
+      </button>
 
-      <select
-        class="filter-control"
-        [ngModel]="shiftDayFilter()"
-        (ngModelChange)="shiftDayFilter.set($event)"
-        [attr.aria-label]="'public.trainers.filterShift' | translate"
-      >
-        <option value="">{{ 'public.trainers.allDays' | translate }}</option>
-        @for (day of dayOptions; track day) {
-          <option [value]="day">{{ day }}</option>
-        }
-      </select>
-
-      <select
-        class="filter-control"
-        [ngModel]="availabilityFilter()"
-        (ngModelChange)="availabilityFilter.set($event)"
-        [attr.aria-label]="'public.trainers.filterAvailability' | translate"
-      >
-        <option value="all">{{ 'public.trainers.availabilityAll' | translate }}</option>
-        <option value="available">{{ 'public.trainers.available' | translate }}</option>
-        <option value="full">{{ 'public.trainers.full' | translate }}</option>
-      </select>
-
-      <select
-        class="filter-control"
-        [ngModel]="genderFilter()"
-        (ngModelChange)="genderFilter.set($event)"
-        [attr.aria-label]="'public.trainers.filterGender' | translate"
-      >
-        <option value="">{{ 'public.trainers.allGenders' | translate }}</option>
-        <option value="Male">{{ 'public.trainers.male' | translate }}</option>
-        <option value="Female">{{ 'public.trainers.female' | translate }}</option>
-      </select>
-
-      <input
-        type="number"
-        min="0"
-        max="60"
-        class="filter-control exp-input"
-        [ngModel]="minExpFilter()"
-        (ngModelChange)="minExpFilter.set($event === '' || $event === null ? null : +$event)"
-        [placeholder]="'public.trainers.minExpPlaceholder' | translate"
-        [attr.aria-label]="'public.trainers.minExpPlaceholder' | translate"
-      />
+      @for (spec of specialtyOptions(); track spec) {
+        <button
+          type="button"
+          class="specialty-chip"
+          [class.active]="specialtyFilter() === spec"
+          (click)="specialtyFilter.set(specialtyFilter() === spec ? '' : spec)"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2" />
+          </svg>
+          <span>{{ spec }}</span>
+        </button>
+      }
 
       @if (hasActiveFilters()) {
-        <button type="button" class="clear-btn" (click)="clearFilters()">
+        <button type="button" class="clear-inline-btn" (click)="clearFilters()">
           {{ 'public.trainers.clearFilters' | translate }}
         </button>
       }
-    </div>
+    </section>
 
-    <!-- States -->
-    @if (loading()) {
-      <div class="trainer-grid" aria-busy="true">
-        @for (i of [1, 2, 3, 4]; track i) {
-          <div class="trainer-card skeleton-card">
-            <div class="sk-row">
-              <div class="sk-avatar"></div>
-              <div class="sk-lines">
+    <!-- States & Cards Grid -->
+    <section class="trainers-content">
+      @if (loading()) {
+        <div class="trainer-grid" aria-busy="true">
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+            <div class="trainer-card skeleton-card">
+              <div class="sk-photo"></div>
+              <div class="sk-body">
                 <div class="sk-line w-60"></div>
                 <div class="sk-line w-40"></div>
+                <div class="sk-line w-100"></div>
               </div>
             </div>
-            <div class="sk-line w-100"></div>
-            <div class="sk-line w-80"></div>
-          </div>
-        }
-      </div>
-    } @else if (loadError()) {
-      <div class="state-card error" role="alert">
-        <p>{{ 'public.trainers.loadError' | translate }}</p>
-        <button type="button" class="pill-btn accent-btn" (click)="loadTrainers()">
-          {{ 'public.trainers.retry' | translate }}
+          }
+        </div>
+      } @else if (loadError()) {
+        <div class="state-card error" role="alert">
+          <p>{{ 'public.trainers.loadError' | translate }}</p>
+          <button type="button" class="cta-btn" (click)="loadTrainers()">
+            {{ 'public.trainers.retry' | translate }}
+          </button>
+        </div>
+      } @else if (filteredTrainers().length === 0) {
+        <div class="state-card">
+          <h3>{{ 'public.trainers.emptyTitle' | translate }}</h3>
+          <p>{{ 'public.trainers.emptyDesc' | translate }}</p>
+          @if (hasActiveFilters()) {
+            <button type="button" class="cta-btn outline" (click)="clearFilters()">
+              {{ 'public.trainers.clearFilters' | translate }}
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="trainer-grid">
+          @for (t of filteredTrainers(); track t.id; let idx = $index) {
+            <article
+              class="trainer-card"
+              [style.--i]="idx"
+              role="button"
+              tabindex="0"
+              (click)="openTrainer(t)"
+              (keydown.enter)="openTrainer(t)"
+              (keydown.space)="openTrainer(t); $event.preventDefault()"
+            >
+              <div class="card-media">
+                @if (t.photoUrl) {
+                  <img class="card-photo" [src]="t.photoUrl" [alt]="t.fullName" loading="lazy" />
+                } @else {
+                  <div class="card-initials" aria-hidden="true">
+                    <span>{{ initialsFor(t.fullName) }}</span>
+                  </div>
+                }
+
+                <span class="status-badge" [class.full]="t.isFull">
+                  {{ (t.isFull ? 'public.trainers.full' : 'public.trainers.available') | translate }}
+                </span>
+
+                <div class="media-overlay">
+                  <h2>{{ t.fullName }}</h2>
+                  <p class="overlay-spec">
+                    {{ t.certification || ('public.trainers.defaultSpecialty' | translate) }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="card-body">
+                <div class="meta-row">
+                  <span class="exp-text">
+                    {{ 'public.trainers.yearsExp' | translate: { years: t.yearsOfExperience } }}
+                  </span>
+                  <span class="meta-dot" aria-hidden="true">&middot;</span>
+                  <span class="exp-text">{{ t.gender }}</span>
+                </div>
+
+                @if (t.shifts.length > 0) {
+                  <div class="shift-chips">
+                    @for (s of t.shifts.slice(0, 3); track s.id) {
+                      <span class="shift-chip">
+                        {{ shortDay(s.dayOfWeek) }} {{ s.startTime.slice(0, 5) }}&ndash;{{ s.endTime.slice(0, 5) }}
+                      </span>
+                    }
+                    @if (t.shifts.length > 3) {
+                      <span class="shift-chip more">+{{ t.shifts.length - 3 }}</span>
+                    }
+                  </div>
+                }
+
+                <div class="card-foot">
+                  <div class="fee-wrap">
+                    <strong class="fee">{{ t.monthlyFee | number: '1.0-0' }} ETB</strong>
+                    <span class="fee-unit">/ {{ 'public.trainers.per30Days' | translate }}</span>
+                  </div>
+                  <button type="button" class="card-cta" [class.is-full]="t.isFull">
+                    {{ (t.isFull ? 'public.trainers.viewDetails' : 'public.trainers.chooseTrainer') | translate }}
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- Filters Panel / Bottom Sheet on Phones -->
+  @if (filtersOpen()) {
+    <div class="modal-backdrop" (click)="filtersOpen.set(false)" role="presentation">
+      <div
+        class="modal-sheet filters-sheet"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="'public.trainers.filtersBtn' | translate"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <button
+          type="button"
+          class="modal-close"
+          (click)="filtersOpen.set(false)"
+          [attr.aria-label]="'public.trainers.close' | translate"
+        >
+          &times;
         </button>
-      </div>
-    } @else if (filteredTrainers().length === 0) {
-      <div class="state-card">
-        <h3>{{ 'public.trainers.emptyTitle' | translate }}</h3>
-        <p>{{ 'public.trainers.emptyDesc' | translate }}</p>
-        @if (hasActiveFilters()) {
-          <button type="button" class="pill-btn outline-btn" (click)="clearFilters()">
+
+        <h2 class="sheet-title">{{ 'public.trainers.filtersBtn' | translate }}</h2>
+
+        <div class="filter-panel-grid">
+          <label class="panel-field">
+            <span>{{ 'public.trainers.filterShift' | translate }}</span>
+            <select
+              class="panel-control"
+              [ngModel]="shiftDayFilter()"
+              (ngModelChange)="shiftDayFilter.set($event)"
+            >
+              <option value="">{{ 'public.trainers.allDays' | translate }}</option>
+              @for (day of dayOptions; track day) {
+                <option [value]="day">{{ day }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="panel-field">
+            <span>{{ 'public.trainers.filterAvailability' | translate }}</span>
+            <select
+              class="panel-control"
+              [ngModel]="availabilityFilter()"
+              (ngModelChange)="availabilityFilter.set($event)"
+            >
+              <option value="all">{{ 'public.trainers.availabilityAll' | translate }}</option>
+              <option value="available">{{ 'public.trainers.available' | translate }}</option>
+              <option value="full">{{ 'public.trainers.full' | translate }}</option>
+            </select>
+          </label>
+
+          <label class="panel-field">
+            <span>{{ 'public.trainers.filterGender' | translate }}</span>
+            <select
+              class="panel-control"
+              [ngModel]="genderFilter()"
+              (ngModelChange)="genderFilter.set($event)"
+            >
+              <option value="">{{ 'public.trainers.allGenders' | translate }}</option>
+              <option value="Male">{{ 'public.trainers.male' | translate }}</option>
+              <option value="Female">{{ 'public.trainers.female' | translate }}</option>
+            </select>
+          </label>
+
+          <label class="panel-field">
+            <span>{{ 'public.trainers.minExpPlaceholder' | translate }}</span>
+            <input
+              type="number"
+              min="0"
+              max="60"
+              class="panel-control"
+              [ngModel]="minExpFilter()"
+              (ngModelChange)="minExpFilter.set($event === '' || $event === null ? null : +$event)"
+              placeholder="0"
+            />
+          </label>
+        </div>
+
+        <div class="action-row sheet-actions">
+          <button type="button" class="cta-btn outline" (click)="clearFilters()">
             {{ 'public.trainers.clearFilters' | translate }}
           </button>
-        }
+          <button type="button" class="cta-btn" (click)="filtersOpen.set(false)">
+            {{ 'public.trainers.applyFilters' | translate }}
+          </button>
+        </div>
       </div>
-    } @else {
-      <div class="results-meta">
-        <span>{{ filteredTrainers().length }} {{ 'public.trainers.resultsCount' | translate }}</span>
-      </div>
+    </div>
+  }
 
-      <div class="trainer-grid">
-        @for (t of filteredTrainers(); track t.id) {
-          <article
-            class="trainer-card"
-            role="button"
-            tabindex="0"
-            (click)="openTrainer(t)"
-            (keydown.enter)="openTrainer(t)"
-            (keydown.space)="openTrainer(t); $event.preventDefault()"
-          >
-            <div class="card-head">
-              @if (t.photoUrl) {
-                <img class="trainer-photo" [src]="t.photoUrl" [alt]="t.fullName" loading="lazy" />
-              } @else {
-                <span class="trainer-avatar" aria-hidden="true">{{ initialsFor(t.fullName) }}</span>
-              }
-              <div class="card-identity">
-                <div class="name-row">
-                  <h2>{{ t.fullName }}</h2>
-                  <span class="status-badge" [class.full]="t.isFull">
-                    {{ (t.isFull ? 'public.trainers.full' : 'public.trainers.available') | translate }}
-                  </span>
-                </div>
-                <p class="specialty">{{ t.certification || ('public.trainers.defaultSpecialty' | translate) }}</p>
-                <p class="exp">
-                  {{ 'public.trainers.yearsExp' | translate: { years: t.yearsOfExperience } }}
-                  &middot; {{ t.gender }}
-                </p>
-              </div>
-            </div>
-
-            @if (t.bio) {
-              <p class="bio-excerpt">{{ t.bio }}</p>
-            }
-
-            @if (t.shifts.length > 0) {
-              <div class="shift-chips">
-                @for (s of t.shifts.slice(0, 3); track s.id) {
-                  <span class="shift-chip">
-                    {{ shortDay(s.dayOfWeek) }} {{ s.startTime.slice(0, 5) }}&ndash;{{ s.endTime.slice(0, 5) }}
-                  </span>
-                }
-                @if (t.shifts.length > 3) {
-                  <span class="shift-chip more">+{{ t.shifts.length - 3 }}</span>
-                }
-              </div>
-            }
-
-            <div class="card-foot">
-              <strong class="fee">
-                {{ t.monthlyFee | number: '1.2-2' }} ETB
-                <span class="fee-unit">/ {{ 'public.trainers.per30Days' | translate }}</span>
-              </strong>
-              <span class="view-cta">{{ 'public.trainers.viewDetails' | translate }} &rarr;</span>
-            </div>
-          </article>
-        }
-      </div>
-    }
-  </section>
-
-  <!-- Detail Modal / Mobile Bottom Sheet -->
+  <!-- Trainer Detail Modal / Bottom Sheet -->
   @if (selectedTrainer(); as t) {
     <div class="modal-backdrop" (click)="closeModal()" role="presentation">
       <div
-        class="modal-sheet"
+        class="modal-sheet detail-sheet"
         role="dialog"
         aria-modal="true"
         [attr.aria-label]="t.fullName"
@@ -198,26 +298,28 @@
         <div class="sheet-handle" aria-hidden="true"></div>
         <button
           type="button"
-          class="modal-close"
+          class="modal-close on-media"
           (click)="closeModal()"
           [attr.aria-label]="'public.trainers.close' | translate"
         >
           &times;
         </button>
 
-        <div class="modal-header">
+        <div class="modal-media">
           @if (t.photoUrl) {
             <img class="modal-photo" [src]="t.photoUrl" [alt]="t.fullName" />
           } @else {
-            <span class="modal-avatar" aria-hidden="true">{{ initialsFor(t.fullName) }}</span>
+            <div class="card-initials modal-initials" aria-hidden="true">
+              <span>{{ initialsFor(t.fullName) }}</span>
+            </div>
           }
-          <div class="modal-title-block">
-            <span class="status-badge" [class.full]="t.isFull">
-              {{ (t.isFull ? 'public.trainers.full' : 'public.trainers.available') | translate }}
-            </span>
+          <span class="status-badge" [class.full]="t.isFull">
+            {{ (t.isFull ? 'public.trainers.full' : 'public.trainers.available') | translate }}
+          </span>
+          <div class="media-overlay">
             <h2>{{ t.fullName }}</h2>
-            <p class="specialty">{{ t.certification }}</p>
-            <p class="exp">
+            <p class="overlay-spec">
+              {{ t.certification }} &middot;
               {{ 'public.trainers.yearsExp' | translate: { years: t.yearsOfExperience } }}
               &middot; {{ t.gender }}
             </p>
@@ -253,20 +355,19 @@
             <strong>{{ t.monthlyFee | number: '1.2-2' }} ETB / {{ 'public.trainers.per30Days' | translate }}</strong>
           </div>
 
-          <!-- Action area based on auth state -->
           @if (!isLoggedIn()) {
             <div class="notice-box info">
               <p>{{ 'public.trainers.loginPrompt' | translate }}</p>
               <div class="action-row">
                 <a
-                  class="pill-btn accent-btn"
+                  class="cta-btn"
                   routerLink="/login"
                   [queryParams]="{ returnUrl: returnUrlForSelected() }"
                 >
                   {{ 'public.trainers.logIn' | translate }}
                 </a>
                 <a
-                  class="pill-btn outline-btn"
+                  class="cta-btn outline"
                   routerLink="/register"
                   [queryParams]="{ returnUrl: returnUrlForSelected() }"
                 >
@@ -288,28 +389,28 @@
               <p class="muted">
                 {{ req.requestedStartDate | date: 'MMM d, y' }} &rarr; {{ req.periodEndDate | date: 'MMM d, y' }}
               </p>
-              <a class="pill-btn accent-btn" routerLink="/customer/trainer">
+              <a class="cta-btn" routerLink="/customer/trainer">
                 {{ 'public.trainers.goToMyTrainer' | translate }}
               </a>
             </div>
           } @else if (currentTrainer()) {
             <div class="notice-box warn">
               <p>{{ 'public.trainers.existingTrainerMsg' | translate }}</p>
-              <a class="pill-btn outline-btn" routerLink="/customer/trainer">
+              <a class="cta-btn outline" routerLink="/customer/trainer">
                 {{ 'public.trainers.goToMyTrainer' | translate }}
               </a>
             </div>
           } @else if (pendingRequest()) {
             <div class="notice-box warn">
               <p>{{ 'public.trainers.pendingRequestMsg' | translate }}</p>
-              <a class="pill-btn outline-btn" routerLink="/customer/trainer">
+              <a class="cta-btn outline" routerLink="/customer/trainer">
                 {{ 'public.trainers.goToMyTrainer' | translate }}
               </a>
             </div>
           } @else if (!hasActiveMembership() && !customerLoading()) {
             <div class="notice-box warn">
               <p>{{ 'public.trainers.noMembershipMsg' | translate }}</p>
-              <a class="pill-btn accent-btn" routerLink="/customer/buy">
+              <a class="cta-btn" routerLink="/customer/buy">
                 {{ 'public.trainers.getMembership' | translate }}
               </a>
             </div>
@@ -323,7 +424,7 @@
                 <span>{{ 'public.trainers.startDateLabel' | translate }}</span>
                 <input
                   type="date"
-                  class="filter-control"
+                  class="panel-control"
                   [min]="minDate"
                   [max]="maxDate"
                   [(ngModel)]="startDate"
@@ -348,7 +449,7 @@
               <div class="action-row pay-actions">
                 <button
                   type="button"
-                  class="pill-btn accent-btn"
+                  class="cta-btn"
                   [disabled]="submitting()"
                   (click)="onChapaClick()"
                 >
@@ -356,7 +457,7 @@
                 </button>
                 <button
                   type="button"
-                  class="pill-btn outline-btn"
+                  class="cta-btn outline"
                   [disabled]="submitting()"
                   (click)="submitDeskRequest()"
                 >
