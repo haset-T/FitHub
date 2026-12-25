@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, forkJoin, of } from 'rxjs';
 
@@ -16,7 +17,7 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 
 @Component({
   selector: 'app-customer-trainer',
-  imports: [TranslatePipe, DatePipe, DecimalPipe, FormsModule],
+  imports: [TranslatePipe, DatePipe, DecimalPipe, FormsModule, RouterLink],
   template: `
     <div class="customer-page-header reveal" style="--i: 0">
       <h1>{{ 'customer.trainer.title' | translate }}</h1>
@@ -117,91 +118,15 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
           </section>
         }
 
-        <!-- Browse Trainers -->
-        <section class="browse-section reveal" style="--i: 2">
-          <div class="browse-head">
-            <h2>Browse Trainers</h2>
-            <input
-              type="search"
-              class="filter-input"
-              [(ngModel)]="specialtyFilter"
-              placeholder="Filter by specialty..."
-              (ngModelChange)="filterChanged()"
-            />
+        <!-- Link to public trainers directory -->
+        <section class="customer-card browse-cta-card reveal" style="--i: 2">
+          <div>
+            <h2>{{ 'public.trainers.title' | translate }}</h2>
+            <p class="muted">{{ 'public.trainers.browseFromMyTrainer' | translate }}</p>
           </div>
-
-          @if (filteredTrainers().length === 0) {
-            <div class="customer-card empty-card">
-              <h3>No trainers match</h3>
-              <p>{{ 'customer.trainer.emptyDesc' | translate }}</p>
-            </div>
-          } @else {
-            <div class="trainer-grid">
-              @for (opt of filteredTrainers(); track opt.id) {
-                <article class="customer-card option-card" [class.is-selected]="selectedTrainerId() === opt.id">
-                  <div class="opt-top">
-                    @if (opt.photoUrl) {
-                      <img class="opt-photo" [src]="opt.photoUrl" [alt]="opt.fullName" />
-                    } @else {
-                      <span class="opt-avatar" aria-hidden="true">{{ initialsFor(opt.fullName) }}</span>
-                    }
-                    <div class="opt-info">
-                      <strong>{{ opt.fullName }}</strong>
-                      <span class="opt-spec">{{ opt.certification || 'Personal Trainer' }}</span>
-                      <span class="opt-exp">{{ opt.yearsOfExperience }} yrs exp</span>
-                    </div>
-                  </div>
-
-                  <div class="opt-meta">
-                    <span class="pill" [class.full]="opt.isFull">
-                      {{ opt.isFull ? 'Full' : opt.activeClientCount + '/' + opt.maxClients + ' clients' }}
-                    </span>
-                    <strong class="opt-fee">{{ opt.monthlyFee | number: '1.2-2' }} ETB / 30 days</strong>
-                  </div>
-
-                  @if (opt.shifts.length > 0) {
-                    <p class="opt-shifts">
-                      @for (s of opt.shifts.slice(0, 3); track s.id; let last = $last) {
-                        <span>{{ formatDay(s.dayOfWeek).slice(0, 3) }} {{ s.startTime.slice(0, 5) }}&ndash;{{ s.endTime.slice(0, 5) }}</span>@if (!last) {<span> &middot; </span>}
-                      }
-                    </p>
-                  }
-
-                  @if (!pendingRequest()) {
-                    <button
-                      type="button"
-                      class="select-btn"
-                      [disabled]="opt.isFull || submitting()"
-                      (click)="selectTrainer(opt.id)"
-                    >
-                      {{ opt.isFull ? 'Currently Full' : (selectedTrainerId() === opt.id ? 'Selected' : 'Choose Trainer') }}
-                    </button>
-                  }
-                </article>
-              }
-            </div>
-          }
-
-          @if (selectedTrainer() && !pendingRequest()) {
-            <div class="customer-card checkout-card reveal" style="--i: 1">
-              <h3>Confirm Trainer Request — {{ selectedTrainer()!.fullName }}</h3>
-              <p class="freeze-warn">
-                Note: Freezing your gym membership does not automatically pause a 30-day trainer subscription.
-              </p>
-              <label class="date-label">
-                <span>Start date (today to 3 days ahead)</span>
-                <input type="date" [min]="minDate" [max]="maxDate" [(ngModel)]="startDate" [disabled]="submitting()" />
-              </label>
-              <div class="btn-row">
-                <button type="button" class="primary-btn" [disabled]="submitting()" (click)="submitDeskRequest()">
-                  {{ submitting() ? 'Sending request...' : 'Pay at the desk' }}
-                </button>
-                <button type="button" class="ghost-btn" [disabled]="submitting()" (click)="selectedTrainerId.set(null)">
-                  Cancel
-                </button>
-              </div>
-            </div>
-          }
+          <a class="primary-btn browse-link-btn" routerLink="/trainers">
+            {{ 'public.trainers.browseAllBtn' | translate }} &rarr;
+          </a>
         </section>
       }
     }
@@ -226,6 +151,10 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
     .ref-code { font-family: monospace; font-size: 1.05rem; color: var(--c-accent); padding: 4px 10px; border-radius: 8px; background: var(--c-accent-soft); }
     .pending-meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.88rem; color: var(--c-muted); }
     .pending-meta strong { color: var(--c-text); }
+    .browse-cta-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    .browse-cta-card h2 { margin: 0 0 4px; font-size: 1.15rem; font-weight: 800; color: var(--c-text); }
+    .browse-cta-card p { margin: 0; font-size: 0.9rem; }
+    .browse-link-btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
     .browse-section { display: flex; flex-direction: column; gap: 14px; }
     .browse-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .browse-head h2 { margin: 0; font-size: 1.15rem; font-weight: 800; color: var(--c-text); }

@@ -1,4 +1,5 @@
 using FitHub.Api.Identity;
+using FitHub.Application.DiscountOffers;
 using FitHub.Domain.Entities;
 using FitHub.Persistence;
 using FitHub.Persistence.Identity;
@@ -110,8 +111,25 @@ public class TrainersController(
             }
         }
 
+        var today = DiscountOfferService.TodayEthiopia();
+        var fee = await dbContext.TrainerFeeSettings
+            .AsNoTracking()
+            .Where(f => f.Id == 1)
+            .Select(f => (decimal?)f.MonthlyFee)
+            .FirstOrDefaultAsync(cancellationToken) ?? 0m;
+
         var items = await query
             .OrderBy(x => x.FullName)
+            .Select(x => new
+            {
+                x.Trainer,
+                x.FullName,
+                IsFull = dbContext.TrainerAssignments.Count(a =>
+                    a.TrainerProfileId == x.Trainer.Id &&
+                    a.EndDate == null &&
+                    a.StartDate <= today &&
+                    (a.PeriodEndDate == null || a.PeriodEndDate >= today)) >= TrainerProfile.MaxClientsPerTrainer
+            })
             .ToListAsync(cancellationToken);
 
         var result = items.Select(x => new PublicTrainerDto(
@@ -126,7 +144,9 @@ public class TrainersController(
                 .OrderBy(s => s.DayOfWeek)
                 .ThenBy(s => s.StartTime)
                 .Select(s => new TrainerShiftDto(s.Id, s.DayOfWeek, s.StartTime, s.EndTime))
-                .ToList()))
+                .ToList(),
+            x.IsFull,
+            fee))
             .ToList();
 
         return Ok(result);

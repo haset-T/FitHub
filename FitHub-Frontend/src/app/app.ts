@@ -39,6 +39,8 @@ export class App implements OnInit {
       path === '/' ||
       path === '/about' ||
       path === '/pricing' ||
+      path === '/trainers' ||
+      path === '/equipment' ||
       path === '/faq' ||
       path === '/contact' ||
       path === '/register' ||

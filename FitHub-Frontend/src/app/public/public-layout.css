@@ -4,6 +4,57 @@
   flex-direction: column;
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
   color: var(--text);
+  background: var(--background);
+}
+
+.public-shell[data-customer-theme] {
+  background:
+    radial-gradient(circle at 8% 0%, var(--glow), transparent 36%),
+    radial-gradient(circle at 92% 95%, color-mix(in srgb, var(--glow) 60%, transparent), transparent 38%),
+    var(--background);
+}
+
+.customer-slim-header {
+  height: 60px;
+}
+
+.slim-inner {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.slim-back-btn {
+  justify-self: start;
+  padding: 6px 14px;
+  font-size: 0.88rem;
+}
+
+.slim-profile-link {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.slim-avatar-img,
+.slim-avatar-fallback {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 2px solid var(--accent);
+}
+
+.slim-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 0.92rem;
 }
 
 .public-main {

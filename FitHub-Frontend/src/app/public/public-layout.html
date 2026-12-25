@@ -1,6 +1,34 @@
-<div class="public-shell">
-  <header class="public-header">
-    <div class="header-inner">
+<div
+  class="public-shell"
+  [attr.data-customer-theme]="auth.isCustomer() ? customerTheme.colorTheme() : null"
+  [attr.data-mode]="themes.theme()"
+>
+  <header class="public-header" [class.customer-slim-header]="auth.isCustomer()">
+    @if (auth.isCustomer()) {
+      <div class="header-inner slim-inner">
+        <a class="pill-btn outline-btn slim-back-btn" routerLink="/customer/home">
+          &larr; Dashboard
+        </a>
+
+        <a class="brand-logo" routerLink="/customer/home">
+          <span>FIT</span><span class="brand-accent">HUB</span>
+        </a>
+
+        <a
+          class="slim-profile-link"
+          routerLink="/customer/profile"
+          aria-label="Profile"
+          title="Profile"
+        >
+          @if (customerData.profilePhotoUrl(); as photo) {
+            <img class="slim-avatar-img" [src]="photo" alt="Profile" />
+          } @else {
+            <span class="slim-avatar-fallback" aria-hidden="true">{{ customerInitial() }}</span>
+          }
+        </a>
+      </div>
+    } @else {
+      <div class="header-inner">
       <a class="brand-logo" routerLink="/" (click)="closeMenu()">
         <span>FIT</span><span class="brand-accent">HUB</span>
       </a>
@@ -9,6 +37,7 @@
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
         <a routerLink="/about" routerLinkActive="active">About</a>
         <a routerLink="/pricing" routerLinkActive="active">Packages</a>
+        <a routerLink="/trainers" routerLinkActive="active">Trainers</a>
         <a routerLink="/faq" routerLinkActive="active">FAQ</a>
         <a routerLink="/contact" routerLinkActive="active">Contact</a>
       </nav>
@@ -45,7 +74,9 @@
             <a class="nav-link-btn" routerLink="/login">Log in</a>
             <a class="pill-btn accent-btn" routerLink="/register">Join now</a>
           } @else {
-            @if (isStaff()) {
+            @if (auth.isCustomer()) {
+              <a class="pill-btn accent-btn" routerLink="/customer/home">Dashboard</a>
+            } @else if (isStaff()) {
               <a class="nav-link-btn" routerLink="/reception">My account</a>
             }
             <button type="button" class="pill-btn outline-btn" (click)="logOut()">Log out</button>
@@ -70,6 +101,7 @@
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">Home</a>
           <a routerLink="/about" routerLinkActive="active" (click)="closeMenu()">About</a>
           <a routerLink="/pricing" routerLinkActive="active" (click)="closeMenu()">Packages</a>
+          <a routerLink="/trainers" routerLinkActive="active" (click)="closeMenu()">Trainers</a>
           <a routerLink="/faq" routerLinkActive="active" (click)="closeMenu()">FAQ</a>
           <a routerLink="/contact" routerLinkActive="active" (click)="closeMenu()">Contact</a>
         </nav>
@@ -79,13 +111,16 @@
             <a class="pill-btn outline-btn" routerLink="/login" (click)="closeMenu()">Log in</a>
             <a class="pill-btn accent-btn" routerLink="/register" (click)="closeMenu()">Join now</a>
           } @else {
-            @if (isStaff()) {
+            @if (auth.isCustomer()) {
+              <a class="pill-btn accent-btn" routerLink="/customer/home" (click)="closeMenu()">Dashboard</a>
+            } @else if (isStaff()) {
               <a class="pill-btn outline-btn" routerLink="/reception" (click)="closeMenu()">My account</a>
             }
             <button type="button" class="pill-btn outline-btn" (click)="logOut()">Log out</button>
           }
         </div>
       </div>
+    }
     }
   </header>
 
@@ -107,6 +142,7 @@
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
         <a routerLink="/about" routerLinkActive="active">About</a>
         <a routerLink="/pricing" routerLinkActive="active">Packages</a>
+        <a routerLink="/trainers" routerLinkActive="active">Trainers</a>
         <a routerLink="/faq" routerLinkActive="active">FAQ</a>
         <a routerLink="/contact" routerLinkActive="active">Contact</a>
       </div>
@@ -117,7 +153,9 @@
           <a routerLink="/login">Log in</a>
           <a routerLink="/register">Join now</a>
         } @else {
-          @if (isStaff()) {
+          @if (auth.isCustomer()) {
+            <a routerLink="/customer/home">Dashboard</a>
+          } @else if (isStaff()) {
             <a routerLink="/reception">My account</a>
           }
           <button type="button" class="footer-link-btn" (click)="logOut()">Log out</button>

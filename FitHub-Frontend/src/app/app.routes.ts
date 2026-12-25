@@ -36,6 +36,7 @@ import { ContactPage } from './public/contact-page';
 import { FaqPage } from './public/faq-page';
 import { PricingPage } from './public/pricing-page';
 import { PublicLayout } from './public/public-layout';
+import { PublicTrainersPage } from './public/trainers-page';
 import { EquipmentPage } from './public/equipment-page';
 import { CheckInPage } from './receptionist/check-in-page';
 import { FaceCheckInPage } from './receptionist/face-check-in-page';
@@ -72,6 +73,7 @@ export const routes: Routes = [
       { path: '', component: Landing, pathMatch: 'full' },
       { path: 'about', component: AboutPage },
       { path: 'pricing', component: PricingPage },
+      { path: 'trainers', component: PublicTrainersPage },
       { path: 'payment-result', component: PaymentResult, canActivate: [customerGuard] },
       { path: 'faq', component: FaqPage },
       { path: 'contact', component: ContactPage },

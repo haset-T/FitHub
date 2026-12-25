@@ -137,7 +137,8 @@
   padding: 0;
 }
 
-.page.page-customer {
+.page.page-customer,
+.page.page-public {
   max-width: none;
   margin: 0;
   padding: 0;

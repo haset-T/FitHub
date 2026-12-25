@@ -53,7 +53,9 @@ public record PublicTrainerDto(
     string Certification,
     string Bio,
     string? PhotoUrl,
-    IReadOnlyList<TrainerShiftDto> Shifts);
+    IReadOnlyList<TrainerShiftDto> Shifts,
+    bool IsFull = false,
+    decimal MonthlyFee = 0m);
 
 public record AdminTrainerDto(
     int Id,
