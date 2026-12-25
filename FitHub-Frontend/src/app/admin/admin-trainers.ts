@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -37,6 +37,20 @@ export class AdminTrainers implements OnInit {
   trainers = signal<AdminTrainerDto[]>([]);
   loading = signal(true);
   listError = signal<string | null>(null);
+  pendingPhotosOnly = signal(false);
+
+  filteredTrainers = computed(() => {
+    const list = this.trainers();
+    return this.pendingPhotosOnly()
+      ? list.filter(t => !!t.hasPendingPhoto || !!t.hasPendingFitnessPhoto)
+      : list;
+  });
+
+  // Photo review modal state
+  reviewTrainer = signal<AdminTrainerDto | null>(null);
+  photoReviewBusy = signal<'profile' | 'fitness' | null>(null);
+  photoReviewError = signal<string | null>(null);
+  private photoPreviewVersion = signal(Date.now());
 
   // Monthly fee state
   feeLoading = signal(true);
@@ -93,6 +107,86 @@ export class AdminTrainers implements OnInit {
   ngOnInit() {
     this.loadTrainers();
     this.loadFee();
+  }
+
+  hasPendingPhotos(trainer: AdminTrainerDto): boolean {
+    return !!trainer.hasPendingPhoto || !!trainer.hasPendingFitnessPhoto;
+  }
+
+  pendingPhotoUrl(trainerId: number, kind: 'profile' | 'fitness'): string {
+    return `/api/trainers/${trainerId}/photo/${kind}/pending?v=${this.photoPreviewVersion()}`;
+  }
+
+  openPhotoReviewModal(trainer: AdminTrainerDto) {
+    this.photoPreviewVersion.set(Date.now());
+    this.photoReviewError.set(null);
+    this.reviewTrainer.set(trainer);
+  }
+
+  closePhotoReviewModal() {
+    this.reviewTrainer.set(null);
+    this.photoReviewError.set(null);
+  }
+
+  approveTrainerPhoto(kind: 'profile' | 'fitness') {
+    const trainer = this.reviewTrainer();
+    if (!trainer || this.photoReviewBusy()) return;
+
+    this.photoReviewBusy.set(kind);
+    this.photoReviewError.set(null);
+    this.trainersService.approvePhoto(trainer.id, kind).subscribe({
+      next: res => {
+        this.photoReviewBusy.set(null);
+        this.trainers.update(list =>
+          list.map(t =>
+            t.id === trainer.id
+              ? kind === 'fitness'
+                ? { ...t, fitnessPhotoUrl: res.url, hasPendingFitnessPhoto: false }
+                : { ...t, photoUrl: res.url, hasPendingPhoto: false }
+              : t
+          )
+        );
+        const updated = this.trainers().find(t => t.id === trainer.id) ?? null;
+        this.reviewTrainer.set(updated && this.hasPendingPhotos(updated) ? updated : null);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.photoReviewBusy.set(null);
+        this.photoReviewError.set(err.error?.detail ?? "We couldn't approve this photo.");
+      }
+    });
+  }
+
+  rejectTrainerPhoto(kind: 'profile' | 'fitness') {
+    const trainer = this.reviewTrainer();
+    if (!trainer || this.photoReviewBusy()) return;
+
+    const label = kind === 'fitness' ? 'fitness photo' : 'profile photo';
+    if (!window.confirm(`Reject ${trainer.fullName}'s pending ${label}?`)) {
+      return;
+    }
+
+    this.photoReviewBusy.set(kind);
+    this.photoReviewError.set(null);
+    this.trainersService.rejectPhoto(trainer.id, kind).subscribe({
+      next: () => {
+        this.photoReviewBusy.set(null);
+        this.trainers.update(list =>
+          list.map(t =>
+            t.id === trainer.id
+              ? kind === 'fitness'
+                ? { ...t, hasPendingFitnessPhoto: false }
+                : { ...t, hasPendingPhoto: false }
+              : t
+          )
+        );
+        const updated = this.trainers().find(t => t.id === trainer.id) ?? null;
+        this.reviewTrainer.set(updated && this.hasPendingPhotos(updated) ? updated : null);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.photoReviewBusy.set(null);
+        this.photoReviewError.set(err.error?.detail ?? "We couldn't reject this photo.");
+      }
+    });
   }
 
   loadTrainers() {

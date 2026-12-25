@@ -66,4 +66,7 @@ public record AdminTrainerDto(
     string? PhotoUrl,
     bool IsActive,
     bool StaffAccountActive,
-    IReadOnlyList<TrainerShiftDto> Shifts);
+    IReadOnlyList<TrainerShiftDto> Shifts,
+    string? FitnessPhotoUrl = null,
+    bool HasPendingPhoto = false,
+    bool HasPendingFitnessPhoto = false);

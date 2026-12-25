@@ -69,6 +69,13 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
             entity.Property(t => t.Certification).HasMaxLength(200);
             entity.Property(t => t.Bio).HasMaxLength(500);
             entity.Property(t => t.PhotoUrl).HasMaxLength(500);
+            entity.Property(t => t.FitnessPhotoUrl).HasMaxLength(500);
+            entity.Property(t => t.ApprovedPhotoPath).HasMaxLength(500);
+            entity.Property(t => t.ApprovedFitnessPhotoPath).HasMaxLength(500);
+            entity.Property(t => t.PendingPhotoPath).HasMaxLength(500);
+            entity.Property(t => t.PendingPhotoStatus).HasMaxLength(20);
+            entity.Property(t => t.PendingFitnessPhotoPath).HasMaxLength(500);
+            entity.Property(t => t.PendingFitnessPhotoStatus).HasMaxLength(20);
             entity.Property(t => t.IsActive).HasDefaultValue(true);
 
             entity.HasOne<ApplicationUser>()

@@ -392,6 +392,21 @@
               <ul class="picker-list">
                 @for (trainer of availableTrainers(); track trainer.id) {
                   <li class="picker-item">
+                    @if (trainer.photoUrl) {
+                      <img
+                        [src]="trainer.photoUrl"
+                        [alt]="trainer.fullName"
+                        style="width: 40px; height: 40px; border-radius: 999px; object-fit: cover; flex-shrink: 0;"
+                      />
+                    } @else {
+                      <span
+                        class="avatar-circle"
+                        aria-hidden="true"
+                        style="width: 40px; height: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0;"
+                      >
+                        {{ getInitials(trainer.fullName) }}
+                      </span>
+                    }
                     <div class="picker-info">
                       <strong>{{ trainer.fullName }}</strong>
                       @if (trainer.certification || trainer.gender) {

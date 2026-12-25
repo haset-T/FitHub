@@ -8,6 +8,8 @@ public class TrainerNotification
     public const string TypeClientFrozen = "ClientFrozen";
     public const string TypeClientUnfrozen = "ClientUnfrozen";
     public const string TypePeriodEndingSoon = "PeriodEndingSoon";
+    public const string TypePhotoApproved = "PhotoApproved";
+    public const string TypePhotoRejected = "PhotoRejected";
 
     public int Id { get; set; }
     public int TrainerProfileId { get; set; }

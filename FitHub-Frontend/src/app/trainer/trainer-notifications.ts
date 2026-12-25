@@ -26,20 +26,32 @@ import { TrainerNotificationDto, TrainerService } from './trainer.service';
         text-align: left;
         padding: 1rem 1.15rem;
         border-radius: 0.85rem;
-        border: 1px solid var(--border-color, rgba(148, 163, 184, 0.25));
-        background: var(--surface-card, var(--card-bg, #fff));
-        color: inherit;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
         cursor: pointer;
         transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
       }
 
       .notif-item:hover {
-        border-color: var(--accent, #2563eb);
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+      }
+
+      .notif-item:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
 
       .notif-item.is-unread {
-        border-color: rgba(239, 68, 68, 0.45);
-        background: rgba(239, 68, 68, 0.06);
+        border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+        border-left: 4px solid var(--accent);
+        background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+      }
+
+      .notif-item.is-unread:hover {
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 14%, var(--surface));
       }
 
       .notif-dot {
@@ -48,7 +60,7 @@ import { TrainerNotificationDto, TrainerService } from './trainer.service';
         height: 0.55rem;
         border-radius: 999px;
         margin-top: 0.4rem;
-        background: #ef4444;
+        background: var(--accent);
       }
 
       .notif-body {
@@ -60,28 +72,34 @@ import { TrainerNotificationDto, TrainerService } from './trainer.service';
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        font-weight: 600;
+        font-weight: 500;
+        color: color-mix(in srgb, var(--text) 82%, transparent);
         margin-bottom: 0.25rem;
+      }
+
+      .notif-item.is-unread .notif-title {
+        font-weight: 700;
+        color: var(--text);
       }
 
       .notif-message {
         margin: 0;
         font-size: 0.92rem;
-        opacity: 0.85;
+        color: color-mix(in srgb, var(--text) 88%, transparent);
       }
 
       .notif-meta {
         flex-shrink: 0;
         text-align: right;
         font-size: 0.8rem;
-        opacity: 0.72;
+        color: color-mix(in srgb, var(--text) 72%, transparent);
         white-space: nowrap;
       }
 
       .empty-state {
         text-align: center;
         padding: 2.5rem 1.5rem;
-        opacity: 0.8;
+        color: color-mix(in srgb, var(--text) 78%, transparent);
       }
     `
   ],

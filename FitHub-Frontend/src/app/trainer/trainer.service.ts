@@ -20,6 +20,11 @@ export interface TrainerPortalProfileDto {
   yearsOfExperience: number;
   bio: string;
   photoUrl: string | null;
+  fitnessPhotoUrl?: string | null;
+  pendingPhotoStatus?: string | null;
+  pendingFitnessPhotoStatus?: string | null;
+  hasPendingPhoto?: boolean;
+  hasPendingFitnessPhoto?: boolean;
   isActive: boolean;
   shifts: TrainerShiftDto[];
 }
@@ -76,6 +81,9 @@ export interface TrainerClientSummaryDto {
   contacted: boolean;
   lastFollowUpAtUtc: string | null;
   lastFollowUpNote: string | null;
+  trainerPeriodEndDate?: string | null;
+  trainerDaysLeft?: number | null;
+  frozenStartDate?: string | null;
 }
 
 export interface TrainerClientCheckInDto {
@@ -193,5 +201,22 @@ export class TrainerService {
         this.unreadNotificationCount.set(0);
       })
     );
+  }
+
+  uploadProfilePhoto(kind: 'profile' | 'fitness', file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const request = this.http.post<{ kind: string; status: string }>(
+      `/api/trainer/profile/photo?kind=${kind}`,
+      formData
+    );
+    return this.auth.withCsrf(request);
+  }
+
+  removeProfilePhoto(kind: 'profile' | 'fitness') {
+    const request = this.http.delete<{ kind: string; cancelledPendingOnly: boolean }>(
+      `/api/trainer/profile/photo?kind=${kind}`
+    );
+    return this.auth.withCsrf(request);
   }
 }

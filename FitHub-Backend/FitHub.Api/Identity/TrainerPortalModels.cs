@@ -12,7 +12,12 @@ public record TrainerPortalProfileDto(
     string Bio,
     string? PhotoUrl,
     bool IsActive,
-    IReadOnlyList<TrainerShiftDto> Shifts);
+    IReadOnlyList<TrainerShiftDto> Shifts,
+    string? FitnessPhotoUrl = null,
+    string? PendingPhotoStatus = null,
+    string? PendingFitnessPhotoStatus = null,
+    bool HasPendingPhoto = false,
+    bool HasPendingFitnessPhoto = false);
 
 public record TrainerCheckedInTodayDto(
     int CustomerRecordId,
@@ -46,7 +51,10 @@ public record TrainerClientSummaryDto(
     int? DaysSinceLastCheckIn,
     bool Contacted,
     DateTime? LastFollowUpAtUtc,
-    string? LastFollowUpNote);
+    string? LastFollowUpNote,
+    DateOnly? TrainerPeriodEndDate = null,
+    int? TrainerDaysLeft = null,
+    DateOnly? FrozenStartDate = null);
 
 public record TrainerClientCheckInDto(
     int Id,

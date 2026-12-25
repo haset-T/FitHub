@@ -13,7 +13,8 @@ namespace FitHub.Api.Controllers;
 [Route("api/trainers")]
 public class TrainersController(
     FitHubDbContext dbContext,
-    UserManager<ApplicationUser> userManager) : ControllerBase
+    UserManager<ApplicationUser> userManager,
+    IWebHostEnvironment env) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet]
@@ -200,7 +201,10 @@ public class TrainersController(
                     .OrderBy(s => s.DayOfWeek)
                     .ThenBy(s => s.StartTime)
                     .Select(s => new TrainerShiftDto(s.Id, s.DayOfWeek, s.StartTime, s.EndTime))
-                    .ToList()))
+                    .ToList(),
+                t.FitnessPhotoUrl,
+                t.PendingPhotoPath != null && t.PendingPhotoPath != "",
+                t.PendingFitnessPhotoPath != null && t.PendingFitnessPhotoPath != ""))
             .ToListAsync(cancellationToken);
 
         return Ok(items);
@@ -445,11 +449,206 @@ public class TrainersController(
 
         var trimmed = photoUrl.Trim();
         if (!trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            && !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            && !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            && !trimmed.StartsWith("/api/trainers/", StringComparison.OrdinalIgnoreCase))
         {
             return "PhotoUrl must be empty or start with http:// or https://.";
         }
 
         return null;
+    }
+
+    [AllowAnonymous]
+    [HttpGet("{id:int}/photo/{kind}")]
+    public async Task<IActionResult> GetPublicPhoto(
+        int id,
+        string kind,
+        CancellationToken cancellationToken)
+    {
+        if (!TrainerPhotoStorage.IsValidKind(kind, out var normalizedKind))
+        {
+            return NotFound();
+        }
+
+        var profile = await dbContext.TrainerProfiles
+            .AsNoTracking()
+            .Where(t => t.Id == id && t.IsActive)
+            .Select(t => new { t.ApprovedPhotoPath, t.ApprovedFitnessPhotoPath })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (profile is null)
+        {
+            return NotFound();
+        }
+
+        var fileName = normalizedKind == TrainerPhotoStorage.KindFitness
+            ? profile.ApprovedFitnessPhotoPath
+            : profile.ApprovedPhotoPath;
+
+        var fullPath = TrainerPhotoStorage.ResolveFullPath(env, fileName);
+        if (fullPath is null || fileName is null)
+        {
+            return NotFound();
+        }
+
+        return PhysicalFile(fullPath, TrainerPhotoStorage.ContentTypeFromFileName(fileName));
+    }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpGet("{id:int}/photo/{kind}/pending")]
+    public async Task<IActionResult> GetAdminPendingPhoto(
+        int id,
+        string kind,
+        CancellationToken cancellationToken)
+    {
+        if (!TrainerPhotoStorage.IsValidKind(kind, out var normalizedKind))
+        {
+            return NotFound();
+        }
+
+        var fileName = await dbContext.TrainerProfiles
+            .AsNoTracking()
+            .Where(t => t.Id == id)
+            .Select(t => normalizedKind == TrainerPhotoStorage.KindFitness
+                ? t.PendingFitnessPhotoPath
+                : t.PendingPhotoPath)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var fullPath = TrainerPhotoStorage.ResolveFullPath(env, fileName);
+        if (fullPath is null || fileName is null)
+        {
+            return NotFound();
+        }
+
+        return PhysicalFile(fullPath, TrainerPhotoStorage.ContentTypeFromFileName(fileName));
+    }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpPost("{id:int}/photo/{kind}/approve")]
+    public async Task<IActionResult> ApprovePhoto(
+        int id,
+        string kind,
+        CancellationToken cancellationToken)
+    {
+        if (!TrainerPhotoStorage.IsValidKind(kind, out var normalizedKind))
+        {
+            return Problem(detail: "Invalid photo kind.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var profile = await dbContext.TrainerProfiles.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+        if (profile is null)
+        {
+            return Problem(detail: "Trainer not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        var version = nowUtc.Ticks;
+        var label = normalizedKind == TrainerPhotoStorage.KindFitness ? "fitness photo" : "profile photo";
+        string? oldApprovedFile;
+        string newPublicUrl;
+
+        if (normalizedKind == TrainerPhotoStorage.KindFitness)
+        {
+            if (string.IsNullOrEmpty(profile.PendingFitnessPhotoPath))
+            {
+                return Problem(detail: "No pending fitness photo to approve.", statusCode: StatusCodes.Status404NotFound);
+            }
+
+            oldApprovedFile = profile.ApprovedFitnessPhotoPath;
+            profile.ApprovedFitnessPhotoPath = profile.PendingFitnessPhotoPath;
+            newPublicUrl = TrainerPhotoStorage.BuildPublicUrl(profile.Id, normalizedKind, version);
+            profile.FitnessPhotoUrl = newPublicUrl;
+            profile.PendingFitnessPhotoPath = null;
+            profile.PendingFitnessPhotoStatus = null;
+        }
+        else
+        {
+            if (string.IsNullOrEmpty(profile.PendingPhotoPath))
+            {
+                return Problem(detail: "No pending profile photo to approve.", statusCode: StatusCodes.Status404NotFound);
+            }
+
+            oldApprovedFile = profile.ApprovedPhotoPath;
+            profile.ApprovedPhotoPath = profile.PendingPhotoPath;
+            newPublicUrl = TrainerPhotoStorage.BuildPublicUrl(profile.Id, normalizedKind, version);
+            profile.PhotoUrl = newPublicUrl;
+            profile.PendingPhotoPath = null;
+            profile.PendingPhotoStatus = null;
+        }
+
+        dbContext.TrainerNotifications.Add(new TrainerNotification
+        {
+            TrainerProfileId = profile.Id,
+            Type = TrainerNotification.TypePhotoApproved,
+            Title = "Photo approved",
+            Message = $"Your {label} was approved and is now visible.",
+            IsRead = false,
+            CreatedAtUtc = nowUtc
+        });
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        TrainerPhotoStorage.DeleteIfExists(env, oldApprovedFile);
+
+        return Ok(new { kind = normalizedKind, url = newPublicUrl });
+    }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpPost("{id:int}/photo/{kind}/reject")]
+    public async Task<IActionResult> RejectPhoto(
+        int id,
+        string kind,
+        CancellationToken cancellationToken)
+    {
+        if (!TrainerPhotoStorage.IsValidKind(kind, out var normalizedKind))
+        {
+            return Problem(detail: "Invalid photo kind.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var profile = await dbContext.TrainerProfiles.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+        if (profile is null)
+        {
+            return Problem(detail: "Trainer not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var label = normalizedKind == TrainerPhotoStorage.KindFitness ? "fitness photo" : "profile photo";
+        string? pendingFile;
+
+        if (normalizedKind == TrainerPhotoStorage.KindFitness)
+        {
+            if (string.IsNullOrEmpty(profile.PendingFitnessPhotoPath))
+            {
+                return Problem(detail: "No pending fitness photo to reject.", statusCode: StatusCodes.Status404NotFound);
+            }
+
+            pendingFile = profile.PendingFitnessPhotoPath;
+            profile.PendingFitnessPhotoPath = null;
+            profile.PendingFitnessPhotoStatus = TrainerPhotoStorage.StatusRejected;
+        }
+        else
+        {
+            if (string.IsNullOrEmpty(profile.PendingPhotoPath))
+            {
+                return Problem(detail: "No pending profile photo to reject.", statusCode: StatusCodes.Status404NotFound);
+            }
+
+            pendingFile = profile.PendingPhotoPath;
+            profile.PendingPhotoPath = null;
+            profile.PendingPhotoStatus = TrainerPhotoStorage.StatusRejected;
+        }
+
+        dbContext.TrainerNotifications.Add(new TrainerNotification
+        {
+            TrainerProfileId = profile.Id,
+            Type = TrainerNotification.TypePhotoRejected,
+            Title = "Photo rejected",
+            Message = $"Your {label} was rejected. Please upload a new photo following the photo rules.",
+            IsRead = false,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        TrainerPhotoStorage.DeleteIfExists(env, pendingFile);
+
+        return Ok(new { kind = normalizedKind, status = TrainerPhotoStorage.StatusRejected });
     }
 }

@@ -19,6 +19,13 @@ public class TrainerProfile
     public string Certification { get; set; } = string.Empty;
     public string Bio { get; set; } = string.Empty;
     public string? PhotoUrl { get; set; }
+    public string? FitnessPhotoUrl { get; set; }
+    public string? ApprovedPhotoPath { get; set; }
+    public string? ApprovedFitnessPhotoPath { get; set; }
+    public string? PendingPhotoPath { get; set; }
+    public string? PendingPhotoStatus { get; set; }
+    public string? PendingFitnessPhotoPath { get; set; }
+    public string? PendingFitnessPhotoStatus { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; }
 

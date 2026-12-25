@@ -16,7 +16,8 @@ namespace FitHub.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class TrainerPortalController(
     FitHubDbContext dbContext,
-    UserManager<ApplicationUser> userManager) : ControllerBase
+    UserManager<ApplicationUser> userManager,
+    IWebHostEnvironment env) : ControllerBase
 {
     private const int RadarWindowDays = 7;
     private const int FollowUpContactedDays = 7;
@@ -54,7 +55,12 @@ public sealed class TrainerPortalController(
                 .OrderBy(s => s.DayOfWeek)
                 .ThenBy(s => s.StartTime)
                 .Select(s => new TrainerShiftDto(s.Id, s.DayOfWeek, s.StartTime, s.EndTime))
-                .ToList()));
+                .ToList(),
+            profile.FitnessPhotoUrl,
+            profile.PendingPhotoStatus,
+            profile.PendingFitnessPhotoStatus,
+            !string.IsNullOrEmpty(profile.PendingPhotoPath),
+            !string.IsNullOrEmpty(profile.PendingFitnessPhotoPath)));
     }
 
     [HttpGet("dashboard")]
@@ -263,6 +269,22 @@ public sealed class TrainerPortalController(
             return Problem(detail: "Client not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
+        var summaries = await BuildClientSummariesAsync(
+            trainer.Id,
+            DateTime.UtcNow,
+            today,
+            includeExpired: true,
+            cancellationToken,
+            customerRecordId);
+
+        var summary = summaries.FirstOrDefault();
+        if (summary is null || summary.RadarStatus != "NeedsAttention")
+        {
+            return Problem(
+                detail: "Follow-ups can only be logged when the client needs attention.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
         var note = request.Note.Trim();
         if (string.IsNullOrWhiteSpace(note))
         {
@@ -331,6 +353,7 @@ public sealed class TrainerPortalController(
             {
                 a.CustomerRecordId,
                 a.StartDate,
+                a.PeriodEndDate,
                 FullName = a.CustomerRecord.FullName,
                 Phone = a.CustomerRecord.Phone
             })
@@ -533,7 +556,12 @@ public sealed class TrainerPortalController(
                 daysSinceLastCheckIn,
                 contacted,
                 latestFollowUp?.FollowedUpAtUtc,
-                latestFollowUp?.Note));
+                latestFollowUp?.Note,
+                assignment.PeriodEndDate,
+                assignment.PeriodEndDate.HasValue
+                    ? Math.Max(0, assignment.PeriodEndDate.Value.DayNumber - today.DayNumber)
+                    : null,
+                activeFreeze?.StartDate));
         }
 
         return results;
@@ -736,5 +764,156 @@ public sealed class TrainerPortalController(
             // Another concurrent request already inserted one or more PeriodEndingSoon rows.
             dbContext.ChangeTracker.Clear();
         }
+    }
+
+    [HttpPost("profile/photo")]
+    [RequestSizeLimit(TrainerPhotoStorage.MaxRequestBodyBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = TrainerPhotoStorage.MaxRequestBodyBytes)]
+    public async Task<IActionResult> UploadProfilePhoto(
+        [FromQuery] string? kind,
+        IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        if (!TrainerPhotoStorage.IsValidKind(kind, out var normalizedKind))
+        {
+            return Problem(detail: "Invalid photo kind. Use 'profile' or 'fitness'.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (file is null || file.Length == 0)
+        {
+            return Problem(detail: "Please select an image file.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var (fileName, error) = await TrainerPhotoStorage.SaveAsync(env, file, cancellationToken);
+        if (error is not null || fileName is null)
+        {
+            return Problem(detail: error ?? "Invalid image file.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var tracked = await dbContext.TrainerProfiles.FirstOrDefaultAsync(t => t.Id == trainer.Id, cancellationToken);
+        if (tracked is null)
+        {
+            TrainerPhotoStorage.DeleteIfExists(env, fileName);
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        string? previousPending;
+        if (normalizedKind == TrainerPhotoStorage.KindFitness)
+        {
+            previousPending = tracked.PendingFitnessPhotoPath;
+            tracked.PendingFitnessPhotoPath = fileName;
+            tracked.PendingFitnessPhotoStatus = TrainerPhotoStorage.StatusPending;
+        }
+        else
+        {
+            previousPending = tracked.PendingPhotoPath;
+            tracked.PendingPhotoPath = fileName;
+            tracked.PendingPhotoStatus = TrainerPhotoStorage.StatusPending;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        TrainerPhotoStorage.DeleteIfExists(env, previousPending);
+
+        return Ok(new { kind = normalizedKind, status = TrainerPhotoStorage.StatusPending });
+    }
+
+    [HttpGet("profile/photo/{kind}/pending")]
+    public async Task<IActionResult> GetOwnPendingPhoto(string kind, CancellationToken cancellationToken)
+    {
+        if (!TrainerPhotoStorage.IsValidKind(kind, out var normalizedKind))
+        {
+            return NotFound();
+        }
+
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return NotFound();
+        }
+
+        var fileName = normalizedKind == TrainerPhotoStorage.KindFitness
+            ? trainer.PendingFitnessPhotoPath
+            : trainer.PendingPhotoPath;
+
+        var fullPath = TrainerPhotoStorage.ResolveFullPath(env, fileName);
+        if (fullPath is null || fileName is null)
+        {
+            return NotFound();
+        }
+
+        return PhysicalFile(fullPath, TrainerPhotoStorage.ContentTypeFromFileName(fileName));
+    }
+
+    [HttpDelete("profile/photo")]
+    public async Task<IActionResult> RemoveProfilePhoto(
+        [FromQuery] string? kind,
+        CancellationToken cancellationToken)
+    {
+        if (!TrainerPhotoStorage.IsValidKind(kind, out var normalizedKind))
+        {
+            return Problem(detail: "Invalid photo kind. Use 'profile' or 'fitness'.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var trainer = await GetCurrentTrainerAsync(cancellationToken);
+        if (trainer is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var tracked = await dbContext.TrainerProfiles.FirstOrDefaultAsync(t => t.Id == trainer.Id, cancellationToken);
+        if (tracked is null)
+        {
+            return Problem(detail: "Trainer profile not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        string? fileToDelete;
+        bool cancelledPendingOnly;
+        if (normalizedKind == TrainerPhotoStorage.KindFitness)
+        {
+            if (!string.IsNullOrEmpty(tracked.PendingFitnessPhotoPath))
+            {
+                fileToDelete = tracked.PendingFitnessPhotoPath;
+                tracked.PendingFitnessPhotoPath = null;
+                tracked.PendingFitnessPhotoStatus = null;
+                cancelledPendingOnly = true;
+            }
+            else
+            {
+                fileToDelete = tracked.ApprovedFitnessPhotoPath;
+                tracked.ApprovedFitnessPhotoPath = null;
+                tracked.FitnessPhotoUrl = null;
+                tracked.PendingFitnessPhotoStatus = null;
+                cancelledPendingOnly = false;
+            }
+        }
+        else
+        {
+            if (!string.IsNullOrEmpty(tracked.PendingPhotoPath))
+            {
+                fileToDelete = tracked.PendingPhotoPath;
+                tracked.PendingPhotoPath = null;
+                tracked.PendingPhotoStatus = null;
+                cancelledPendingOnly = true;
+            }
+            else
+            {
+                fileToDelete = tracked.ApprovedPhotoPath;
+                tracked.ApprovedPhotoPath = null;
+                tracked.PhotoUrl = null;
+                tracked.PendingPhotoStatus = null;
+                cancelledPendingOnly = false;
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        TrainerPhotoStorage.DeleteIfExists(env, fileToDelete);
+
+        return Ok(new { kind = normalizedKind, cancelledPendingOnly });
     }
 }

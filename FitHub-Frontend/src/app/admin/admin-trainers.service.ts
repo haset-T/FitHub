@@ -37,6 +37,9 @@ export interface AdminTrainerDto {
   certification: string;
   bio: string;
   photoUrl: string | null;
+  fitnessPhotoUrl?: string | null;
+  hasPendingPhoto?: boolean;
+  hasPendingFitnessPhoto?: boolean;
   isActive: boolean;
   staffAccountActive: boolean;
   shifts: TrainerShiftDto[];
@@ -114,6 +117,24 @@ export class AdminTrainersService {
         this.http.post<void>(`/api/trainers/${trainerId}/deactivate`, {}),
         this.http.post<void>(`/api/staff/${userId}/deactivate`, {})
       ])
+    );
+  }
+
+  approvePhoto(trainerId: number, kind: 'profile' | 'fitness') {
+    return this.auth.withCsrf(
+      this.http.post<{ kind: string; url: string }>(
+        `/api/trainers/${trainerId}/photo/${kind}/approve`,
+        {}
+      )
+    );
+  }
+
+  rejectPhoto(trainerId: number, kind: 'profile' | 'fitness') {
+    return this.auth.withCsrf(
+      this.http.post<{ kind: string; status: string }>(
+        `/api/trainers/${trainerId}/photo/${kind}/reject`,
+        {}
+      )
     );
   }
 
