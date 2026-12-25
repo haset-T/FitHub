@@ -125,6 +125,64 @@ export interface ReceptionMembershipRequestsResponse {
   items: MembershipRequestItem[];
 }
 
+export interface CustomerTrainerOption {
+  id: number;
+  fullName: string;
+  gender: string;
+  certification: string | null;
+  yearsOfExperience: number;
+  bio: string | null;
+  photoUrl: string | null;
+  activeClientCount: number;
+  maxClients: number;
+  isFull: boolean;
+  monthlyFee: number;
+  shifts: MyTrainerShift[];
+}
+
+export interface TrainerRequestItem {
+  id: number;
+  referenceCode: string;
+  customerRecordId: number;
+  customerFullName: string;
+  customerPhone: string;
+  trainerProfileId: number;
+  trainerFullName: string;
+  requestedStartDate: string;
+  periodEndDate: string;
+  feeAmount: number;
+  currency: string;
+  status: string;
+  createdAtUtc: string;
+  expiresAtUtc: string;
+  resolvedAtUtc: string | null;
+  rejectionReason: string | null;
+}
+
+export interface ReceptionTrainerRequestsResponse {
+  pendingCount: number;
+  items: TrainerRequestItem[];
+}
+
+export interface StreakHistoryItem {
+  type: string;
+  count: number;
+  startDate: string;
+  endDate: string;
+}
+
+export interface MyStreaks {
+  dailyCurrent: number;
+  dailyBest: number;
+  dailyAtRisk: boolean;
+  dailyWarning: string | null;
+  weeklyCurrent: number;
+  weeklyBest: number;
+  weeklyAtRisk: boolean;
+  weeklyWarning: string | null;
+  pastStreaks: StreakHistoryItem[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class CustomerDataService {
   private readonly http = inject(HttpClient);
@@ -232,5 +290,33 @@ export class CustomerDataService {
     return this.auth.withCsrf(
       this.http.post<MembershipRequestItem>(`/api/customers/me/membership-requests/${id}/cancel`, {})
     );
+  }
+
+  getAvailableTrainers(specialty?: string): Observable<CustomerTrainerOption[]> {
+    const query = specialty?.trim() ? `?specialty=${encodeURIComponent(specialty.trim())}` : '';
+    return this.http.get<CustomerTrainerOption[]>(`/api/customers/me/trainers/available${query}`);
+  }
+
+  getMyTrainerRequests(): Observable<TrainerRequestItem[]> {
+    return this.http.get<TrainerRequestItem[]>('/api/customers/me/trainer-requests');
+  }
+
+  createMyTrainerRequest(trainerProfileId: number, startDate: string): Observable<TrainerRequestItem> {
+    return this.auth.withCsrf(
+      this.http.post<TrainerRequestItem>('/api/customers/me/trainer-requests', {
+        trainerProfileId,
+        startDate
+      })
+    );
+  }
+
+  cancelMyTrainerRequest(id: number): Observable<void> {
+    return this.auth.withCsrf(
+      this.http.post<void>(`/api/customers/me/trainer-requests/${id}/cancel`, {})
+    );
+  }
+
+  getMyStreaks(): Observable<MyStreaks> {
+    return this.http.get<MyStreaks>('/api/customers/me/streaks');
   }
 }

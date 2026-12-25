@@ -10,8 +10,11 @@ import {
   CustomerDataService,
   MyCheckInItem,
   MyMembership,
+  MyStreaks,
   MyTrainer
 } from './customer-data.service';
+import { HourglassComponent } from './hourglass.component';
+import { StreakBadgeComponent } from './streak-badge.component';
 
 export type MembershipViewState =
   | 'active'
@@ -26,9 +29,12 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 @Component({
   selector: 'app-customer-home',
-  imports: [RouterLink, TranslatePipe, DatePipe],
+  imports: [RouterLink, TranslatePipe, DatePipe, HourglassComponent, StreakBadgeComponent],
   templateUrl: './customer-home.html',
-  styleUrl: './customer-home.css'
+  styleUrl: './customer-home.css',
+  host: {
+    '(document:keydown.escape)': 'streakModalOpen.set(false)'
+  }
 })
 export class CustomerHome implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
@@ -53,6 +59,11 @@ export class CustomerHome implements OnInit, OnDestroy {
   protected readonly trainerLoading = signal(true);
   protected readonly trainerError = signal(false);
   protected readonly trainer = signal<MyTrainer | null>(null);
+
+  // Streaks (backend calculated)
+  protected readonly streaks = signal<MyStreaks | null>(null);
+  protected readonly streakModalOpen = signal(false);
+  protected readonly hourglassFlipping = signal(false);
 
   // Animated count-up display
   protected readonly displayDays = signal(0);
@@ -222,10 +233,26 @@ export class CustomerHome implements OnInit, OnDestroy {
       .join(' · ');
   });
 
+  protected readonly trainerDaysLeft = computed(() => {
+    const end = this.trainer()?.periodEndDate;
+    if (!end) return null;
+    const todayIso = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+    return Math.max(0, this.daysBetween(todayIso, end));
+  });
+
+  protected readonly trainerSandProgress = computed(() => {
+    const t = this.trainer();
+    if (!t?.periodEndDate) return 0.5;
+    const total = Math.max(1, this.daysBetween(t.startDate, t.periodEndDate));
+    const left = this.trainerDaysLeft() ?? 0;
+    return Math.min(1, Math.max(0.05, left / total));
+  });
+
   ngOnInit() {
     this.loadMembershipSection();
     this.loadVisitsSection();
     this.loadTrainerSection();
+    this.loadStreaksSection();
   }
 
   ngOnDestroy() {
@@ -245,6 +272,7 @@ export class CustomerHome implements OnInit, OnDestroy {
         this.memberships.set(memberships ?? []);
         this.freeze.set(freeze);
         this.membershipLoading.set(false);
+        this.triggerRenewalFlipIfNeeded();
         this.animateDays(this.targetDays());
         requestAnimationFrame(() => this.ringReady.set(true));
       },
@@ -288,6 +316,29 @@ export class CustomerHome implements OnInit, OnDestroy {
         this.trainerLoading.set(false);
       }
     });
+  }
+
+  protected loadStreaksSection() {
+    this.data.getMyStreaks().subscribe({
+      next: res => this.streaks.set(res),
+      error: () => {}
+    });
+  }
+
+  private triggerRenewalFlipIfNeeded() {
+    const active = this.activeMembership();
+    if (!active) return;
+    try {
+      const key = 'fithub-last-active-membership-id';
+      const prev = Number(localStorage.getItem(key) || '0');
+      if (prev && prev !== active.id) {
+        this.hourglassFlipping.set(true);
+        setTimeout(() => this.hourglassFlipping.set(false), 900);
+      }
+      localStorage.setItem(key, String(active.id));
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   private animateDays(target: number) {

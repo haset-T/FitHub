@@ -1,7 +1,7 @@
 <section class="home-page">
-  <!-- 1. Greeting -->
-  <header class="greeting reveal" style="--i: 0">
-    <div style="display:flex;align-items:center;gap:14px;">
+  <!-- 1. Greeting + Top-Right Streak Pill -->
+  <header class="greeting greeting-row reveal" style="--i: 0">
+    <div style="display:flex;align-items:center;gap:14px;min-width:0;">
       @if (data.profilePhotoUrl(); as photo) {
         <img [src]="photo" [alt]="customerName()" style="width:48px;height:48px;border-radius:999px;object-fit:cover;border:2px solid var(--c-accent);flex-shrink:0;" />
       }
@@ -10,6 +10,8 @@
         <p class="motive">{{ motiveKey() | translate }}</p>
       </div>
     </div>
+
+    <app-streak-badge [streaks]="streaks()" (openRequested)="streakModalOpen.set(true)" />
   </header>
 
   <div class="home-grid">
@@ -40,19 +42,14 @@
           [class.is-ending]="membershipState() === 'endingSoon'"
           [class.is-expired]="membershipState() === 'expired' || membershipState() === 'none'"
         >
-          <div class="ring-wrap">
-            <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="ring-track" cx="60" cy="60" r="52" />
-              <circle
-                class="ring-progress"
-                cx="60"
-                cy="60"
-                r="52"
-                [attr.stroke-dasharray]="ringCircumference"
-                [attr.stroke-dashoffset]="ringDashOffset()"
-              />
-            </svg>
-            <div class="ring-center">
+          <div class="hourglass-wrap" [class.is-frozen]="membershipState() === 'frozen'">
+            <app-hourglass
+              [progress]="ringReady() ? ringProgress() : 0"
+              [frozen]="membershipState() === 'frozen'"
+              [flipping]="hourglassFlipping()"
+              size="lg"
+            />
+            <div class="hg-count">
               @if (membershipState() === 'active' || membershipState() === 'endingSoon' || membershipState() === 'frozen') {
                 <span class="days-number">{{ displayDays() }}</span>
                 <span class="days-label">
@@ -219,19 +216,19 @@
 
             <div class="stat-box streak-box">
               <span class="stat-number streak-val">
-                @if (weeklyStreak() > 0) {
+                @if ((streaks()?.weeklyCurrent ?? 0) > 0) {
                   <span class="flame" aria-hidden="true">&#128293;</span>
                 }
-                @if (weeklyStreak() === 0) {
+                @if ((streaks()?.weeklyCurrent ?? 0) === 0) {
                   0
-                } @else if (weeklyStreak() === 1) {
+                } @else if ((streaks()?.weeklyCurrent ?? 0) === 1) {
                   {{ 'customer.home.streakWeek' | translate }}
                 } @else {
-                  {{ 'customer.home.streakWeeks' | translate: { count: weeklyStreak() } }}
+                  {{ 'customer.home.streakWeeks' | translate: { count: streaks()?.weeklyCurrent ?? 0 } }}
                 }
               </span>
               <span class="stat-label">
-                @if (weeklyStreak() > 0) {
+                @if ((streaks()?.weeklyCurrent ?? 0) > 0) {
                   {{ 'customer.home.streakLabel' | translate }}
                 } @else {
                   {{ 'customer.home.streakZero' | translate }}
@@ -282,12 +279,21 @@
               } @else {
                 <span class="trainer-avatar" aria-hidden="true">{{ trainerInitials() }}</span>
               }
-              <div class="trainer-meta">
+              <div class="trainer-meta" style="flex:1;">
                 <strong>{{ t.fullName }}</strong>
                 @if (trainerShiftSummary(); as summary) {
                   <span>{{ summary }}</span>
                 }
+                @if (t.periodEndDate) {
+                  <span>Ends {{ t.periodEndDate | date: 'MMM d, y' }} ({{ trainerDaysLeft() }}d left)</span>
+                }
               </div>
+              <app-hourglass
+                [progress]="trainerSandProgress()"
+                [frozen]="false"
+                size="sm"
+                ariaLabel="Trainer period hourglass"
+              />
             </div>
           } @else {
             <div class="no-trainer">
@@ -300,3 +306,47 @@
     </div>
   </div>
 </section>
+
+<!-- Top-level Streak Modal (outside .reveal so position:fixed is never clipped) -->
+@if (streakModalOpen()) {
+  <div class="streak-backdrop" (click)="streakModalOpen.set(false)">
+    <div class="customer-card streak-dialog" role="dialog" aria-modal="true" aria-label="Your streaks" (click)="$event.stopPropagation()">
+      <div class="streak-dialog-head">
+        <h3>&#128293; Your Streaks</h3>
+        <button type="button" class="streak-close-btn" (click)="streakModalOpen.set(false)" aria-label="Close">&times;</button>
+      </div>
+
+      @if (streaks()?.dailyWarning; as dw) {
+        <p class="warn-box">{{ dw }}</p>
+      }
+      @if (streaks()?.weeklyWarning; as ww) {
+        <p class="warn-box">{{ ww }}</p>
+      }
+
+      <div class="visits-stats">
+        <div class="stat-box">
+          <span class="stat-number">{{ streaks()?.dailyCurrent ?? 0 }}d</span>
+          <span class="stat-label">Daily current (Best: {{ streaks()?.dailyBest ?? 0 }}d)</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-number">{{ streaks()?.weeklyCurrent ?? 0 }}w</span>
+          <span class="stat-label">Weekly current (Best: {{ streaks()?.weeklyBest ?? 0 }}w)</span>
+        </div>
+      </div>
+
+      <h4 class="past-title">Past Streaks</h4>
+      @if ((streaks()?.pastStreaks?.length ?? 0) === 0) {
+        <p class="muted" style="margin:0;color:var(--c-muted);font-size:0.86rem;">No past streaks yet. Keep checking in to build your history!</p>
+      } @else {
+        <ul class="past-list">
+          @for (p of streaks()!.pastStreaks; track p.type + p.startDate) {
+            <li>
+              <strong>{{ p.type }} &middot; {{ p.count }}{{ p.type === 'Weekly' ? 'w' : 'd' }}</strong>
+              <span>{{ p.startDate | date: 'MMM d' }} &rarr; {{ p.endDate | date: 'MMM d, y' }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+}

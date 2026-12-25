@@ -1072,6 +1072,88 @@ namespace FitHub.Persistence.Migrations
                     b.ToTable("TrainerProfiles");
                 });
 
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("CustomerRecordId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("FeeAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("PeriodEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ReferenceCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly>("RequestedStartDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ResolvedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("ResultingAssignmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ResultingPaymentId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrainerProfileId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerRecordId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 0");
+
+                    b.HasIndex("ReferenceCode")
+                        .IsUnique();
+
+                    b.HasIndex("TrainerProfileId");
+
+                    b.HasIndex("Status", "ExpiresAtUtc");
+
+                    b.ToTable("TrainerRequests");
+                });
+
             modelBuilder.Entity("FitHub.Domain.Entities.TrainerShift", b =>
                 {
                     b.Property<int>("Id")
@@ -1565,6 +1647,25 @@ namespace FitHub.Persistence.Migrations
                         .HasForeignKey("FitHub.Domain.Entities.TrainerProfile", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("FitHub.Domain.Entities.TrainerRequest", b =>
+                {
+                    b.HasOne("FitHub.Domain.Entities.CustomerRecord", "CustomerRecord")
+                        .WithMany()
+                        .HasForeignKey("CustomerRecordId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("FitHub.Domain.Entities.TrainerProfile", "TrainerProfile")
+                        .WithMany()
+                        .HasForeignKey("TrainerProfileId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("CustomerRecord");
+
+                    b.Navigation("TrainerProfile");
                 });
 
             modelBuilder.Entity("FitHub.Domain.Entities.TrainerShift", b =>

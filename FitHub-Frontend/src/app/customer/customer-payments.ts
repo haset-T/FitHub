@@ -38,7 +38,7 @@ import { CustomerDataService, MyPayment } from './customer-data.service';
             <div class="pay-top">
               <div>
                 <strong>{{ p.packageName || ('customer.payments.deskOrDaily' | translate) }}</strong>
-                <span class="pay-date">{{ (p.paidAtUtc || p.createdAtUtc) | date: 'MMM d, y · h:mm a' }}</span>
+                <span class="pay-date">{{ (p.paidAtUtc || p.createdAtUtc) | date: 'MMM d, y · h:mm a' : '+0300' }}</span>
               </div>
               <span class="pay-amount">{{ p.amountPaid | number: '1.2-2' }} {{ p.currency }}</span>
             </div>

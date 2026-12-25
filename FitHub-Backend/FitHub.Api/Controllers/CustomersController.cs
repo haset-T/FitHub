@@ -56,6 +56,23 @@ public sealed record MyCheckInsResponseDto(
     int TotalCount,
     IReadOnlyList<MyCheckInItemDto> Items);
 
+public sealed record StreakHistoryItemDto(
+    string Type,
+    int Count,
+    DateOnly StartDate,
+    DateOnly EndDate);
+
+public sealed record MyStreaksDto(
+    int DailyCurrent,
+    int DailyBest,
+    bool DailyAtRisk,
+    string? DailyWarning,
+    int WeeklyCurrent,
+    int WeeklyBest,
+    bool WeeklyAtRisk,
+    string? WeeklyWarning,
+    IReadOnlyList<StreakHistoryItemDto> PastStreaks);
+
 public sealed record MyProfileDto(
     string FullName,
     string Phone,
@@ -123,8 +140,8 @@ public class CustomersController(
                     ? p.CustomerMembership.MembershipPackage.Name
                     : null,
                 p.TxRef,
-                p.CreatedAtUtc,
-                p.PaidAtUtc))
+                DateTime.SpecifyKind(p.CreatedAtUtc, DateTimeKind.Utc),
+                p.PaidAtUtc.HasValue ? DateTime.SpecifyKind(p.PaidAtUtc.Value, DateTimeKind.Utc) : null))
             .ToListAsync(cancellationToken);
 
         return Ok(payments);
@@ -229,6 +246,199 @@ public class CustomersController(
             .ToListAsync(cancellationToken);
 
         return Ok(new MyCheckInsResponseDto(thisMonthCount, totalCount, items));
+    }
+
+    [HttpGet("me/streaks")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<MyStreaksDto>> GetMyStreaks(CancellationToken cancellationToken)
+    {
+        var customerId = await ResolveCustomerIdAsync(cancellationToken);
+        if (customerId is null)
+        {
+            return Ok(new MyStreaksDto(0, 0, false, null, 0, 0, false, null, []));
+        }
+
+        var today = DiscountOfferService.TodayEthiopia();
+
+        var visitDates = (await dbContext.CheckIns
+            .AsNoTracking()
+            .Where(ci => ci.CustomerRecordId == customerId.Value && ci.UndoneAtUtc == null && ci.CheckInDate <= today)
+            .Select(ci => ci.CheckInDate)
+            .Distinct()
+            .OrderBy(d => d)
+            .ToListAsync(cancellationToken));
+
+        var memberships = await dbContext.CustomerMemberships
+            .AsNoTracking()
+            .Where(m => m.CustomerRecordId == customerId.Value && m.Status != CustomerMembershipStatus.Cancelled)
+            .OrderBy(m => m.StartDate)
+            .ToListAsync(cancellationToken);
+
+        var membershipIds = memberships.Select(m => m.Id).ToList();
+        var freezes = await dbContext.MembershipFreezes
+            .AsNoTracking()
+            .Where(f => membershipIds.Contains(f.CustomerMembershipId))
+            .ToListAsync(cancellationToken);
+
+        // Build set of paused days (frozen days + 5-day expiry grace window after a membership ends).
+        var pausedDays = new HashSet<DateOnly>();
+        foreach (var f in freezes)
+        {
+            var effectiveEnd = f.UnfrozenAtUtc.HasValue
+                ? DateOnly.FromDateTime(f.UnfrozenAtUtc.Value.AddHours(3))
+                : f.EndDate;
+            for (var d = f.StartDate; d <= effectiveEnd; d = d.AddDays(1))
+            {
+                pausedDays.Add(d);
+            }
+        }
+        foreach (var m in memberships)
+        {
+            if (m.EndDate < today)
+            {
+                var graceEnd = m.EndDate.AddDays(5);
+                var nextRenewal = memberships.FirstOrDefault(x => x.StartDate > m.EndDate && x.StartDate <= graceEnd);
+                var pauseUntil = nextRenewal is not null ? nextRenewal.StartDate : graceEnd;
+                for (var d = m.EndDate.AddDays(1); d <= pauseUntil; d = d.AddDays(1))
+                {
+                    pausedDays.Add(d);
+                }
+            }
+        }
+
+        // Daily streaks: consecutive runs of distinct visit days where gaps of > 3 non-paused days reset the run.
+        var pastStreaks = new List<StreakHistoryItemDto>();
+        int dailyBest = 0;
+        int dailyCurrent = 0;
+        int missedSinceLast = 0;
+        bool dailyAtRisk = false;
+        string? dailyWarning = null;
+
+        if (visitDates.Count > 0)
+        {
+            var runStart = visitDates[0];
+            var runEnd = visitDates[0];
+            var runCount = 1;
+
+            for (var i = 1; i < visitDates.Count; i++)
+            {
+                var prev = visitDates[i - 1];
+                var curr = visitDates[i];
+                var nonPausedMissed = 0;
+                for (var d = prev.AddDays(1); d < curr; d = d.AddDays(1))
+                {
+                    if (!pausedDays.Contains(d)) nonPausedMissed++;
+                }
+
+                if (nonPausedMissed <= 3)
+                {
+                    runCount++;
+                    runEnd = curr;
+                }
+                else
+                {
+                    dailyBest = Math.Max(dailyBest, runCount);
+                    pastStreaks.Add(new StreakHistoryItemDto("Daily", runCount, runStart, runEnd));
+                    runStart = curr;
+                    runEnd = curr;
+                    runCount = 1;
+                }
+            }
+
+            dailyBest = Math.Max(dailyBest, runCount);
+
+            // Check gap from last visit to today.
+            for (var d = runEnd.AddDays(1); d <= today; d = d.AddDays(1))
+            {
+                if (!pausedDays.Contains(d)) missedSinceLast++;
+            }
+
+            if (missedSinceLast <= 3)
+            {
+                dailyCurrent = runCount;
+                if (missedSinceLast >= 2)
+                {
+                    dailyAtRisk = true;
+                    dailyWarning = missedSinceLast == 3
+                        ? "Check in today to keep your daily streak!"
+                        : "You have missed 2 days — check in soon to keep your streak.";
+                }
+            }
+            else
+            {
+                pastStreaks.Add(new StreakHistoryItemDto("Daily", runCount, runStart, runEnd));
+            }
+        }
+
+        // Weekly streaks (Monday–Sunday). Current week doesn't break it until it ends.
+        DateOnly MondayOf(DateOnly date)
+        {
+            var diff = date.DayOfWeek == DayOfWeek.Sunday ? -6 : 1 - (int)date.DayOfWeek;
+            return date.AddDays(diff);
+        }
+
+        var visitWeeks = visitDates.Select(MondayOf).Distinct().OrderBy(w => w).ToList();
+        var currentWeekMonday = MondayOf(today);
+        int weeklyBest = 0;
+        int weeklyCurrent = 0;
+        bool weeklyAtRisk = false;
+        string? weeklyWarning = null;
+
+        if (visitWeeks.Count > 0)
+        {
+            var wStart = visitWeeks[0];
+            var wEnd = visitWeeks[0];
+            var wCount = 1;
+
+            for (var i = 1; i < visitWeeks.Count; i++)
+            {
+                if (visitWeeks[i] == wEnd.AddDays(7))
+                {
+                    wCount++;
+                    wEnd = visitWeeks[i];
+                }
+                else
+                {
+                    weeklyBest = Math.Max(weeklyBest, wCount);
+                    pastStreaks.Add(new StreakHistoryItemDto("Weekly", wCount, wStart, wEnd.AddDays(6)));
+                    wStart = visitWeeks[i];
+                    wEnd = visitWeeks[i];
+                    wCount = 1;
+                }
+            }
+
+            weeklyBest = Math.Max(weeklyBest, wCount);
+
+            if (wEnd == currentWeekMonday || wEnd == currentWeekMonday.AddDays(-7))
+            {
+                weeklyCurrent = wCount;
+                if (wEnd == currentWeekMonday.AddDays(-7) && today.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                {
+                    weeklyAtRisk = true;
+                    weeklyWarning = "Visit before Sunday ends to keep your weekly streak!";
+                }
+            }
+            else
+            {
+                pastStreaks.Add(new StreakHistoryItemDto("Weekly", wCount, wStart, wEnd.AddDays(6)));
+            }
+        }
+
+        var recentPast = pastStreaks
+            .OrderByDescending(p => p.EndDate)
+            .Take(10)
+            .ToList();
+
+        return Ok(new MyStreaksDto(
+            dailyCurrent,
+            dailyBest,
+            dailyAtRisk,
+            dailyWarning,
+            weeklyCurrent,
+            weeklyBest,
+            weeklyAtRisk,
+            weeklyWarning,
+            recentPast));
     }
 
     [HttpGet("me/profile")]

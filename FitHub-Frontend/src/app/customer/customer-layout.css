@@ -422,9 +422,10 @@
 }
 
 .customer-content {
-  max-width: 1040px;
+  width: 100%;
+  max-width: 1380px;
   margin: 0 auto;
-  padding: 28px 24px 48px;
+  padding: 28px clamp(20px, 3vw, 40px) 48px;
 }
 
 /* Mobile-only Chrome */
