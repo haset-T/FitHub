@@ -1,5 +1,11 @@
 /* Scoped customer area palettes — staff :root variables remain untouched. */
 
+:host {
+  display: block;
+  width: 100%;
+  min-height: 100vh;
+}
+
 .customer-shell {
   --c-bg: #0b1418;
   --c-card: #142229;
@@ -13,7 +19,9 @@
   --c-muted: rgba(243, 247, 249, 0.68);
   --c-danger: #ff8f8f;
 
+  width: 100%;
   min-height: 100vh;
+  overflow-x: clip;
   color: var(--c-text);
   background:
     radial-gradient(circle at 8% 0%, var(--c-glow), transparent 36%),
@@ -131,7 +139,41 @@
   --c-danger: #b91c1c;
 }
 
-/* Brand */
+/* Desktop Sidebar */
+.customer-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 244px;
+  padding: 18px 14px;
+  background: var(--c-card);
+  border-right: 1px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 30;
+  transition: width 0.2s ease, padding 0.2s ease;
+}
+
+.customer-shell.is-collapsed .customer-sidebar {
+  width: 72px;
+  padding: 18px 10px;
+}
+
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.customer-shell.is-collapsed .sidebar-top {
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
 .customer-brand {
   display: inline-flex;
   align-items: center;
@@ -140,12 +182,14 @@
   text-decoration: none;
   font-weight: 800;
   letter-spacing: 0.02em;
+  min-width: 0;
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 34px;
   height: 34px;
   border-radius: 10px;
@@ -158,22 +202,68 @@
 
 .brand-text {
   font-size: 1.08rem;
+  white-space: nowrap;
 }
 
-/* Desktop Sidebar */
-.customer-sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 244px;
-  padding: 20px 14px;
-  background: var(--c-card);
-  border-right: 1px solid var(--c-border);
+.collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--c-border);
+  background: transparent;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+.collapse-btn:hover {
+  color: var(--c-text);
+  background: var(--c-card-hover);
+  box-shadow: none;
+}
+
+/* Customer user chip */
+.sidebar-user {
   display: flex;
-  flex-direction: column;
-  gap: 20px;
-  z-index: 30;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--c-accent-soft);
+  border: 1px solid var(--c-border);
+  min-width: 0;
+}
+
+.customer-shell.is-collapsed .sidebar-user {
+  justify-content: center;
+  padding: 6px;
+}
+
+.user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--c-accent);
+  color: var(--c-accent-contrast);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.user-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--c-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar-nav {
@@ -195,6 +285,16 @@
   font-size: 0.94rem;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.nav-link svg {
+  flex-shrink: 0;
+}
+
+.customer-shell.is-collapsed .nav-link {
+  justify-content: center;
+  padding: 11px 0;
 }
 
 .nav-link:hover {
@@ -220,7 +320,14 @@
 .theme-picker {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
+}
+
+.customer-shell.is-collapsed .theme-picker {
+  display: grid;
+  grid-template-columns: repeat(2, 20px);
+  gap: 8px;
 }
 
 .theme-swatch {
@@ -230,6 +337,11 @@
   border-radius: 999px;
   border: 2px solid transparent;
   cursor: pointer;
+}
+
+.customer-shell.is-collapsed .theme-swatch {
+  width: 20px;
+  height: 20px;
 }
 
 .theme-swatch[data-swatch='cyan'] {
@@ -273,6 +385,11 @@
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.customer-shell.is-collapsed .footer-btn {
+  padding: 9px 0;
 }
 
 .footer-btn:hover {
@@ -288,6 +405,11 @@
 .customer-main {
   margin-left: 244px;
   min-height: 100vh;
+  transition: margin-left 0.2s ease;
+}
+
+.customer-shell.is-collapsed .customer-main {
+  margin-left: 72px;
 }
 
 .customer-content {
@@ -324,7 +446,8 @@
     display: none;
   }
 
-  .customer-main {
+  .customer-main,
+  .customer-shell.is-collapsed .customer-main {
     margin-left: 0;
   }
 

@@ -1,10 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { AuthService } from '../auth/auth.service';
 import { ThemeService } from '../theme/theme.service';
 import { CustomerColorTheme, CustomerThemeService } from './customer-theme.service';
+
+const SIDEBAR_STORAGE_KEY = 'fithub-customer-sidebar-collapsed';
 
 @Component({
   selector: 'app-customer-layout',
@@ -17,6 +19,24 @@ export class CustomerLayout {
   protected readonly theme = inject(ThemeService);
   protected readonly customerTheme = inject(CustomerThemeService);
   private readonly router = inject(Router);
+
+  protected readonly collapsed = signal(this.readCollapsed());
+  protected readonly displayName = computed(() => this.auth.user()?.userName ?? '');
+  protected readonly userInitial = computed(() => {
+    const name = this.displayName().trim();
+    return name ? name.charAt(0).toUpperCase() : '?';
+  });
+
+  protected toggleSidebar() {
+    const next = !this.collapsed();
+    this.collapsed.set(next);
+
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore storage errors so the toggle still works for this session.
+    }
+  }
 
   protected selectTheme(palette: CustomerColorTheme) {
     this.customerTheme.setTheme(palette);
@@ -31,5 +51,13 @@ export class CustomerLayout {
       next: () => this.router.navigateByUrl('/login'),
       error: () => this.router.navigateByUrl('/login')
     });
+  }
+
+  private readCollapsed(): boolean {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
   }
 }

@@ -137,6 +137,14 @@
   padding: 0;
 }
 
+.page.page-customer {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  overflow-x: clip;
+}
+
 .topbar-bell-btn {
   position: relative;
   display: inline-flex;

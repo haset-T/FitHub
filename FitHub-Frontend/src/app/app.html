@@ -1,4 +1,4 @@
-@if (!isPublicRoute()) {
+@if (!isPublicRoute() && !isCustomerRoute()) {
 <header class="topbar" [class.topbar-staff]="router.url.startsWith('/reception') || router.url.startsWith('/admin') || router.url.startsWith('/trainer')">
   @if (router.url.startsWith('/reception') || router.url.startsWith('/admin') || router.url.startsWith('/trainer')) {
   <button
@@ -132,6 +132,6 @@
 <p class="error" role="alert">{{ logoutError() }}</p>
 }
 
-<main class="page" [class.page-staff]="router.url.startsWith('/reception') || router.url.startsWith('/trainer')" [class.page-admin]="router.url.startsWith('/admin')" [class.page-public]="isPublicRoute()">
+<main class="page" [class.page-staff]="router.url.startsWith('/reception') || router.url.startsWith('/trainer')" [class.page-admin]="router.url.startsWith('/admin')" [class.page-public]="isPublicRoute()" [class.page-customer]="isCustomerRoute()">
   <router-outlet />
 </main>

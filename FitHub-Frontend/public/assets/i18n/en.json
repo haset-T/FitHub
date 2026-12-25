@@ -10,7 +10,9 @@
       "trainerShort": "Trainer",
       "checkIns": "Check-in History",
       "profile": "Profile",
-      "logout": "Log out"
+      "logout": "Log out",
+      "collapseSidebar": "Collapse sidebar",
+      "expandSidebar": "Expand sidebar"
     },
     "theme": {
       "label": "Color theme",
@@ -29,7 +31,8 @@
     },
     "membership": {
       "title": "My Membership",
-      "subtitle": "Your membership details and freeze controls will appear here."
+      "subtitle": "Your membership details and freeze controls will appear here.",
+      "browsePackages": "Browse / Renew Packages"
     },
     "payments": {
       "title": "Payments",
@@ -45,7 +48,11 @@
     },
     "profile": {
       "title": "Profile",
-      "subtitle": "Edit your name, phone, password, and appearance preferences."
+      "subtitle": "Edit your name, phone, password, and appearance preferences.",
+      "appearance": "Appearance",
+      "appearanceHint": "Pick your color theme and light or dark mode. Your choice is saved on this device.",
+      "mode": "Mode",
+      "account": "Account"
     },
     "common": {
       "loading": "Loading...",

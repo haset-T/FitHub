@@ -28,6 +28,11 @@ export class App implements OnInit {
     return count > 9 ? '9+' : String(count);
   });
 
+  protected isCustomerRoute(): boolean {
+    const path = this.router.url.split('#')[0].split('?')[0];
+    return path === '/customer' || path.startsWith('/customer/');
+  }
+
   protected isPublicRoute(): boolean {
     const path = this.router.url.split('#')[0].split('?')[0];
     return (
