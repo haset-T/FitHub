@@ -1,0 +1,55 @@
+{
+  "customer": {
+    "brand": "FitHub",
+    "nav": {
+      "home": "Home",
+      "membership": "My Membership",
+      "membershipShort": "Membership",
+      "payments": "Payments",
+      "trainer": "My Trainer",
+      "trainerShort": "Trainer",
+      "checkIns": "Check-in History",
+      "profile": "Profile",
+      "logout": "Log out"
+    },
+    "theme": {
+      "label": "Color theme",
+      "cyan": "Cyan",
+      "sunset": "Sunset",
+      "neon": "Neon",
+      "forest": "Forest",
+      "lightMode": "Light mode",
+      "darkMode": "Dark mode",
+      "switchToLight": "Switch to light mode",
+      "switchToDark": "Switch to dark mode"
+    },
+    "home": {
+      "title": "Home",
+      "subtitle": "Your membership countdown, freeze status, and monthly visits will appear here."
+    },
+    "membership": {
+      "title": "My Membership",
+      "subtitle": "Your membership details and freeze controls will appear here."
+    },
+    "payments": {
+      "title": "Payments",
+      "subtitle": "Your Chapa and desk payment history will appear here."
+    },
+    "trainer": {
+      "title": "My Trainer",
+      "subtitle": "Your assigned trainer and schedule will appear here."
+    },
+    "checkIns": {
+      "title": "Check-in History",
+      "subtitle": "Your gym visit history will appear here."
+    },
+    "profile": {
+      "title": "Profile",
+      "subtitle": "Edit your name, phone, password, and appearance preferences."
+    },
+    "common": {
+      "loading": "Loading...",
+      "comingSoon": "Coming in Step 3."
+    }
+  }
+}

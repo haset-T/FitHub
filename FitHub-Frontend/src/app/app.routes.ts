@@ -52,6 +52,13 @@ import { TrainerClientDetail } from './trainer/trainer-client-detail';
 import { TrainerRadar } from './trainer/trainer-radar';
 import { TrainerProfile } from './trainer/trainer-profile';
 import { TrainerNotifications } from './trainer/trainer-notifications';
+import { CustomerLayout } from './customer/customer-layout';
+import { CustomerHome } from './customer/customer-home';
+import { CustomerMembership } from './customer/customer-membership';
+import { CustomerPayments } from './customer/customer-payments';
+import { CustomerTrainer } from './customer/customer-trainer';
+import { CustomerCheckIns } from './customer/customer-check-ins';
+import { CustomerProfile } from './customer/customer-profile';
 
 export const routes: Routes = [
   {
@@ -71,6 +78,20 @@ export const routes: Routes = [
     ]
   },
   { path: 'packages', component: MembershipPackageList },
+  {
+    path: 'customer',
+    component: CustomerLayout,
+    canActivate: [customerGuard],
+    children: [
+      { path: '', redirectTo: 'home', pathMatch: 'full' },
+      { path: 'home', component: CustomerHome },
+      { path: 'membership', component: CustomerMembership },
+      { path: 'payments', component: CustomerPayments },
+      { path: 'trainer', component: CustomerTrainer },
+      { path: 'check-ins', component: CustomerCheckIns },
+      { path: 'profile', component: CustomerProfile }
+    ]
+  },
   {
     path: 'trainer',
     component: StaffLayout,

@@ -1,0 +1,187 @@
+<div
+  class="customer-shell"
+  [attr.data-customer-theme]="customerTheme.colorTheme()"
+  [attr.data-mode]="theme.theme()"
+>
+  <aside class="customer-sidebar" aria-label="Customer navigation">
+    <a class="customer-brand" routerLink="/customer/home">
+      <span class="brand-mark" aria-hidden="true">FH</span>
+      <span class="brand-text">{{ 'customer.brand' | translate }}</span>
+    </a>
+
+    <nav class="sidebar-nav">
+      <a class="nav-link" routerLink="/customer/home" routerLinkActive="active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V20h14V9.5" />
+        </svg>
+        <span>{{ 'customer.nav.home' | translate }}</span>
+      </a>
+
+      <a class="nav-link" routerLink="/customer/membership" routerLinkActive="active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="M3 10h18" />
+        </svg>
+        <span>{{ 'customer.nav.membership' | translate }}</span>
+      </a>
+
+      <a class="nav-link" routerLink="/customer/payments" routerLinkActive="active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+          <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+          <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+        </svg>
+        <span>{{ 'customer.nav.payments' | translate }}</span>
+      </a>
+
+      <a class="nav-link" routerLink="/customer/trainer" routerLinkActive="active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6.5 6.5h11v11h-11z" opacity="0" />
+          <path d="M4 12h16" />
+          <path d="M6 8v8" />
+          <path d="M18 8v8" />
+          <path d="M2.5 10v4" />
+          <path d="M21.5 10v4" />
+        </svg>
+        <span>{{ 'customer.nav.trainer' | translate }}</span>
+      </a>
+
+      <a class="nav-link" routerLink="/customer/check-ins" routerLinkActive="active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+          <path d="m9 16 2 2 4-4" />
+        </svg>
+        <span>{{ 'customer.nav.checkIns' | translate }}</span>
+      </a>
+
+      <a class="nav-link" routerLink="/customer/profile" routerLinkActive="active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20a8 8 0 0 1 16 0" />
+        </svg>
+        <span>{{ 'customer.nav.profile' | translate }}</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="theme-picker" role="group" [attr.aria-label]="'customer.theme.label' | translate">
+        @for (palette of customerTheme.availableThemes; track palette) {
+          <button
+            type="button"
+            class="theme-swatch"
+            [class.is-active]="customerTheme.colorTheme() === palette"
+            [attr.data-swatch]="palette"
+            [attr.aria-label]="('customer.theme.' + palette) | translate"
+            [attr.aria-pressed]="customerTheme.colorTheme() === palette"
+            (click)="selectTheme(palette)"
+          ></button>
+        }
+      </div>
+
+      <div class="footer-actions">
+        <button
+          type="button"
+          class="footer-btn"
+          (click)="toggleMode()"
+          [attr.aria-label]="(theme.theme() === 'dark' ? 'customer.theme.switchToLight' : 'customer.theme.switchToDark') | translate"
+        >
+          @if (theme.theme() === 'dark') {
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <span>{{ 'customer.theme.lightMode' | translate }}</span>
+          } @else {
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <span>{{ 'customer.theme.darkMode' | translate }}</span>
+          }
+        </button>
+
+        <button type="button" class="footer-btn logout-btn" (click)="logOut()">
+          <span>{{ 'customer.nav.logout' | translate }}</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="customer-main">
+    <header class="mobile-topbar">
+      <a class="customer-brand" routerLink="/customer/home">
+        <span class="brand-mark" aria-hidden="true">FH</span>
+        <span class="brand-text">{{ 'customer.brand' | translate }}</span>
+      </a>
+
+      <button
+        type="button"
+        class="icon-btn"
+        (click)="toggleMode()"
+        [attr.aria-label]="(theme.theme() === 'dark' ? 'customer.theme.switchToLight' : 'customer.theme.switchToDark') | translate"
+      >
+        @if (theme.theme() === 'dark') {
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        } @else {
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        }
+      </button>
+    </header>
+
+    <div class="customer-content">
+      <router-outlet />
+    </div>
+  </main>
+
+  <nav class="customer-bottom-nav" aria-label="Customer mobile navigation">
+    <a class="bottom-tab" routerLink="/customer/home" routerLinkActive="active">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 10.5 12 3l9 7.5" />
+        <path d="M5 9.5V20h14V9.5" />
+      </svg>
+      <span>{{ 'customer.nav.home' | translate }}</span>
+    </a>
+
+    <a class="bottom-tab" routerLink="/customer/membership" routerLinkActive="active">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 10h18" />
+      </svg>
+      <span>{{ 'customer.nav.membershipShort' | translate }}</span>
+    </a>
+
+    <a class="bottom-tab" routerLink="/customer/payments" routerLinkActive="active">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+        <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+        <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+      </svg>
+      <span>{{ 'customer.nav.payments' | translate }}</span>
+    </a>
+
+    <a class="bottom-tab" routerLink="/customer/trainer" routerLinkActive="active">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 12h16" />
+        <path d="M6 8v8" />
+        <path d="M18 8v8" />
+        <path d="M2.5 10v4" />
+        <path d="M21.5 10v4" />
+      </svg>
+      <span>{{ 'customer.nav.trainerShort' | translate }}</span>
+    </a>
+
+    <a class="bottom-tab" routerLink="/customer/profile" routerLinkActive="active">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 20a8 8 0 0 1 16 0" />
+      </svg>
+      <span>{{ 'customer.nav.profile' | translate }}</span>
+    </a>
+  </nav>
+</div>
