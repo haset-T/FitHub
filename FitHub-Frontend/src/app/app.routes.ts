@@ -59,6 +59,9 @@ import { CustomerPayments } from './customer/customer-payments';
 import { CustomerTrainer } from './customer/customer-trainer';
 import { CustomerCheckIns } from './customer/customer-check-ins';
 import { CustomerProfile } from './customer/customer-profile';
+import { CustomerBuy } from './customer/customer-buy';
+import { CustomerPaymentResult } from './customer/customer-payment-result';
+import { MembershipRequestsPage } from './receptionist/membership-requests-page';
 
 export const routes: Routes = [
   {
@@ -89,7 +92,9 @@ export const routes: Routes = [
       { path: 'payments', component: CustomerPayments },
       { path: 'trainer', component: CustomerTrainer },
       { path: 'check-ins', component: CustomerCheckIns },
-      { path: 'profile', component: CustomerProfile }
+      { path: 'profile', component: CustomerProfile },
+      { path: 'buy', component: CustomerBuy },
+      { path: 'payment-result', component: CustomerPaymentResult }
     ]
   },
   {
@@ -119,7 +124,8 @@ export const routes: Routes = [
       { path: 'freezing', component: FreezingPage },
       { path: 'check-in', component: CheckInPage },
       { path: 'face-check-in', component: FaceCheckInPage },
-      { path: 'follow-ups', component: FollowUpsPage }
+      { path: 'follow-ups', component: FollowUpsPage },
+      { path: 'membership-requests', component: MembershipRequestsPage }
     ]
   },
   {

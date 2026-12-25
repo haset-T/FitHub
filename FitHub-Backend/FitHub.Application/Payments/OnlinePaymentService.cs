@@ -81,6 +81,10 @@ public class OnlinePaymentService(
             {
                 return new(InitializePaymentStatus.StartDateInPast, ErrorMessage: "Start date cannot be in the past.");
             }
+            if (startDate > today.AddDays(30))
+            {
+                return new(InitializePaymentStatus.InvalidSelection, ErrorMessage: "Start date cannot be more than 30 days from today.");
+            }
 
             var endDate = startDate.AddMonths(package.DurationInMonths).AddDays(-1);
             if (await repository.HasActiveOrOverlappingMembershipAsync(

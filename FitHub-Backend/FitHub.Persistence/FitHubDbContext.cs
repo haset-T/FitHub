@@ -34,6 +34,7 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PolicySetting> PolicySettings => Set<PolicySetting>();
     public DbSet<CheckIn> CheckIns => Set<CheckIn>();
     public DbSet<CustomerFaceDescriptor> CustomerFaceDescriptors => Set<CustomerFaceDescriptor>();
+    public DbSet<MembershipRequest> MembershipRequests => Set<MembershipRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -443,6 +444,35 @@ public class FitHubDbContext : IdentityDbContext<ApplicationUser>
             entity.HasOne(n => n.TrainerAssignment)
                 .WithMany()
                 .HasForeignKey(n => n.TrainerAssignmentId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<MembershipRequest>(entity =>
+        {
+            entity.Property(r => r.ReferenceCode).HasMaxLength(20).IsRequired();
+            entity.Property(r => r.OriginalPrice).HasPrecision(18, 2);
+            entity.Property(r => r.DiscountPercentage).HasPrecision(5, 2);
+            entity.Property(r => r.DiscountOfferName).HasMaxLength(150);
+            entity.Property(r => r.FinalPrice).HasPrecision(18, 2);
+            entity.Property(r => r.Currency).HasMaxLength(10).IsRequired();
+            entity.Property(r => r.ResolvedByUserId).HasMaxLength(450);
+            entity.Property(r => r.RejectionReason).HasMaxLength(300);
+            entity.Property(r => r.RowVersion).IsRowVersion();
+
+            entity.HasIndex(r => r.ReferenceCode).IsUnique();
+            entity.HasIndex(r => r.CustomerRecordId)
+                .IsUnique()
+                .HasFilter("[Status] = 0");
+            entity.HasIndex(r => new { r.Status, r.ExpiresAtUtc });
+
+            entity.HasOne(r => r.CustomerRecord)
+                .WithMany()
+                .HasForeignKey(r => r.CustomerRecordId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(r => r.MembershipPackage)
+                .WithMany()
+                .HasForeignKey(r => r.MembershipPackageId)
                 .OnDelete(DeleteBehavior.NoAction);
         });
     }

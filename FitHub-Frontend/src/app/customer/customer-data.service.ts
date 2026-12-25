@@ -84,6 +84,47 @@ export interface ChangeMyPasswordRequest {
   confirmPassword: string;
 }
 
+export interface CustomerMembershipQuote {
+  membershipPackageId: number;
+  packageName: string;
+  durationInMonths: number;
+  startDate: string;
+  endDate: string;
+  originalPrice: number;
+  discountPercentage: number | null;
+  finalPrice: number;
+  discountOfferName: string | null;
+  discountMessage: string | null;
+  currency: string;
+  hasOverlap: boolean;
+}
+
+export interface MembershipRequestItem {
+  id: number;
+  referenceCode: string;
+  customerRecordId: number;
+  customerFullName: string;
+  customerPhone: string;
+  membershipPackageId: number;
+  packageName: string;
+  requestedStartDate: string;
+  originalPrice: number;
+  discountPercentage: number | null;
+  discountOfferName: string | null;
+  finalPrice: number;
+  currency: string;
+  status: string;
+  createdAtUtc: string;
+  expiresAtUtc: string;
+  resolvedAtUtc: string | null;
+  rejectionReason: string | null;
+}
+
+export interface ReceptionMembershipRequestsResponse {
+  pendingCount: number;
+  items: MembershipRequestItem[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class CustomerDataService {
   private readonly http = inject(HttpClient);
@@ -165,5 +206,31 @@ export class CustomerDataService {
 
   changeMyPassword(request: ChangeMyPasswordRequest): Observable<void> {
     return this.auth.withCsrf(this.http.post<void>('/api/customers/me/password', request));
+  }
+
+  getMyMembershipQuote(membershipPackageId: number, startDate?: string): Observable<CustomerMembershipQuote> {
+    const query = startDate
+      ? `?membershipPackageId=${membershipPackageId}&startDate=${encodeURIComponent(startDate)}`
+      : `?membershipPackageId=${membershipPackageId}`;
+    return this.http.get<CustomerMembershipQuote>(`/api/customers/me/membership-quote${query}`);
+  }
+
+  getMyMembershipRequests(): Observable<MembershipRequestItem[]> {
+    return this.http.get<MembershipRequestItem[]>('/api/customers/me/membership-requests');
+  }
+
+  createMyMembershipRequest(membershipPackageId: number, startDate: string): Observable<MembershipRequestItem> {
+    return this.auth.withCsrf(
+      this.http.post<MembershipRequestItem>('/api/customers/me/membership-requests', {
+        membershipPackageId,
+        startDate
+      })
+    );
+  }
+
+  cancelMyMembershipRequest(id: number): Observable<MembershipRequestItem> {
+    return this.auth.withCsrf(
+      this.http.post<MembershipRequestItem>(`/api/customers/me/membership-requests/${id}/cancel`, {})
+    );
   }
 }
