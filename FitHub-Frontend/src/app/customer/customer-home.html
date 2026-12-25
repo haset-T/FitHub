@@ -1,0 +1,295 @@
+<section class="home-page">
+  <!-- 1. Greeting -->
+  <header class="greeting reveal" style="--i: 0">
+    <h1>{{ greetingKey() | translate: { name: customerName() } }}</h1>
+    <p class="motive">{{ motiveKey() | translate }}</p>
+  </header>
+
+  <div class="home-grid">
+    <!-- Left Column -->
+    <div class="col-primary">
+      <!-- 2. Hero Countdown Ring -->
+      @if (membershipLoading()) {
+        <div class="customer-card hero-card skeleton-card" aria-busy="true">
+          <div class="skeleton sk-ring"></div>
+          <div class="sk-lines">
+            <div class="skeleton sk-line w-40"></div>
+            <div class="skeleton sk-line w-70"></div>
+            <div class="skeleton sk-line w-55"></div>
+          </div>
+        </div>
+      } @else if (membershipError()) {
+        <div class="customer-card error-card reveal" style="--i: 1" role="alert">
+          <p>{{ 'customer.home.errorMembership' | translate }}</p>
+          <button type="button" class="retry-btn" (click)="loadMembershipSection()">
+            {{ 'customer.home.retry' | translate }}
+          </button>
+        </div>
+      } @else {
+        <section
+          class="customer-card hero-card reveal"
+          style="--i: 1"
+          [class.is-frozen]="membershipState() === 'frozen'"
+          [class.is-ending]="membershipState() === 'endingSoon'"
+          [class.is-expired]="membershipState() === 'expired' || membershipState() === 'none'"
+        >
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="ring-track" cx="60" cy="60" r="52" />
+              <circle
+                class="ring-progress"
+                cx="60"
+                cy="60"
+                r="52"
+                [attr.stroke-dasharray]="ringCircumference"
+                [attr.stroke-dashoffset]="ringDashOffset()"
+              />
+            </svg>
+            <div class="ring-center">
+              @if (membershipState() === 'active' || membershipState() === 'endingSoon' || membershipState() === 'frozen') {
+                <span class="days-number">{{ displayDays() }}</span>
+                <span class="days-label">
+                  @if (membershipState() === 'frozen') {
+                    {{ 'customer.home.daysPaused' | translate }}
+                  } @else if (targetDays() === 1) {
+                    {{ 'customer.home.dayLeft' | translate }}
+                  } @else {
+                    {{ 'customer.home.daysLeft' | translate }}
+                  }
+                </span>
+              } @else if (membershipState() === 'upcoming') {
+                <span class="days-number">{{ displayDays() }}</span>
+                <span class="days-label">{{ 'customer.home.statusUpcoming' | translate }}</span>
+              } @else {
+                <span class="days-number muted-dash">—</span>
+              }
+            </div>
+          </div>
+
+          <div class="hero-info">
+            <span class="status-badge" [attr.data-state]="membershipState()">
+              {{ statusKey() | translate }}
+            </span>
+
+            @if (primaryMembership(); as plan) {
+              @if (membershipState() === 'expired') {
+                <h2>{{ 'customer.home.expiredTitle' | translate }}</h2>
+                <p class="hero-sub">
+                  {{ 'customer.home.expiredDesc' | translate: { date: (plan.endDate | date: 'MMM d, y') } }}
+                </p>
+              } @else {
+                <h2>{{ plan.packageName }}</h2>
+                @if (membershipState() === 'frozen' && freeze()?.activeFreeze; as activeFreeze) {
+                  <p class="hero-sub">
+                    {{ 'customer.home.frozenResumes' | translate: { date: (activeFreeze.endDate | date: 'MMM d, y') } }}
+                  </p>
+                } @else if (membershipState() === 'upcoming') {
+                  <p class="hero-sub">
+                    @if (targetDays() === 1) {
+                      {{ 'customer.home.startsInDay' | translate }}
+                    } @else {
+                      {{ 'customer.home.startsInDays' | translate: { count: targetDays() } }}
+                    }
+                  </p>
+                }
+              }
+
+              <div class="date-row">
+                <div>
+                  <span class="date-label">{{ 'customer.home.startDate' | translate }}</span>
+                  <strong>{{ plan.startDate | date: 'MMM d, y' }}</strong>
+                </div>
+                <div>
+                  <span class="date-label">{{ 'customer.home.endDate' | translate }}</span>
+                  <strong>{{ plan.endDate | date: 'MMM d, y' }}</strong>
+                </div>
+              </div>
+
+              @if (hasScheduledRenewal() && upcomingMembership(); as renewal) {
+                <p class="renewal-note">
+                  {{
+                    'customer.home.renewalScheduled'
+                      | translate: { package: renewal.packageName, date: (renewal.startDate | date: 'MMM d, y') }
+                  }}
+                </p>
+              }
+            } @else {
+              <h2>{{ 'customer.home.noActivePlan' | translate }}</h2>
+              <p class="hero-sub">{{ 'customer.home.noActivePlanDesc' | translate }}</p>
+            }
+          </div>
+        </section>
+
+        <!-- 3. Freeze Button / Status -->
+        @if (activeMembership()) {
+          <a routerLink="/customer/membership" class="customer-card freeze-strip reveal" style="--i: 2">
+            <div class="freeze-copy">
+              <span class="freeze-title">
+                @if (freeze()?.isFrozen) {
+                  {{ 'customer.home.freezeStatusFrozen' | translate }}
+                } @else {
+                  {{ 'customer.home.freezeStatusActive' | translate }}
+                }
+              </span>
+              @if (freeze(); as f) {
+                <span class="freeze-meta">
+                  {{ 'customer.home.freezeDaysLeft' | translate: { count: f.freezeDaysRemaining } }}
+                </span>
+              }
+            </div>
+            <span class="freeze-pill">{{ 'customer.home.freezeAction' | translate }} &rarr;</span>
+          </a>
+        }
+      }
+
+      <!-- 6. Quick Actions -->
+      <section class="customer-card actions-panel reveal" style="--i: 3">
+        <h3 class="section-title">{{ 'customer.home.quickActions' | translate }}</h3>
+        <div class="action-grid">
+          <a
+            routerLink="/packages"
+            class="action-btn"
+            [class.is-primary]="emphasizeRenew() || membershipState() === 'expired' || membershipState() === 'none'"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>
+              @if (membershipState() === 'none' || membershipState() === 'expired') {
+                {{ 'customer.home.actionBuy' | translate }}
+              } @else {
+                {{ 'customer.home.actionRenew' | translate }}
+              }
+            </span>
+          </a>
+
+          <a routerLink="/customer/payments" class="action-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <path d="M2 10h20" />
+            </svg>
+            <span>{{ 'customer.home.actionPayments' | translate }}</span>
+          </a>
+
+          <a routerLink="/customer/trainer" class="action-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 12h16M6 8v8M18 8v8M2.5 10v4M21.5 10v4" />
+            </svg>
+            <span>{{ 'customer.home.actionTrainer' | translate }}</span>
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column -->
+    <div class="col-secondary">
+      <!-- 4. Visits & Weekly Streak -->
+      @if (visitsLoading()) {
+        <div class="customer-card skeleton-card" aria-busy="true">
+          <div class="skeleton sk-line w-40"></div>
+          <div class="skeleton sk-big"></div>
+          <div class="skeleton sk-line w-55"></div>
+        </div>
+      } @else if (visitsError()) {
+        <div class="customer-card error-card reveal" style="--i: 2" role="alert">
+          <p>{{ 'customer.home.errorVisits' | translate }}</p>
+          <button type="button" class="retry-btn" (click)="loadVisitsSection()">
+            {{ 'customer.home.retry' | translate }}
+          </button>
+        </div>
+      } @else {
+        <a routerLink="/customer/check-ins" class="customer-card visits-card reveal" style="--i: 2">
+          <div class="card-head-row">
+            <h3 class="section-title">{{ 'customer.home.visitsTitle' | translate }}</h3>
+            <span class="link-hint">{{ 'customer.home.viewHistory' | translate }} &rarr;</span>
+          </div>
+
+          <div class="visits-stats">
+            <div class="stat-box">
+              <span class="stat-number">{{ thisMonthVisits() }}</span>
+              <span class="stat-label">{{ 'customer.home.visitsThisMonth' | translate }}</span>
+            </div>
+
+            <div class="stat-box streak-box">
+              <span class="stat-number streak-val">
+                @if (weeklyStreak() > 0) {
+                  <span class="flame" aria-hidden="true">&#128293;</span>
+                }
+                @if (weeklyStreak() === 0) {
+                  0
+                } @else if (weeklyStreak() === 1) {
+                  {{ 'customer.home.streakWeek' | translate }}
+                } @else {
+                  {{ 'customer.home.streakWeeks' | translate: { count: weeklyStreak() } }}
+                }
+              </span>
+              <span class="stat-label">
+                @if (weeklyStreak() > 0) {
+                  {{ 'customer.home.streakLabel' | translate }}
+                } @else {
+                  {{ 'customer.home.streakZero' | translate }}
+                }
+              </span>
+            </div>
+          </div>
+
+          <p class="last-visit">
+            <span>{{ 'customer.home.lastVisit' | translate }}:</span>
+            <strong>
+              @if (lastVisitDate(); as last) {
+                {{ last | date: 'MMM d, y' }}
+              } @else {
+                {{ 'customer.home.noVisitsYet' | translate }}
+              }
+            </strong>
+          </p>
+        </a>
+      }
+
+      <!-- 5. Trainer Card -->
+      @if (trainerLoading()) {
+        <div class="customer-card skeleton-card" aria-busy="true">
+          <div class="skeleton sk-line w-40"></div>
+          <div class="skeleton sk-line w-70"></div>
+        </div>
+      } @else if (trainerError()) {
+        <div class="customer-card error-card reveal" style="--i: 3" role="alert">
+          <p>{{ 'customer.home.errorTrainer' | translate }}</p>
+          <button type="button" class="retry-btn" (click)="loadTrainerSection()">
+            {{ 'customer.home.retry' | translate }}
+          </button>
+        </div>
+      } @else {
+        <a routerLink="/customer/trainer" class="customer-card trainer-card reveal" style="--i: 3">
+          <div class="card-head-row">
+            <h3 class="section-title">{{ 'customer.home.trainerTitle' | translate }}</h3>
+            @if (trainer()) {
+              <span class="link-hint">{{ 'customer.home.viewTrainer' | translate }} &rarr;</span>
+            }
+          </div>
+
+          @if (trainer(); as t) {
+            <div class="trainer-row">
+              @if (t.photoUrl) {
+                <img class="trainer-photo" [src]="t.photoUrl" [alt]="t.fullName" />
+              } @else {
+                <span class="trainer-avatar" aria-hidden="true">{{ trainerInitials() }}</span>
+              }
+              <div class="trainer-meta">
+                <strong>{{ t.fullName }}</strong>
+                @if (trainerShiftSummary(); as summary) {
+                  <span>{{ summary }}</span>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="no-trainer">
+              <strong>{{ 'customer.home.noTrainerTitle' | translate }}</strong>
+              <p>{{ 'customer.home.noTrainerDesc' | translate }}</p>
+            </div>
+          }
+        </a>
+      }
+    </div>
+  </div>
+</section>
