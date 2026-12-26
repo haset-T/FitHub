@@ -1,0 +1,157 @@
+/* Shared calm, compact members'-club styles for /pricing, /equipment, and /trainers */
+
+.pub-page {
+  min-height: 75vh;
+  padding: 18px 0 64px;
+  color: var(--text);
+}
+
+.pub-shell {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 clamp(16px, 4vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pub-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: clamp(18px, 3vw, 28px) clamp(18px, 3.5vw, 32px);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 20%, var(--surface)) 0%,
+    var(--surface) 70%
+  );
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+
+.pub-hero-glow {
+  position: absolute;
+  inset: -45% -15% auto auto;
+  width: 280px;
+  height: 280px;
+  border-radius: 999px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 26%, transparent), transparent 65%);
+  pointer-events: none;
+}
+
+.pub-hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pub-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pub-eyebrow {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.pub-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pub-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.pub-hero h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3.8vw, 2.5rem);
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.pub-hero-sub {
+  margin: 0;
+  max-width: 560px;
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: var(--c-muted, var(--text));
+}
+
+/* One clean toolbar row below hero */
+.pub-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pub-search-field {
+  flex: 1 1 240px;
+  max-width: 420px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pub-search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--c-muted, var(--text));
+  pointer-events: none;
+}
+
+.pub-search-input {
+  width: 100%;
+  padding: 11px 14px 11px 40px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.92rem;
+}
+
+.pub-search-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Light Mode Overrides */
+:host-context([data-theme='light']) .pub-page {
+  background: color-mix(in srgb, var(--surface) 55%, var(--background));
+}
+
+:host-context([data-theme='light']) .pub-hero {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 12%, var(--background)) 0%,
+    color-mix(in srgb, var(--accent) 5%, var(--surface)) 100%
+  );
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+:host-context([data-theme='light']) .pub-search-input {
+  background: var(--background);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 5%, transparent);
+}

@@ -18,7 +18,7 @@ import { CustomerDataService, MyMembership } from './customer-data.service';
         <h1>{{ 'customer.membership.title' | translate }}</h1>
         <p>{{ 'customer.membership.subtitle' | translate }}</p>
       </div>
-      <a routerLink="/customer/buy" class="primary-action">
+      <a routerLink="/pricing" class="primary-action">
         {{ 'customer.membership.browsePackages' | translate }} &rarr;
       </a>
     </div>

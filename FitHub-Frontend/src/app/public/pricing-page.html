@@ -1,0 +1,329 @@
+<div class="packages-page">
+  <div class="shell-container">
+    <!-- Compact Hero -->
+    <section class="hero-banner">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-content">
+        <div class="hero-top">
+          <span class="hero-eyebrow">{{ 'public.packages.eyebrow' | translate }}</span>
+          <span class="stat-pill">
+            <strong>{{ packages().length }}</strong>
+            <span>{{ 'public.packages.plansCount' | translate }}</span>
+          </span>
+        </div>
+
+        <h1>{{ 'public.packages.title' | translate }}</h1>
+        <p class="hero-sub">{{ 'public.packages.subtitle' | translate }}</p>
+      </div>
+    </section>
+
+    <!-- Segmented Switch -->
+    <div class="segmented-wrap">
+      <div class="segmented-switch" role="tablist" [attr.aria-label]="'public.packages.title' | translate">
+        <button
+          type="button"
+          role="tab"
+          class="seg-btn"
+          [class.active]="activeTab() === 'memberships'"
+          [attr.aria-selected]="activeTab() === 'memberships'"
+          (click)="activeTab.set('memberships')"
+        >
+          {{ 'public.packages.membershipsTab' | translate }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="seg-btn"
+          [class.active]="activeTab() === 'dailyPass'"
+          [attr.aria-selected]="activeTab() === 'dailyPass'"
+          (click)="activeTab.set('dailyPass')"
+        >
+          {{ 'public.packages.dailyPassLabel' | translate }}
+          @if (dailyPrice() !== null) {
+            <span class="seg-dot" aria-hidden="true">&middot;</span>
+            <strong class="seg-price">{{ dailyPrice() | number: '1.0-0' }} {{ 'public.packages.etb' | translate }}</strong>
+          }
+        </button>
+      </div>
+    </div>
+
+    @if (paymentError() && !selectedPackage()) {
+      <div class="state-card error" role="alert">
+        <p>{{ paymentError() }}</p>
+      </div>
+    }
+
+    <!-- MEMBERSHIPS TAB -->
+    @if (activeTab() === 'memberships') {
+      <section class="packages-content" role="tabpanel">
+        @if (packagesLoading()) {
+          <div class="packages-grid" aria-busy="true">
+            @for (i of [1, 2, 3]; track i) {
+              <div class="package-card skeleton-card">
+                <div class="sk-line w-50"></div>
+                <div class="sk-price"></div>
+                <div class="sk-line w-40"></div>
+                <div class="sk-btn"></div>
+              </div>
+            }
+          </div>
+        } @else if (packagesError()) {
+          <div class="state-card error" role="alert">
+            <p>{{ 'public.packages.loadError' | translate }}</p>
+            <button type="button" class="cta-btn" (click)="loadPackages()">
+              {{ 'public.packages.retry' | translate }}
+            </button>
+          </div>
+        } @else if (packages().length === 0) {
+          <div class="state-card">
+            <h3>{{ 'public.packages.emptyTitle' | translate }}</h3>
+            <p>{{ 'public.packages.emptyDesc' | translate }}</p>
+          </div>
+        } @else {
+          <div class="packages-grid">
+            @for (pkg of packages(); track pkg.id; let i = $index) {
+              <article
+                class="package-card"
+                [class.is-featured]="isBestValue(pkg)"
+                [style.--i]="i"
+              >
+                <div class="package-top">
+                  <div class="package-head-row">
+                    <h2>{{ pkg.name }}</h2>
+                    @if (isBestValue(pkg)) {
+                      <span class="value-badge">{{ 'public.packages.bestValue' | translate }}</span>
+                    }
+                  </div>
+
+                  <div class="price-row">
+                    @if (discountFor(pkg.id); as discount) {
+                      <div class="discount-price-wrap">
+                        <span class="old-price">{{ pkg.price | number: '1.0-2' }} {{ 'public.packages.etb' | translate }}</span>
+                        <div class="new-price-line">
+                          <strong class="package-price">{{ discountedPrice(pkg) | number: '1.0-2' }}</strong>
+                          <span class="price-currency">{{ 'public.packages.etb' | translate }}</span>
+                          <span class="discount-pill">-{{ discount.percentage }}%</span>
+                        </div>
+                        <span class="offer-name">{{ discount.offerName }}</span>
+                      </div>
+                    } @else {
+                      <strong class="package-price">{{ pkg.price | number: '1.0-0' }}</strong>
+                      <span class="price-currency">{{ 'public.packages.etb' | translate }}</span>
+                    }
+                  </div>
+
+                  <div class="duration-row">
+                    <span class="duration-pill">
+                      {{ pkg.durationInMonths }}
+                      {{ (pkg.durationInMonths === 1 ? 'public.packages.month' : 'public.packages.months') | translate }}
+                    </span>
+                    @if (pkg.durationInMonths > 1) {
+                      <span class="per-month">
+                        {{ pricePerMonth(pkg) | number: '1.0-0' }} {{ 'public.packages.etb' | translate }} / {{ 'public.packages.month' | translate }}
+                      </span>
+                    }
+                  </div>
+                </div>
+
+                <div class="package-actions">
+                  @if (isCustomer()) {
+                    <button
+                      type="button"
+                      class="cta-btn full-width"
+                      (click)="openCheckout(pkg)"
+                    >
+                      {{ 'public.packages.choose' | translate }}
+                    </button>
+                  } @else if (!isLoggedIn()) {
+                    <a
+                      class="cta-btn full-width"
+                      routerLink="/login"
+                      [queryParams]="{ returnUrl: '/pricing' }"
+                    >
+                      {{ 'public.packages.choose' | translate }}
+                    </a>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- DAILY PASS TAB -->
+    @if (activeTab() === 'dailyPass') {
+      <section class="daily-pass-box" role="tabpanel">
+        <div class="daily-pass-head">
+          <div>
+            <h2>{{ 'public.packages.dailyPassTitle' | translate }}</h2>
+            <p class="daily-sub">{{ 'public.packages.dailyPassSub' | translate }}</p>
+          </div>
+          @if (dailyPrice() !== null) {
+            <div class="daily-price-tag">
+              {{ dailyPrice() | number: '1.0-0' }} {{ 'public.packages.etb' | translate }} / {{ 'public.packages.day' | translate }}
+            </div>
+          }
+        </div>
+
+        @if (dailyPrice() === null) {
+          <p class="daily-unavailable">{{ 'public.packages.dailyPassUnavailable' | translate }}</p>
+        } @else {
+          <div class="day-chip-grid" role="group" [attr.aria-label]="'public.packages.dailyPassTitle' | translate">
+            @for (day of nextSevenDays; track day.iso) {
+              <button
+                type="button"
+                class="day-chip"
+                [class.selected]="isDailySelected(day.iso)"
+                [attr.aria-pressed]="isDailySelected(day.iso)"
+                [disabled]="buyingDailyPass()"
+                (click)="toggleDailyDate(day.iso)"
+              >
+                <span class="day-weekday">{{ day.weekday }}</span>
+                <strong class="day-num">{{ day.dayNum }}</strong>
+              </button>
+            }
+          </div>
+
+          <div class="daily-summary">
+            <div class="daily-total-wrap">
+              <span class="daily-count">
+                {{ selectedDailyDates().length }}
+                {{ (selectedDailyDates().length === 1 ? 'public.packages.day' : 'public.packages.days') | translate }}
+              </span>
+              <strong class="daily-total">
+                {{ dailyTotal() | number: '1.0-0' }} {{ 'public.packages.etb' | translate }}
+              </strong>
+            </div>
+
+            @if (isCustomer()) {
+              <button
+                type="button"
+                class="cta-btn"
+                (click)="buyDailyPass()"
+                [disabled]="selectedDailyDates().length === 0 || buyingDailyPass()"
+              >
+                {{ (buyingDailyPass() ? 'public.packages.startingPayment' : 'public.packages.buyDailyPass') | translate }}
+              </button>
+            } @else if (!isLoggedIn()) {
+              <a class="cta-btn" routerLink="/login" [queryParams]="{ returnUrl: '/pricing' }">
+                {{ 'public.packages.buyDailyPass' | translate }}
+              </a>
+            }
+          </div>
+        }
+      </section>
+    }
+  </div>
+
+  <!-- Checkout Modal / Bottom Sheet -->
+  @if (selectedPackage(); as pkg) {
+    <div class="modal-backdrop" (click)="closeCheckout()" role="presentation">
+      <div
+        class="modal-sheet"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="pkg.name"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <button
+          type="button"
+          class="modal-close"
+          (click)="closeCheckout()"
+          [attr.aria-label]="'public.equipment.close' | translate"
+        >
+          &times;
+        </button>
+
+        <div class="checkout-body">
+          <div class="checkout-head">
+            <span class="hero-eyebrow">{{ 'public.packages.eyebrow' | translate }}</span>
+            <h2>{{ pkg.name }}</h2>
+            <span class="duration-pill">
+              {{ pkg.durationInMonths }}
+              {{ (pkg.durationInMonths === 1 ? 'public.packages.month' : 'public.packages.months') | translate }}
+            </span>
+          </div>
+
+          <div class="checkout-price-box">
+            @if (discountFor(pkg.id); as discount) {
+              <span class="old-price">{{ pkg.price | number: '1.0-2' }} {{ 'public.packages.etb' | translate }}</span>
+              <div class="new-price-line">
+                <strong class="package-price">{{ discountedPrice(pkg) | number: '1.0-2' }}</strong>
+                <span class="price-currency">{{ 'public.packages.etb' | translate }}</span>
+                <span class="discount-pill">-{{ discount.percentage }}%</span>
+              </div>
+              <span class="offer-name">{{ discount.offerName }}</span>
+            } @else {
+              <div class="new-price-line">
+                <strong class="package-price">{{ pkg.price | number: '1.0-0' }}</strong>
+                <span class="price-currency">{{ 'public.packages.etb' | translate }}</span>
+              </div>
+            }
+          </div>
+
+          <label class="date-label">
+            <span>{{ 'public.packages.startDateLabel' | translate }}</span>
+            <input
+              type="date"
+              class="date-input"
+              [min]="todayEthiopia"
+              [value]="getStartDate(pkg.id)"
+              (change)="setStartDate(pkg.id, $any($event.target).value)"
+              [disabled]="buyingPackageId() !== null || submittingDesk() || !!pendingRequest()"
+            />
+          </label>
+
+          @if (paymentError()) {
+            <div class="state-card error inline-error" role="alert">
+              <p>{{ paymentError() }}</p>
+            </div>
+          }
+
+          @if (deskSuccess(); as req) {
+            <div class="notice-box success" role="status">
+              <strong>{{ 'public.packages.deskSuccessTitle' | translate }}</strong>
+              <p>
+                {{ 'public.packages.deskSuccessDesc' | translate }}
+                <code class="ref-code">{{ req.referenceCode }}</code>
+              </p>
+              <a class="cta-btn full-width" routerLink="/customer/membership">
+                {{ 'public.packages.goToMembership' | translate }}
+              </a>
+            </div>
+          } @else if (pendingRequest(); as req) {
+            <div class="notice-box warn" role="status">
+              <strong>{{ 'public.packages.pendingRequestTitle' | translate }}</strong>
+              <p>{{ 'public.packages.pendingRequestDesc' | translate }}</p>
+              <code class="ref-code">{{ req.referenceCode }}</code>
+              <a class="cta-btn outline full-width" routerLink="/customer/membership">
+                {{ 'public.packages.goToMembership' | translate }}
+              </a>
+            </div>
+          } @else {
+            <div class="checkout-actions">
+              <button
+                type="button"
+                class="cta-btn full-width"
+                (click)="buyMembership(pkg.id)"
+                [disabled]="buyingPackageId() !== null || submittingDesk()"
+              >
+                {{ (buyingPackageId() === pkg.id ? 'public.packages.startingPayment' : 'public.packages.payWithChapa') | translate }}
+              </button>
+
+              <button
+                type="button"
+                class="cta-btn outline full-width"
+                (click)="requestPayAtReception(pkg.id)"
+                [disabled]="buyingPackageId() !== null || submittingDesk()"
+              >
+                {{ (submittingDesk() ? 'public.packages.sendingRequest' : 'public.packages.payAtReception') | translate }}
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

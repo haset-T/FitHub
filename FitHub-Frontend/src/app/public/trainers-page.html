@@ -1,17 +1,17 @@
-<div class="trainers-page">
-  <div class="shell-container">
+<div class="pub-page trainers-page">
+  <div class="pub-shell">
     <!-- Hero Banner -->
-    <section class="hero-banner">
-      <div class="hero-glow" aria-hidden="true"></div>
-      <div class="hero-content">
-        <div class="hero-top">
-          <span class="hero-eyebrow">{{ 'public.trainers.eyebrow' | translate }}</span>
-          <div class="hero-stats">
-            <span class="stat-pill">
+    <section class="pub-hero">
+      <div class="pub-hero-glow" aria-hidden="true"></div>
+      <div class="pub-hero-content">
+        <div class="pub-hero-top">
+          <span class="pub-eyebrow">{{ 'public.trainers.eyebrow' | translate }}</span>
+          <div class="pub-stats">
+            <span class="pub-stat-pill">
               <strong>{{ trainers().length }}</strong>
               <span>{{ 'public.trainers.resultsCount' | translate }}</span>
             </span>
-            <span class="stat-pill">
+            <span class="pub-stat-pill">
               <strong>{{ specialtyOptions().length }}</strong>
               <span>{{ 'public.trainers.specialtiesCount' | translate }}</span>
             </span>
@@ -19,77 +19,71 @@
         </div>
 
         <h1>{{ 'public.trainers.title' | translate }}</h1>
-        <p class="hero-sub">{{ 'public.trainers.subtitle' | translate }}</p>
-
-        <div class="hero-search-row" role="search">
-          <div class="search-field">
-            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <line x1="20" y1="20" x2="16.2" y2="16.2" />
-            </svg>
-            <input
-              type="search"
-              class="hero-search-input"
-              [ngModel]="searchQuery()"
-              (ngModelChange)="searchQuery.set($event)"
-              [placeholder]="'public.trainers.searchPlaceholder' | translate"
-              [attr.aria-label]="'public.trainers.searchPlaceholder' | translate"
-            />
-          </div>
-
-          <button
-            type="button"
-            class="filters-trigger-btn"
-            [class.has-active]="extraFilterCount() > 0"
-            (click)="filtersOpen.set(true)"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-              <line x1="4" y1="6" x2="20" y2="6" />
-              <line x1="7" y1="12" x2="17" y2="12" />
-              <line x1="10" y1="18" x2="14" y2="18" />
-            </svg>
-            <span>{{ 'public.trainers.filtersBtn' | translate }}</span>
-            @if (extraFilterCount() > 0) {
-              <span class="filter-count-badge">{{ extraFilterCount() }}</span>
-            }
-          </button>
-        </div>
+        <p class="pub-hero-sub">{{ 'public.trainers.subtitle' | translate }}</p>
       </div>
     </section>
 
-    <!-- Specialty Chips -->
-    <section class="chips-bar" [attr.aria-label]="'public.trainers.filterSpecialty' | translate">
+    <!-- Search & Filters in one clean row -->
+    <section class="pub-toolbar" [attr.aria-label]="'public.trainers.filterSpecialty' | translate">
+      <div class="pub-search-field" role="search">
+        <svg class="pub-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="20" y1="20" x2="16.2" y2="16.2" />
+        </svg>
+        <input
+          type="search"
+          class="pub-search-input"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          [placeholder]="'public.trainers.searchPlaceholder' | translate"
+          [attr.aria-label]="'public.trainers.searchPlaceholder' | translate"
+        />
+      </div>
+
       <button
         type="button"
-        class="specialty-chip"
-        [class.active]="!specialtyFilter()"
-        (click)="specialtyFilter.set('')"
+        class="filters-trigger-btn"
+        [class.has-active]="extraFilterCount() > 0"
+        (click)="filtersOpen.set(true)"
       >
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-          <path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="7" y1="12" x2="17" y2="12" />
+          <line x1="10" y1="18" x2="14" y2="18" />
         </svg>
-        <span>{{ 'public.trainers.allSpecialties' | translate }}</span>
+        <span>{{ 'public.trainers.filtersBtn' | translate }}</span>
+        @if (extraFilterCount() > 0) {
+          <span class="filter-count-badge">{{ extraFilterCount() }}</span>
+        }
       </button>
 
-      @for (spec of specialtyOptions(); track spec) {
+      <div class="chips-bar">
         <button
           type="button"
           class="specialty-chip"
-          [class.active]="specialtyFilter() === spec"
-          (click)="specialtyFilter.set(specialtyFilter() === spec ? '' : spec)"
+          [class.active]="!specialtyFilter()"
+          (click)="specialtyFilter.set('')"
         >
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2" />
-          </svg>
-          <span>{{ spec }}</span>
+          <span>{{ 'public.trainers.allSpecialties' | translate }}</span>
         </button>
-      }
 
-      @if (hasActiveFilters()) {
-        <button type="button" class="clear-inline-btn" (click)="clearFilters()">
-          {{ 'public.trainers.clearFilters' | translate }}
-        </button>
-      }
+        @for (spec of specialtyOptions(); track spec) {
+          <button
+            type="button"
+            class="specialty-chip"
+            [class.active]="specialtyFilter() === spec"
+            (click)="specialtyFilter.set(specialtyFilter() === spec ? '' : spec)"
+          >
+            <span>{{ spec }}</span>
+          </button>
+        }
+
+        @if (hasActiveFilters()) {
+          <button type="button" class="clear-inline-btn" (click)="clearFilters()">
+            {{ 'public.trainers.clearFilters' | translate }}
+          </button>
+        }
+      </div>
     </section>
 
     <!-- States & Cards Grid -->
@@ -410,7 +404,7 @@
           } @else if (!hasActiveMembership() && !customerLoading()) {
             <div class="notice-box warn">
               <p>{{ 'public.trainers.noMembershipMsg' | translate }}</p>
-              <a class="cta-btn" routerLink="/customer/buy">
+              <a class="cta-btn" routerLink="/pricing">
                 {{ 'public.trainers.getMembership' | translate }}
               </a>
             </div>

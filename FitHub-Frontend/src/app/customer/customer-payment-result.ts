@@ -32,7 +32,7 @@ import { PaymentService } from '../payments/payment.service';
             <p class="msg">{{ message() }}</p>
             <div class="actions">
               <button type="button" class="primary-btn" (click)="verify()">Check again</button>
-              <a routerLink="/customer/buy" class="ghost-btn">Back to Buy</a>
+              <a routerLink="/pricing" class="ghost-btn">Back to Buy</a>
             </div>
           }
           @default {
@@ -40,7 +40,7 @@ import { PaymentService } from '../payments/payment.service';
             <h1>Payment Failed</h1>
             <p class="msg">{{ message() }}</p>
             <div class="actions">
-              <a routerLink="/customer/buy" class="primary-btn">Try again or Pay at desk</a>
+              <a routerLink="/pricing" class="primary-btn">Try again or Pay at desk</a>
               <a routerLink="/customer/home" class="ghost-btn">Go to Home</a>
             </div>
           }

@@ -246,31 +246,31 @@
 
 .card-media {
   position: relative;
-  height: 230px;
+  height: auto;
   overflow: hidden;
   background: var(--background);
 }
 
 .card-photo {
   width: 100%;
-  height: 100%;
+  height: 190px;
   object-fit: cover;
   display: block;
 }
 
 .card-initials {
   width: 100%;
-  height: 100%;
+  height: 190px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--accent) 28%, var(--background)),
+    color-mix(in srgb, var(--accent) 22%, var(--background)),
     color-mix(in srgb, var(--accent) 8%, var(--surface))
   );
   color: var(--accent);
-  font-size: 3.4rem;
+  font-size: 3rem;
   font-weight: 900;
   letter-spacing: 0.04em;
 }
@@ -296,26 +296,33 @@
   border-color: var(--danger);
 }
 
-.media-overlay {
-  position: absolute;
-  inset: auto 0 0 0;
-  padding: 40px 16px 14px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0));
-  color: #ffffff;
+.trainer-card .media-overlay {
+  position: static;
+  padding: 14px 16px 0;
+  background: none;
+  color: var(--text);
 }
 
-.media-overlay h2 {
+.trainer-card .media-overlay h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.18rem;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
-.overlay-spec {
+.trainer-card .overlay-spec {
   margin: 3px 0 0;
   font-size: 0.84rem;
   font-weight: 600;
-  opacity: 0.9;
+  color: var(--accent);
+}
+
+.modal-media .media-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 40px 22px 14px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0));
+  color: #ffffff;
 }
 
 .card-body {

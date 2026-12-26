@@ -40,7 +40,7 @@ const DAY_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
   selector: 'app-public-trainers-page',
   imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, TranslatePipe],
   templateUrl: './trainers-page.html',
-  styleUrl: './trainers-page.css'
+  styleUrls: ['./public-shared.css', './trainers-page.css']
 })
 export class PublicTrainersPage implements OnInit {
   private readonly http = inject(HttpClient);

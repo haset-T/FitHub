@@ -10,6 +10,14 @@ namespace FitHub.Api.Controllers;
 [Route("api/discount-offers")]
 public class DiscountOffersController(DiscountOfferService service) : ControllerBase
 {
+    [AllowAnonymous]
+    [HttpGet("active")]
+    public async Task<ActionResult<List<ActivePackageDiscountDto>>> GetActive(
+        CancellationToken cancellationToken)
+    {
+        return Ok(await service.GetActivePublicAsync(cancellationToken));
+    }
+
     [HttpGet]
     public async Task<ActionResult<List<DiscountOfferAdminDto>>> GetAll(
         [FromQuery] string? status,

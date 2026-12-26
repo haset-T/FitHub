@@ -1,0 +1,249 @@
+<div class="pub-page equipment-page">
+  <div class="pub-shell">
+    <!-- Hero Banner -->
+    <section class="pub-hero">
+      <div class="pub-hero-glow" aria-hidden="true"></div>
+      <div class="pub-hero-content">
+        <div class="pub-hero-top">
+          <span class="pub-eyebrow">{{ 'public.equipment.eyebrow' | translate }}</span>
+          <div class="pub-stats">
+            <span class="pub-stat-pill">
+              <strong>{{ machines().length }}</strong>
+              <span>{{ 'public.equipment.machinesCount' | translate }}</span>
+            </span>
+            <span class="pub-stat-pill">
+              <strong>{{ groupOptions().length }}</strong>
+              <span>{{ 'public.equipment.groupsCount' | translate }}</span>
+            </span>
+          </div>
+        </div>
+
+        <h1>{{ 'public.equipment.title' | translate }}</h1>
+        <p class="pub-hero-sub">{{ 'public.equipment.subtitle' | translate }}</p>
+      </div>
+    </section>
+
+    <!-- Search & Muscle Group Chips in one clean row -->
+    <section class="pub-toolbar" [attr.aria-label]="'public.equipment.filterMuscleGroup' | translate">
+      <div class="pub-search-field" role="search">
+        <svg class="pub-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="20" y1="20" x2="16.2" y2="16.2" />
+        </svg>
+        <input
+          type="search"
+          class="pub-search-input"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          [placeholder]="'public.equipment.searchPlaceholder' | translate"
+          [attr.aria-label]="'public.equipment.searchPlaceholder' | translate"
+        />
+      </div>
+
+      @if (groupOptions().length > 0) {
+        <div class="chips-bar">
+          <button
+            type="button"
+            class="group-chip"
+            [class.active]="selectedGroup() === null"
+            (click)="selectedGroup.set(null)"
+          >
+            {{ 'public.equipment.allGroups' | translate }}
+          </button>
+
+          @for (opt of groupOptions(); track opt.value) {
+            <button
+              type="button"
+              class="group-chip"
+              [class.active]="selectedGroup() === opt.value"
+              (click)="selectGroup(opt.value)"
+            >
+              {{ ('public.equipment.muscleGroups.' + opt.value) | translate }}
+            </button>
+          }
+
+          @if (hasActiveFilters()) {
+            <button type="button" class="clear-inline-btn" (click)="clearFilters()">
+              {{ 'public.equipment.clearFilters' | translate }}
+            </button>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Content -->
+    <section class="equipment-content">
+      @if (loading()) {
+        <div class="equipment-grid" aria-busy="true">
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+            <div class="equipment-card skeleton-card">
+              <div class="sk-photo"></div>
+              <div class="sk-body">
+                <div class="sk-line w-60"></div>
+                <div class="sk-line w-40"></div>
+              </div>
+            </div>
+          }
+        </div>
+      } @else if (loadError()) {
+        <div class="state-card error" role="alert">
+          <p>{{ 'public.equipment.loadError' | translate }}</p>
+          <button type="button" class="cta-btn" (click)="loadMachines()">
+            {{ 'public.equipment.retry' | translate }}
+          </button>
+        </div>
+      } @else if (filteredMachines().length === 0) {
+        <div class="state-card">
+          <h3>{{ 'public.equipment.emptyTitle' | translate }}</h3>
+          <p>{{ 'public.equipment.emptyDesc' | translate }}</p>
+          @if (hasActiveFilters()) {
+            <button type="button" class="cta-btn outline" (click)="clearFilters()">
+              {{ 'public.equipment.clearFilters' | translate }}
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="equipment-grid">
+          @for (m of filteredMachines(); track m.id; let idx = $index) {
+            <article
+              class="equipment-card"
+              [style.--i]="idx"
+              role="button"
+              tabindex="0"
+              (click)="openMachine(m)"
+              (keydown.enter)="openMachine(m)"
+              (keydown.space)="openMachine(m); $event.preventDefault()"
+            >
+              <div class="card-media">
+                @if (showImage(m)) {
+                  <img
+                    class="card-photo"
+                    [src]="imageUrl(m.id)"
+                    [alt]="m.name"
+                    loading="lazy"
+                    (error)="onImageError(m.id)"
+                  />
+                } @else {
+                  <div class="card-initials" aria-hidden="true">
+                    <span>{{ initialsFor(m.name) }}</span>
+                  </div>
+                }
+
+                <span class="muscle-badge">
+                  {{ ('public.equipment.muscleGroups.' + m.muscleGroup) | translate }}
+                </span>
+
+                <div class="media-overlay">
+                  <h2>{{ m.name }}</h2>
+                </div>
+              </div>
+
+              <div class="card-body">
+                @if (m.shortDescription) {
+                  <p class="card-desc">{{ m.shortDescription }}</p>
+                }
+                <div class="card-foot">
+                  <span class="guide-label">
+                    @if (m.hasUploadedVideo || m.youTubeUrl) {
+                      {{ 'public.equipment.videoGuide' | translate }}
+                    } @else {
+                      {{ 'public.equipment.howToUse' | translate }}
+                    }
+                  </span>
+                  <button type="button" class="card-cta">
+                    {{ 'public.equipment.viewGuide' | translate }}
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- Equipment Detail Modal / Bottom Sheet -->
+  @if (selectedMachine(); as m) {
+    <div class="modal-backdrop" (click)="closeModal()" role="presentation">
+      <div
+        class="modal-sheet detail-sheet"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="m.name"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <button
+          type="button"
+          class="modal-close on-media"
+          (click)="closeModal()"
+          [attr.aria-label]="'public.equipment.close' | translate"
+        >
+          &times;
+        </button>
+
+        <div class="modal-media">
+          @if (showImage(m)) {
+            <img class="modal-photo" [src]="imageUrl(m.id)" [alt]="m.name" (error)="onImageError(m.id)" />
+          } @else {
+            <div class="card-initials modal-initials" aria-hidden="true">
+              <span>{{ initialsFor(m.name) }}</span>
+            </div>
+          }
+          <span class="muscle-badge">
+            {{ ('public.equipment.muscleGroups.' + m.muscleGroup) | translate }}
+          </span>
+          <div class="media-overlay">
+            <h2>{{ m.name }}</h2>
+          </div>
+        </div>
+
+        <div class="modal-body">
+          @if (m.shortDescription) {
+            <div class="modal-section">
+              <h3>{{ 'public.equipment.about' | translate }}</h3>
+              <p class="full-desc">{{ m.shortDescription }}</p>
+            </div>
+          }
+
+          <div class="modal-section">
+            <h3>{{ 'public.equipment.howToUse' | translate }}</h3>
+            @if (stepsFor(m).length === 0) {
+              <p class="muted">{{ 'public.equipment.noSteps' | translate }}</p>
+            } @else {
+              <ol class="steps-list">
+                @for (step of stepsFor(m); track $index) {
+                  <li>{{ step }}</li>
+                }
+              </ol>
+            }
+          </div>
+
+          @if (m.hasUploadedVideo || m.youTubeUrl) {
+            <div class="modal-section">
+              <h3>{{ 'public.equipment.videoGuide' | translate }}</h3>
+              @if (m.hasUploadedVideo) {
+                <video
+                  class="guide-video"
+                  controls
+                  preload="metadata"
+                  [src]="videoUrl(m.id)"
+                ></video>
+              }
+              @if (m.youTubeUrl) {
+                <a
+                  class="cta-btn outline youtube-link"
+                  [href]="m.youTubeUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ 'public.equipment.watchYouTube' | translate }}
+                </a>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

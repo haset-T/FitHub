@@ -7,6 +7,12 @@ public record DiscountOfferActionResult<T>(
     string? Error = null,
     int StatusCode = 200);
 
+public record ActivePackageDiscountDto(
+    int MembershipPackageId,
+    string OfferName,
+    decimal Percentage,
+    DateOnly EndDate);
+
 public class DiscountOfferService(IDiscountOfferRepository repository)
 {
     public async Task<CreateDiscountOfferResult> CreateAsync(
@@ -90,6 +96,21 @@ public class DiscountOfferService(IDiscountOfferRepository repository)
         var today = TodayEthiopia();
         var offers = await repository.GetAllAsync(normalized, today, cancellationToken);
         return new(offers.Select(o => ToAdminDto(o, today)).ToList());
+    }
+
+    public async Task<List<ActivePackageDiscountDto>> GetActivePublicAsync(
+        CancellationToken cancellationToken)
+    {
+        var today = TodayEthiopia();
+        var offers = await repository.GetAllAsync("running", today, cancellationToken);
+
+        return offers
+            .SelectMany(o => o.Packages.Select(p => new ActivePackageDiscountDto(
+                p.MembershipPackageId,
+                o.Name,
+                p.Percentage,
+                o.EndDate)))
+            .ToList();
     }
 
     public async Task<DiscountOfferActionResult<DiscountOfferAdminDto>> GetByIdAsync(
